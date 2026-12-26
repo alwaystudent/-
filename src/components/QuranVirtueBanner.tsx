@@ -68,39 +68,39 @@ export function QuranVirtueBanner() {
 
   return (
     <div className="w-full max-w-[1080px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-3.5 sm:pt-4">
-      <div className="relative rounded-xl bg-gradient-to-l from-[#fffdf8] via-[#fcf7ea] to-[#fffdf8] border border-[#d8be82] p-1 shadow-[0_2px_10px_-4px_rgba(13,66,52,0.1)]">
+      <div className="relative rounded-xl bg-gradient-to-l from-[#fffbf4] via-[#f7efe2] to-[#fffbf4] border border-[#d1b387] p-1 shadow-[0_2px_10px_-4px_rgba(67,40,25,0.11)]">
         {/* Inner Islamic geometric hairline border */}
-        <div className="relative rounded-[9px] border border-[#e7d4a6] px-4 sm:px-6 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-center sm:text-right">
+        <div className="relative rounded-[9px] border border-[#e5cca7] px-4 sm:px-6 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-center sm:text-right">
           {/* Corner diamond ornaments */}
           <span
             aria-hidden="true"
-            className="hidden sm:block absolute top-1 right-1 w-2 h-2 border-t border-r border-[#b8861e]/75"
+            className="hidden sm:block absolute top-1 right-1 w-2 h-2 border-t border-r border-[#a37039]/75"
           />
           <span
             aria-hidden="true"
-            className="hidden sm:block absolute top-1 left-1 w-2 h-2 border-t border-l border-[#b8861e]/75"
+            className="hidden sm:block absolute top-1 left-1 w-2 h-2 border-t border-l border-[#a37039]/75"
           />
           <span
             aria-hidden="true"
-            className="hidden sm:block absolute bottom-1 right-1 w-2 h-2 border-b border-r border-[#b8861e]/75"
+            className="hidden sm:block absolute bottom-1 right-1 w-2 h-2 border-b border-r border-[#a37039]/75"
           />
           <span
             aria-hidden="true"
-            className="hidden sm:block absolute bottom-1 left-1 w-2 h-2 border-b border-l border-[#b8861e]/75"
+            className="hidden sm:block absolute bottom-1 left-1 w-2 h-2 border-b border-l border-[#a37039]/75"
           />
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
             {/* Small gold ornamental emblem */}
-            <span className="inline-flex items-center justify-center self-center sm:self-auto px-2 py-0.5 rounded-md bg-[#fbf2dc] border border-[#e2c786] text-[10px] font-bold text-[#7c560d] whitespace-nowrap shrink-0">
+            <span className="inline-flex items-center justify-center self-center sm:self-auto px-2 py-0.5 rounded-md bg-[#f7ecda] border border-[#e1c496] text-[10px] font-bold text-[#6e4720] whitespace-nowrap shrink-0">
               {entry.kind}
             </span>
-            <p className="font-quran text-base sm:text-[18px] leading-[1.8] text-[#0d4234] min-w-0">
+            <p className="font-quran text-base sm:text-[18px] leading-[1.8] text-[#5a3825] min-w-0">
               {entry.text}
             </p>
           </div>
 
           <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0">
-            <span className="text-[11px] font-semibold text-[#8c6416] whitespace-nowrap">
+            <span className="text-[11px] font-semibold text-[#82582c] whitespace-nowrap">
               {entry.source}
             </span>
             <button
@@ -108,7 +108,7 @@ export function QuranVirtueBanner() {
               onClick={handleNext}
               title="آية أو حديث آخر"
               aria-label="عرض آية أو حديث آخر"
-              className="w-6 h-6 rounded-md bg-[#f5ecd4] hover:bg-[#e9dbb5] text-[#0d4234] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-6 h-6 rounded-md bg-[#f0e3cb] hover:bg-[#e4cfa9] text-[#5a3825] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
               <RefreshCw className="w-3 h-3" />
             </button>

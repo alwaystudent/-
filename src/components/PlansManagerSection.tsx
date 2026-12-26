@@ -228,13 +228,13 @@ export function PlansManagerSection({
   };
 
   return (
-    <section className="bg-[#fffdf8] app-frame-gold rounded-xl p-6 space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#efe8d8]">
+    <section className="bg-[#fffbf4] app-frame-gold rounded-xl p-6 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#ece0ce]">
         <div>
-          <h2 className="text-base font-bold text-[#1c2420] tabular-nums">
+          <h2 className="text-base font-bold text-[#2b1e16] tabular-nums">
             خططي المتعددة ({plans.length})
           </h2>
-          <p className="text-xs text-[#5b665e] mt-0.5">
+          <p className="text-xs text-[#634f40] mt-0.5">
             أضف خططاً مستقلة لحفظ أو مراجعة أجزاء أو سور أو صفحات أو آيات محددة وتنقّل بينها بسهولة.
           </p>
         </div>
@@ -244,8 +244,8 @@ export function PlansManagerSection({
           onClick={openCreateForm}
           className={`h-10 px-4 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             formMode === 'create'
-              ? 'bg-[#efe9da] text-[#34423a] hover:bg-[#e3dac4]'
-              : 'bg-[#0d4234] text-white hover:bg-[#093026]'
+              ? 'bg-[#ecddcb] text-[#453327] hover:bg-[#ddcab1]'
+              : 'bg-[#5a3825] text-white hover:bg-[#432819]'
           }`}
         >
           {formMode === 'create' ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -258,19 +258,19 @@ export function PlansManagerSection({
         <form
           onSubmit={handleSubmit}
           className={`rounded-xl p-5 space-y-5 ${
-            formMode === 'edit' ? 'bg-[#fbf4e2] border-t-[3px] border-t-[#c29124]' : 'bg-[#f0f5f1]'
+            formMode === 'edit' ? 'bg-[#f9f0e1] border-t-[3px] border-t-[#b8844c]' : 'bg-[#f2efe6]'
           }`}
         >
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <h3
                 className={`text-sm font-bold ${
-                  formMode === 'edit' ? 'text-[#81570e]' : 'text-[#0d4234]'
+                  formMode === 'edit' ? 'text-[#744b22]' : 'text-[#5a3825]'
                 }`}
               >
                 {formMode === 'edit' ? 'تعديل الخطة' : 'إنشاء خطة جديدة'}
               </h3>
-              <p className="text-xs text-[#58635b]">
+              <p className="text-xs text-[#624e3f]">
                 {formMode === 'edit'
                   ? 'عدّل اسم الخطة أو صاحبها أو تاريخ البداية أو مقدارها المحفوظ مع الحفاظ على سجل إنجازك.'
                   : 'تُضاف الخطة بسجل إنجاز مستقل تماماً عن خططك الأخرى.'}
@@ -280,7 +280,7 @@ export function PlansManagerSection({
               type="button"
               onClick={closeForm}
               aria-label="إغلاق النموذج"
-              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#58635b] hover:bg-[#e2dac6]/70 cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#624e3f] hover:bg-[#dcc9b0]/70 cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -289,40 +289,40 @@ export function PlansManagerSection({
           {/* Plan Name, Owner, Start Date */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#303f37]">اسم الخطة (اختياري)</span>
+              <span className="text-xs font-semibold text-[#423025]">اسم الخطة (اختياري)</span>
               <input
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder={`مثال: ${preview.label}`}
-                className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm focus:border-[#0d4234] focus:outline-none"
+                className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm focus:border-[#5a3825] focus:outline-none"
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#303f37]">اسم صاحب الخطة</span>
+              <span className="text-xs font-semibold text-[#423025]">اسم صاحب الخطة</span>
               <input
                 type="text"
                 value={newOwner}
                 onChange={(e) => setNewOwner(e.target.value)}
                 placeholder="مثال: أحمد / سارة"
-                className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm focus:border-[#0d4234] focus:outline-none"
+                className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm focus:border-[#5a3825] focus:outline-none"
               />
             </label>
 
             <div className="space-y-1">
-              <span className="text-xs font-semibold text-[#303f37] block">تاريخ البداية</span>
+              <span className="text-xs font-semibold text-[#423025] block">تاريخ البداية</span>
               <div className="flex items-center gap-2">
                 <input
                   type="date"
                   value={newStartDate}
                   onChange={(e) => setNewStartDate(e.target.value)}
-                  className="flex-1 h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm tabular-nums focus:border-[#0d4234] focus:outline-none"
+                  className="flex-1 h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm tabular-nums focus:border-[#5a3825] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setNewStartDate(getTodayISO())}
-                  className="h-10 px-3 rounded-lg bg-[#fffdf8] border border-[#d8ccb0] text-[#0d4234] text-xs font-semibold whitespace-nowrap hover:bg-[#e7f0ea] cursor-pointer"
+                  className="h-10 px-3 rounded-lg bg-[#fffbf4] border border-[#d1ba9a] text-[#5a3825] text-xs font-semibold whitespace-nowrap hover:bg-[#ede6d9] cursor-pointer"
                 >
                   اليوم
                 </button>
@@ -332,10 +332,10 @@ export function PlansManagerSection({
 
           {/* Scope Mode Tabs */}
           <div className="space-y-3">
-            <span className="text-xs font-semibold text-[#303f37] block">
+            <span className="text-xs font-semibold text-[#423025] block">
               اختر مقدار المحفوظ للخطة الجديدة
             </span>
-            <div className="inline-flex flex-wrap items-center p-1 bg-[#e2dac6] rounded-lg gap-1">
+            <div className="inline-flex flex-wrap items-center p-1 bg-[#dcc9b0] rounded-lg gap-1">
               {SCOPE_TABS.map((tab) => {
                 const active = draft.mode === tab.id;
                 return (
@@ -345,8 +345,8 @@ export function PlansManagerSection({
                     onClick={() => setDraft((prev) => ({ ...prev, mode: tab.id }))}
                     className={`px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#fffdf8] text-[#0d4234] shadow-sm'
-                        : 'text-[#58635b] hover:text-[#1c2420]'
+                        ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
+                        : 'text-[#624e3f] hover:text-[#2b1e16]'
                     }`}
                   >
                     {tab.label}
@@ -359,7 +359,7 @@ export function PlansManagerSection({
             {draft.mode === 'juz' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">من الجزء</span>
+                  <span className="text-xs font-medium text-[#423025]">من الجزء</span>
                   <select
                     value={draft.fromJuz}
                     onChange={(e) => {
@@ -370,7 +370,7 @@ export function PlansManagerSection({
                         toJuz: Math.max(num, prev.toJuz),
                       }));
                     }}
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm focus:border-[#5a3825] focus:outline-none"
                   >
                     {ALL_JUZ.map((j) => (
                       <option key={j.number} value={j.number}>
@@ -381,13 +381,13 @@ export function PlansManagerSection({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">إلى الجزء</span>
+                  <span className="text-xs font-medium text-[#423025]">إلى الجزء</span>
                   <select
                     value={draft.toJuz}
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, toJuz: Number(e.target.value) }))
                     }
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm focus:border-[#5a3825] focus:outline-none"
                   >
                     {ALL_JUZ.map((j) => (
                       <option key={j.number} value={j.number}>
@@ -403,7 +403,7 @@ export function PlansManagerSection({
             {draft.mode === 'surahs' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">من سورة</span>
+                  <span className="text-xs font-medium text-[#423025]">من سورة</span>
                   <select
                     value={draft.fromSurah}
                     onChange={(e) => {
@@ -414,7 +414,7 @@ export function PlansManagerSection({
                         toSurah: Math.max(num, prev.toSurah),
                       }));
                     }}
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm focus:border-[#5a3825] focus:outline-none"
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
@@ -425,13 +425,13 @@ export function PlansManagerSection({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">إلى سورة</span>
+                  <span className="text-xs font-medium text-[#423025]">إلى سورة</span>
                   <select
                     value={draft.toSurah}
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, toSurah: Number(e.target.value) }))
                     }
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm focus:border-[#5a3825] focus:outline-none"
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
@@ -447,7 +447,7 @@ export function PlansManagerSection({
             {draft.mode === 'pages' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">من صفحة (1 - 604)</span>
+                  <span className="text-xs font-medium text-[#423025]">من صفحة (1 - 604)</span>
                   <input
                     type="number"
                     min={1}
@@ -459,12 +459,12 @@ export function PlansManagerSection({
                         fromPage: Math.max(1, Math.min(604, Number(e.target.value) || 1)),
                       }))
                     }
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm tabular-nums focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm tabular-nums focus:border-[#5a3825] focus:outline-none"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">إلى صفحة (1 - 604)</span>
+                  <span className="text-xs font-medium text-[#423025]">إلى صفحة (1 - 604)</span>
                   <input
                     type="number"
                     min={1}
@@ -476,7 +476,7 @@ export function PlansManagerSection({
                         toPage: Math.max(1, Math.min(604, Number(e.target.value) || 1)),
                       }))
                     }
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm tabular-nums focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm tabular-nums focus:border-[#5a3825] focus:outline-none"
                   />
                 </label>
               </div>
@@ -486,7 +486,7 @@ export function PlansManagerSection({
             {draft.mode === 'ayahs' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">من سورة</span>
+                  <span className="text-xs font-medium text-[#423025]">من سورة</span>
                   <select
                     value={draft.fromSurah}
                     onChange={(e) => {
@@ -506,7 +506,7 @@ export function PlansManagerSection({
                         };
                       });
                     }}
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm focus:border-[#5a3825] focus:outline-none"
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
@@ -517,7 +517,7 @@ export function PlansManagerSection({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37] tabular-nums">
+                  <span className="text-xs font-medium text-[#423025] tabular-nums">
                     من آية (1 - {fromSurahMeta.ayahs})
                   </span>
                   <select
@@ -533,7 +533,7 @@ export function PlansManagerSection({
                             : prev.toAyah,
                       }));
                     }}
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm tabular-nums focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm tabular-nums focus:border-[#5a3825] focus:outline-none"
                   >
                     {Array.from({ length: fromSurahMeta.ayahs }, (_, i) => i + 1).map((n) => (
                       <option key={n} value={n}>
@@ -544,7 +544,7 @@ export function PlansManagerSection({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">إلى سورة</span>
+                  <span className="text-xs font-medium text-[#423025]">إلى سورة</span>
                   <select
                     value={draft.toSurah}
                     onChange={(e) => {
@@ -556,7 +556,7 @@ export function PlansManagerSection({
                         toAyah: meta.ayahs,
                       }));
                     }}
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm focus:border-[#5a3825] focus:outline-none"
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
@@ -567,7 +567,7 @@ export function PlansManagerSection({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37] tabular-nums">
+                  <span className="text-xs font-medium text-[#423025] tabular-nums">
                     إلى آية (1 - {toSurahMeta.ayahs})
                   </span>
                   <select
@@ -583,7 +583,7 @@ export function PlansManagerSection({
                             : prev.fromAyah,
                       }));
                     }}
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm tabular-nums focus:border-[#0d4234] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm tabular-nums focus:border-[#5a3825] focus:outline-none"
                   >
                     {Array.from({ length: toSurahMeta.ayahs }, (_, i) => i + 1).map((n) => (
                       <option key={n} value={n}>
@@ -599,8 +599,8 @@ export function PlansManagerSection({
           {/* Distribution & Live Summary */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
             <div className="md:col-span-5 space-y-1">
-              <span className="text-xs font-semibold text-[#303f37] block">توزيع المقدار</span>
-              <div className="inline-flex w-full p-1 bg-[#e2dac6] rounded-lg">
+              <span className="text-xs font-semibold text-[#423025] block">توزيع المقدار</span>
+              <div className="inline-flex w-full p-1 bg-[#dcc9b0] rounded-lg">
                 <button
                   type="button"
                   onClick={() =>
@@ -608,8 +608,8 @@ export function PlansManagerSection({
                   }
                   className={`flex-1 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                     draft.distributionMode === 'pagesPerDay'
-                      ? 'bg-[#fffdf8] text-[#0d4234] shadow-sm'
-                      : 'text-[#58635b]'
+                      ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
+                      : 'text-[#624e3f]'
                   }`}
                 >
                   صفحات يومياً
@@ -621,8 +621,8 @@ export function PlansManagerSection({
                   }
                   className={`flex-1 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                     draft.distributionMode === 'totalDays'
-                      ? 'bg-[#fffdf8] text-[#0d4234] shadow-sm'
-                      : 'text-[#58635b]'
+                      ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
+                      : 'text-[#624e3f]'
                   }`}
                 >
                   عدد الأيام
@@ -633,7 +633,7 @@ export function PlansManagerSection({
             <div className="md:col-span-3">
               {draft.distributionMode === 'pagesPerDay' ? (
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">صفحة / يوم</span>
+                  <span className="text-xs font-medium text-[#423025]">صفحة / يوم</span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -654,12 +654,12 @@ export function PlansManagerSection({
                         pagesPerDay: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
                       }))
                     }
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm tabular-nums focus:border-[#0d4234] focus:outline-none focus:ring-2 focus:ring-[#0d4234]/15"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm tabular-nums focus:border-[#5a3825] focus:outline-none focus:ring-2 focus:ring-[#5a3825]/15"
                   />
                 </label>
               ) : (
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#303f37]">الأيام الكلية</span>
+                  <span className="text-xs font-medium text-[#423025]">الأيام الكلية</span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -680,24 +680,24 @@ export function PlansManagerSection({
                         targetDays: Math.max(1, Math.min(365, Number(e.target.value) || 1)),
                       }))
                     }
-                    className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fffdf8] px-3 text-sm tabular-nums focus:border-[#0d4234] focus:outline-none focus:ring-2 focus:ring-[#0d4234]/15"
+                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-sm tabular-nums focus:border-[#5a3825] focus:outline-none focus:ring-2 focus:ring-[#5a3825]/15"
                   />
                 </label>
               )}
             </div>
 
-            <div className="md:col-span-4 bg-[#fffdf8] border border-[#d9cdb2] rounded-lg px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
-              <span className="text-[#48544d]">
+            <div className="md:col-span-4 bg-[#fffbf4] border border-[#d3bda0] rounded-lg px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
+              <span className="text-[#574335]">
                 <strong>{preview.totalPages}</strong> صفحة
               </span>
-              <span className="text-[#d4cbb6]" aria-hidden="true">·</span>
-              <span className="text-[#0d4234] font-bold">{preview.estimatedDays} يوماً</span>
+              <span className="text-[#ccb698]" aria-hidden="true">·</span>
+              <span className="text-[#5a3825] font-bold">{preview.estimatedDays} يوماً</span>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#e2dac6]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#dcc9b0]">
             {formMode === 'edit' ? (
-              <label className="inline-flex items-center gap-2 text-xs text-[#6a4c16] cursor-pointer select-none">
+              <label className="inline-flex items-center gap-2 text-xs text-[#634121] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={resetOnEdit}
@@ -707,12 +707,12 @@ export function PlansManagerSection({
                 <span>إعادة تعيين سجل التقدم لهذه الخطة</span>
               </label>
             ) : (
-              <label className="inline-flex items-center gap-2 text-xs text-[#46524b] cursor-pointer select-none">
+              <label className="inline-flex items-center gap-2 text-xs text-[#554134] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={inheritSettings}
                   onChange={(e) => setInheritSettings(e.target.checked)}
-                  className="w-4 h-4 rounded accent-[#0d4234]"
+                  className="w-4 h-4 rounded accent-[#5a3825]"
                 />
                 <span>نسخ إعدادات التكرار والمواعيد من الخطة الحالية</span>
               </label>
@@ -722,13 +722,13 @@ export function PlansManagerSection({
               <button
                 type="button"
                 onClick={closeForm}
-                className="h-10 px-4 rounded-lg text-xs font-medium text-[#58635b] hover:bg-[#ede6d6] cursor-pointer"
+                className="h-10 px-4 rounded-lg text-xs font-medium text-[#624e3f] hover:bg-[#e9dcc8] cursor-pointer"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
-                className="h-10 px-5 rounded-lg bg-[#0d4234] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#093026] cursor-pointer"
+                className="h-10 px-5 rounded-lg bg-[#5a3825] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#432819] cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>{formMode === 'edit' ? 'حفظ التعديلات' : 'إنشاء وإضافة الخطة'}</span>
@@ -751,23 +751,23 @@ export function PlansManagerSection({
               key={p.id}
               className={`rounded-xl p-4 flex flex-col justify-between gap-4 transition-colors ${
                 isEditingThis
-                  ? 'bg-[#fbf4e2] border-t-[3px] border-t-[#c29124]'
+                  ? 'bg-[#f9f0e1] border-t-[3px] border-t-[#b8844c]'
                   : isActive
-                    ? 'bg-[#e7f0ea] border-t-[3px] border-t-[#0d4234]'
-                    : 'bg-[#faf6ec] hover:bg-[#f2ebda]'
+                    ? 'bg-[#ede6d9] border-t-[3px] border-t-[#5a3825]'
+                    : 'bg-[#f9f1e5] hover:bg-[#efe1ce]'
               }`}
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-[#1c2420] truncate">{p.title}</h3>
-                    <p className="text-xs text-[#5b665e] truncate">
+                    <h3 className="text-sm font-bold text-[#2b1e16] truncate">{p.title}</h3>
+                    <p className="text-xs text-[#634f40] truncate">
                       {p.ownerName ? `${p.ownerName} · ` : ''}
                       {p.scopeLabel}
                     </p>
                   </div>
                   {isActive && (
-                    <span className="text-[11px] font-bold text-[#0d4234] whitespace-nowrap shrink-0">
+                    <span className="text-[11px] font-bold text-[#5a3825] whitespace-nowrap shrink-0">
                       مفعّلة
                     </span>
                   )}
@@ -775,14 +775,14 @@ export function PlansManagerSection({
 
                 <div className="space-y-1.5 pt-1">
                   <div className="flex items-center justify-between text-xs tabular-nums">
-                    <span className="text-[#58635b]">
+                    <span className="text-[#624e3f]">
                       {p.completedDays} / {p.totalDays} يوماً · {p.totalPages} ص
                     </span>
-                    <span className="font-bold text-[#0d4234]">{p.percent}%</span>
+                    <span className="font-bold text-[#5a3825]">{p.percent}%</span>
                   </div>
-                  <div className="h-1.5 w-full bg-[#e4dbc6] rounded-full overflow-hidden">
+                  <div className="h-1.5 w-full bg-[#decbb3] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#0d4234] rounded-full transition-transform duration-200 origin-right"
+                      className="h-full bg-[#5a3825] rounded-full transition-transform duration-200 origin-right"
                       style={{ transform: `scaleX(${Math.max(0.01, p.percent / 100)})` }}
                     />
                   </div>
@@ -798,7 +798,7 @@ export function PlansManagerSection({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
-                      className="h-7 px-2.5 rounded text-[11px] bg-[#fffdf8] text-[#34423a] cursor-pointer"
+                      className="h-7 px-2.5 rounded text-[11px] bg-[#fffbf4] text-[#453327] cursor-pointer"
                     >
                       إلغاء
                     </button>
@@ -817,7 +817,7 @@ export function PlansManagerSection({
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#efe8d8]">
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#ece0ce]">
                   <button
                     type="button"
                     onClick={() => {
@@ -827,8 +827,8 @@ export function PlansManagerSection({
                     disabled={isActive}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap ${
                       isActive
-                        ? 'bg-[#d8e8dd] text-[#0d4234]'
-                        : 'bg-[#0d4234] text-white hover:bg-[#093026]'
+                        ? 'bg-[#e4e7dc] text-[#5a3825]'
+                        : 'bg-[#5a3825] text-white hover:bg-[#432819]'
                     }`}
                   >
                     {isActive ? 'الحالية' : 'تفعيل'}
@@ -842,8 +842,8 @@ export function PlansManagerSection({
                       aria-label="تعديل الخطة"
                       className={`w-8 h-8 rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer ${
                         isEditingThis
-                          ? 'bg-[#c29124] text-[#11241d]'
-                          : 'text-[#58635b] hover:bg-[#eee7d6] hover:text-[#996c14]'
+                          ? 'bg-[#b8844c] text-[#2b1c12]'
+                          : 'text-[#624e3f] hover:bg-[#ebdeca] hover:text-[#8a5e2c]'
                       }`}
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -854,7 +854,7 @@ export function PlansManagerSection({
                       onClick={() => handleExportPdf(p.id)}
                       title="مشاركة الخطة (PDF)"
                       aria-label="مشاركة الخطة PDF"
-                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#e8f1eb] text-[#0d4234] hover:bg-[#0d4234] hover:text-[#f2d488] disabled:opacity-40 transition-colors cursor-pointer"
+                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#ede6d9] text-[#5a3825] hover:bg-[#5a3825] hover:text-[#f0d7a8] disabled:opacity-40 transition-colors cursor-pointer"
                     >
                       {isExportingThis ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -870,7 +870,7 @@ export function PlansManagerSection({
                       }}
                       title="تكرار الخطة"
                       aria-label="تكرار الخطة"
-                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#58635b] hover:bg-[#eee7d6] hover:text-[#0d4234] cursor-pointer"
+                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#624e3f] hover:bg-[#ebdeca] hover:text-[#5a3825] cursor-pointer"
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
@@ -884,7 +884,7 @@ export function PlansManagerSection({
                           : 'حذف الخطة'
                       }
                       aria-label="حذف الخطة"
-                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#69736c] hover:bg-[#faeded] hover:text-[#9c2f2f] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#6e5b4c] hover:bg-[#faeded] hover:text-[#9c2f2f] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

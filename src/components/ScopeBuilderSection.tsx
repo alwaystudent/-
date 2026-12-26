@@ -59,15 +59,15 @@ export function ScopeBuilderSection({
   };
 
   return (
-    <section className="bg-[#fffdf8] app-frame rounded-xl p-6 space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#efe8d8]">
+    <section className="bg-[#fffbf4] app-frame rounded-xl p-6 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#ece0ce]">
         <div>
-          <h2 className="text-base font-bold text-[#1c2420] inline-flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#0d4234]" />
+          <h2 className="text-base font-bold text-[#2b1e16] inline-flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-[#5a3825]" />
             <span>تحديد مقدار المحفوظ (السور، الأجزاء، الصفحات، الآيات)</span>
           </h2>
-          <p className="text-xs text-[#5b665e] mt-0.5 tabular-nums">
-            النطاق الحالي: <strong className="text-[#0d4234]">{activeSummary.label}</strong> ·{' '}
+          <p className="text-xs text-[#634f40] mt-0.5 tabular-nums">
+            النطاق الحالي: <strong className="text-[#5a3825]">{activeSummary.label}</strong> ·{' '}
             {activeSummary.totalPages} صفحة · {activeSummary.estimatedDays} يوماً
           </p>
         </div>
@@ -76,7 +76,7 @@ export function ScopeBuilderSection({
           <button
             type="button"
             onClick={handleRestoreDefault}
-            className="text-xs font-medium text-[#5b665e] hover:text-[#0d4234] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+            className="text-xs font-medium text-[#634f40] hover:text-[#5a3825] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             <span>استعادة خطة غافر - الناس الأصلية</span>
@@ -86,7 +86,7 @@ export function ScopeBuilderSection({
 
       {/* Mode Switcher */}
       <div
-        className="inline-flex flex-wrap items-center p-1 bg-[#e9e0cc] rounded-lg gap-1"
+        className="inline-flex flex-wrap items-center p-1 bg-[#e5d5bf] rounded-lg gap-1"
         role="tablist"
         aria-label="طريقة اختيار مقدار المحفوظ"
       >
@@ -101,8 +101,8 @@ export function ScopeBuilderSection({
               onClick={() => handleModeChange(tab.id)}
               className={`px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#fffdf8] text-[#0d4234] shadow-sm'
-                  : 'text-[#58635b] hover:text-[#1c2420]'
+                  ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
+                  : 'text-[#624e3f] hover:text-[#2b1e16]'
               }`}
             >
               {tab.label}
@@ -115,7 +115,7 @@ export function ScopeBuilderSection({
       {draft.mode === 'surahs' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37]">من سورة</span>
+            <span className="text-xs font-semibold text-[#423025]">من سورة</span>
             <select
               value={draft.fromSurah}
               onChange={(e) => {
@@ -126,7 +126,7 @@ export function ScopeBuilderSection({
                   toSurah: Math.max(num, prev.toSurah),
                 }));
               }}
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             >
               {ALL_SURAHS.map((s) => (
                 <option key={s.number} value={s.number}>
@@ -137,13 +137,13 @@ export function ScopeBuilderSection({
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37]">إلى سورة</span>
+            <span className="text-xs font-semibold text-[#423025]">إلى سورة</span>
             <select
               value={draft.toSurah}
               onChange={(e) =>
                 setDraft((prev) => ({ ...prev, toSurah: Number(e.target.value) }))
               }
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             >
               {ALL_SURAHS.map((s) => (
                 <option key={s.number} value={s.number}>
@@ -158,7 +158,7 @@ export function ScopeBuilderSection({
       {draft.mode === 'juz' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37]">من الجزء</span>
+            <span className="text-xs font-semibold text-[#423025]">من الجزء</span>
             <select
               value={draft.fromJuz}
               onChange={(e) => {
@@ -169,7 +169,7 @@ export function ScopeBuilderSection({
                   toJuz: Math.max(num, prev.toJuz),
                 }));
               }}
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             >
               {ALL_JUZ.map((j) => (
                 <option key={j.number} value={j.number}>
@@ -180,13 +180,13 @@ export function ScopeBuilderSection({
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37]">إلى الجزء</span>
+            <span className="text-xs font-semibold text-[#423025]">إلى الجزء</span>
             <select
               value={draft.toJuz}
               onChange={(e) =>
                 setDraft((prev) => ({ ...prev, toJuz: Number(e.target.value) }))
               }
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             >
               {ALL_JUZ.map((j) => (
                 <option key={j.number} value={j.number}>
@@ -201,7 +201,7 @@ export function ScopeBuilderSection({
       {draft.mode === 'pages' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37]">من صفحة (1 - 604)</span>
+            <span className="text-xs font-semibold text-[#423025]">من صفحة (1 - 604)</span>
             <input
               type="number"
               min={1}
@@ -211,12 +211,12 @@ export function ScopeBuilderSection({
                 const v = Math.max(1, Math.min(604, Number(e.target.value) || 1));
                 setDraft((prev) => ({ ...prev, fromPage: v }));
               }}
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             />
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37]">إلى صفحة (1 - 604)</span>
+            <span className="text-xs font-semibold text-[#423025]">إلى صفحة (1 - 604)</span>
             <input
               type="number"
               min={1}
@@ -226,7 +226,7 @@ export function ScopeBuilderSection({
                 const v = Math.max(1, Math.min(604, Number(e.target.value) || 1));
                 setDraft((prev) => ({ ...prev, toPage: v }));
               }}
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             />
           </label>
         </div>
@@ -235,7 +235,7 @@ export function ScopeBuilderSection({
       {draft.mode === 'ayahs' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37]">من سورة</span>
+            <span className="text-xs font-semibold text-[#423025]">من سورة</span>
             <select
               value={draft.fromSurah}
               onChange={(e) => {
@@ -255,7 +255,7 @@ export function ScopeBuilderSection({
                   };
                 });
               }}
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             >
               {ALL_SURAHS.map((s) => (
                 <option key={s.number} value={s.number}>
@@ -266,7 +266,7 @@ export function ScopeBuilderSection({
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37] tabular-nums">
+            <span className="text-xs font-semibold text-[#423025] tabular-nums">
               من آية (1 - {fromSurahMeta.ayahs})
             </span>
             <select
@@ -282,7 +282,7 @@ export function ScopeBuilderSection({
                       : prev.toAyah,
                 }));
               }}
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             >
               {Array.from({ length: fromSurahMeta.ayahs }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
@@ -293,7 +293,7 @@ export function ScopeBuilderSection({
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37]">إلى سورة</span>
+            <span className="text-xs font-semibold text-[#423025]">إلى سورة</span>
             <select
               value={draft.toSurah}
               onChange={(e) => {
@@ -305,7 +305,7 @@ export function ScopeBuilderSection({
                   toAyah: meta.ayahs,
                 }));
               }}
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             >
               {ALL_SURAHS.map((s) => (
                 <option key={s.number} value={s.number}>
@@ -316,7 +316,7 @@ export function ScopeBuilderSection({
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#303f37] tabular-nums">
+            <span className="text-xs font-semibold text-[#423025] tabular-nums">
               إلى آية (1 - {toSurahMeta.ayahs})
             </span>
             <select
@@ -332,7 +332,7 @@ export function ScopeBuilderSection({
                       : prev.fromAyah,
                 }));
               }}
-              className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
             >
               {Array.from({ length: toSurahMeta.ayahs }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
@@ -345,10 +345,10 @@ export function ScopeBuilderSection({
       )}
 
       {/* Distribution Controls */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-[#efe8d8] items-end">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-[#ece0ce] items-end">
         <div className="md:col-span-5 space-y-1.5">
-          <span className="text-xs font-semibold text-[#303f37]">طريقة توزيع المقدار</span>
-          <div className="inline-flex w-full p-1 bg-[#f3ede0] rounded-lg">
+          <span className="text-xs font-semibold text-[#423025]">طريقة توزيع المقدار</span>
+          <div className="inline-flex w-full p-1 bg-[#f0e4d4] rounded-lg">
             <button
               type="button"
               onClick={() =>
@@ -356,8 +356,8 @@ export function ScopeBuilderSection({
               }
               className={`flex-1 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                 draft.distributionMode === 'pagesPerDay'
-                  ? 'bg-[#fffdf8] text-[#0d4234] shadow-sm'
-                  : 'text-[#58635b]'
+                  ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
+                  : 'text-[#624e3f]'
               }`}
             >
               صفحات يومياً
@@ -369,8 +369,8 @@ export function ScopeBuilderSection({
               }
               className={`flex-1 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                 draft.distributionMode === 'totalDays'
-                  ? 'bg-[#fffdf8] text-[#0d4234] shadow-sm'
-                  : 'text-[#58635b]'
+                  ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
+                  : 'text-[#624e3f]'
               }`}
             >
               عدد الأيام المستهدف
@@ -381,7 +381,7 @@ export function ScopeBuilderSection({
         <div className="md:col-span-3">
           {draft.distributionMode === 'pagesPerDay' ? (
             <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[#303f37]">المقدار اليومي (صفحة)</span>
+              <span className="text-xs font-semibold text-[#423025]">المقدار اليومي (صفحة)</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -402,12 +402,12 @@ export function ScopeBuilderSection({
                     pagesPerDay: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
                   }))
                 }
-                className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none focus:ring-2 focus:ring-[#0d4234]/15"
+                className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none focus:ring-2 focus:ring-[#5a3825]/15"
               />
             </label>
           ) : (
             <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[#303f37]">عدد الأيام الكلي</span>
+              <span className="text-xs font-semibold text-[#423025]">عدد الأيام الكلي</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -428,32 +428,32 @@ export function ScopeBuilderSection({
                     targetDays: Math.max(1, Math.min(365, Number(e.target.value) || 1)),
                   }))
                 }
-                className="w-full h-10 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none focus:ring-2 focus:ring-[#0d4234]/15"
+                className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none focus:ring-2 focus:ring-[#5a3825]/15"
               />
             </label>
           )}
         </div>
 
-        <div className="md:col-span-4 bg-[#f3efe3] rounded-lg px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
+        <div className="md:col-span-4 bg-[#f1e5d6] rounded-lg px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
           <div>
-            <span className="text-[#5b665e]">المعاينة: </span>
-            <strong className="text-[#1c2420]">{previewSummary.totalPages} صفحة</strong>
+            <span className="text-[#634f40]">المعاينة: </span>
+            <strong className="text-[#2b1e16]">{previewSummary.totalPages} صفحة</strong>
           </div>
-          <span className="text-[#d4cbb6]" aria-hidden="true">·</span>
+          <span className="text-[#ccb698]" aria-hidden="true">·</span>
           <div>
-            <strong className="text-[#0d4234]">{previewSummary.estimatedDays} يوماً</strong>
+            <strong className="text-[#5a3825]">{previewSummary.estimatedDays} يوماً</strong>
           </div>
         </div>
       </div>
 
       {/* Apply Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-        <label className="inline-flex items-center gap-2 text-xs text-[#46524b] cursor-pointer select-none">
+        <label className="inline-flex items-center gap-2 text-xs text-[#554134] cursor-pointer select-none">
           <input
             type="checkbox"
             checked={resetOnApply}
             onChange={(e) => setResetOnApply(e.target.checked)}
-            className="w-4 h-4 rounded border-[#cfc7b2] accent-[#0d4234]"
+            className="w-4 h-4 rounded border-[#c6b093] accent-[#5a3825]"
           />
           <span>تصفير علامات الإنجاز القديمة عند تطبيق الخطة الجديدة</span>
         </label>
@@ -461,7 +461,7 @@ export function ScopeBuilderSection({
         <button
           type="button"
           onClick={handleApply}
-          className="h-10 px-5 rounded-lg bg-[#0d4234] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#093026] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="h-10 px-5 rounded-lg bg-[#5a3825] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#432819] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Check className="w-4 h-4" />
           <span>إنشاء وتطبيق الخطة الجديدة</span>

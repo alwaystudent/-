@@ -214,7 +214,7 @@ export default function App() {
   const isMushafTab = activeTab === 'mushaf';
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip flex text-[#1c2420]">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex text-[#2b1e16]">
       <SplashScreen />
       {/* Right-Hand RTL Sidebar (persistent on desktop, drawer on mobile) */}
       <Sidebar
@@ -236,13 +236,13 @@ export default function App() {
       {/* Main Column */}
       <div className="flex-1 min-w-0 w-full max-w-full flex flex-col">
         {/* Clean Alabaster Top Bar */}
-        <header className="sticky top-0 z-20 h-14 sm:h-16 w-full max-w-full bg-[#fffdf8]/95 backdrop-blur-sm border-t-[3px] border-t-[#c29124] shadow-[0_2px_12px_-4px_rgba(13,66,52,0.12)] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
+        <header className="sticky top-0 z-20 h-14 sm:h-16 w-full max-w-full bg-gradient-to-l from-[#fffbf4]/95 via-[#faf3e7]/95 to-[#fffbf4]/95 backdrop-blur-sm border-t-[3px] border-t-[#b8844c] shadow-[0_2px_12px_-4px_rgba(67,40,25,0.12)] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="فتح القائمة الجانبية"
-              className="lg:hidden w-9 h-9 rounded-lg inline-flex items-center justify-center bg-[#f4eee2] border border-[#e3dac4] text-[#0d4234] hover:bg-[#e9e0cc] transition-colors shrink-0 cursor-pointer"
+              className="lg:hidden w-9 h-9 rounded-lg inline-flex items-center justify-center bg-[#f2e6d6] border border-[#ddcab1] text-[#5a3825] hover:bg-[#e5d5bf] transition-colors shrink-0 cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -250,7 +250,7 @@ export default function App() {
               type="button"
               onClick={() => handleNavClick('today')}
               aria-label={APP_INFO.name}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden border border-[#d8be82] bg-[#0a4938] shadow-xs shrink-0 cursor-pointer hover:brightness-105 transition"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden border border-[#d1b387] bg-[#5e3a24] shadow-xs shrink-0 cursor-pointer hover:brightness-105 transition"
             >
               <img
                 src="/logo.png"
@@ -259,10 +259,10 @@ export default function App() {
               />
             </button>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-[#1c2420] truncate leading-tight">
+              <h2 className="text-sm sm:text-base font-bold text-[#2b1e16] truncate leading-tight">
                 {currentMeta.title}
               </h2>
-              <p className="hidden sm:block text-xs text-[#5b665e] truncate">
+              <p className="hidden sm:block text-xs text-[#634f40] truncate">
                 {currentMeta.subtitle}
               </p>
             </div>
@@ -459,8 +459,8 @@ export default function App() {
 
         {/* Quiet Footer (hidden on Mushaf tab so reader fills screen height) */}
         {!isMushafTab && (
-          <footer className="border-t border-[#e3dac4] bg-[#fffdf8] w-full max-w-full mb-16 lg:mb-0">
-            <div className="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#58635b]">
+          <footer className="border-t border-[#ddcab1] bg-[#fffbf4] w-full max-w-full mb-16 lg:mb-0">
+            <div className="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#624e3f]">
               <span>
                 {state.settings.customPlanTitle.trim() || stats.scopeLabel}
                 {state.settings.ownerName.trim() ? ` · ${state.settings.ownerName.trim()}` : ''}
@@ -469,11 +469,11 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavClick('about')}
-                  className="text-[#0d4234] font-medium hover:underline cursor-pointer tabular-nums"
+                  className="text-[#5a3825] font-medium hover:underline cursor-pointer tabular-nums"
                 >
                   الإصدار {APP_INFO.version}
                 </button>
-                <span className="text-[#cfc7b2]" aria-hidden="true">·</span>
+                <span className="text-[#c6b093]" aria-hidden="true">·</span>
                 <span>
                   {state.settings.storageMode === 'session'
                     ? 'وضع الذاكرة العشوائية المؤقتة (الجلسة)'
@@ -504,7 +504,7 @@ export default function App() {
       />
 
       {appToast && (
-        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2.5 rounded-xl bg-[#0d4234] text-[#fcf7e8] text-xs font-semibold shadow-lg border-t-2 border-t-[#d9ae4d] text-center">
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2.5 rounded-xl bg-[#5a3825] text-[#fcf7e8] text-xs font-semibold shadow-lg border-t-2 border-t-[#d8b279] text-center">
           {appToast}
         </div>
       )}

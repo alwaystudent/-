@@ -473,21 +473,21 @@ export function PortionToolsModal({
       role="dialog"
       aria-modal="true"
       aria-label={headerMeta.title}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#071f18]/65 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#24150d]/65 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl max-h-[90dvh] bg-[#fffdf8] rounded-2xl app-frame overflow-hidden flex flex-col">
+      <div className="w-full max-w-2xl max-h-[90dvh] bg-[#fffbf4] rounded-2xl app-frame overflow-hidden flex flex-col">
         {/* Modal Header */}
-        <div className="bg-gradient-to-l from-[#0d4234] via-[#10493a] to-[#0a3328] text-[#fcf7e8] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-b-2 border-b-[#d9ae4d]">
+        <div className="bg-gradient-to-l from-[#5a3825] via-[#52321f] to-[#382215] text-[#fcf7e8] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-b-2 border-b-[#d8b279]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#e3c378]/20 border border-[#e3c378]/40 inline-flex items-center justify-center shrink-0">
-              <HeaderIcon className="w-4 h-4 text-[#f2d488]" />
+            <div className="w-9 h-9 rounded-xl bg-[#e4c493]/20 border border-[#e4c493]/40 inline-flex items-center justify-center shrink-0">
+              <HeaderIcon className="w-4 h-4 text-[#f0d7a8]" />
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold truncate">{headerMeta.title}</h3>
-              <p className="text-[11px] text-[#dcebe2] truncate">
+              <p className="text-[11px] text-[#e8d8c6] truncate">
                 {sessionTitle} · {portionLabel}
               </p>
             </div>
@@ -532,9 +532,9 @@ export function PortionToolsModal({
           {mode === 'listen' && (
             <>
               {/* Audio Transport Card */}
-              <div className="rounded-xl bg-[#f4efe2] border border-[#dfd3b6] p-3.5 space-y-3">
+              <div className="rounded-xl bg-[#f2e7d7] border border-[#d8c2a5] p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1 bg-[#e7dec9] p-0.5 rounded-lg">
+                  <div className="flex items-center gap-1 bg-[#e2d1b8] p-0.5 rounded-lg">
                     {(Object.keys(RECITERS) as ReciterKey[]).map((key) => (
                       <button
                         key={key}
@@ -547,8 +547,8 @@ export function PortionToolsModal({
                         }}
                         className={`h-7 px-2.5 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
                           reciter === key
-                            ? 'bg-[#0d4234] text-white'
-                            : 'text-[#34423a] hover:bg-black/5'
+                            ? 'bg-[#5a3825] text-white'
+                            : 'text-[#453327] hover:bg-black/5'
                         }`}
                       >
                         {RECITERS[key].short}
@@ -561,7 +561,7 @@ export function PortionToolsModal({
                       aria-label="السرعة"
                       value={speed}
                       onChange={(e) => setSpeed(Number(e.target.value))}
-                      className="h-7 px-2 rounded-md bg-[#fffdf8] border border-[#d4c7a7] text-[11px] font-bold text-[#0d4234] tabular-nums"
+                      className="h-7 px-2 rounded-md bg-[#fffbf4] border border-[#cbb291] text-[11px] font-bold text-[#5a3825] tabular-nums"
                     >
                       {[0.75, 1, 1.25, 1.5, 1.75, 2].map((s) => (
                         <option key={s} value={s}>
@@ -569,8 +569,8 @@ export function PortionToolsModal({
                         </option>
                       ))}
                     </select>
-                    <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#34423a]">
-                      <Repeat className="w-3.5 h-3.5 text-[#996c14]" />
+                    <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#453327]">
+                      <Repeat className="w-3.5 h-3.5 text-[#8a5e2c]" />
                       <select
                         aria-label="تكرار المقدار"
                         value={repeatPortion}
@@ -578,7 +578,7 @@ export function PortionToolsModal({
                           setRepeatDone(1);
                           setRepeatPortion(Number(e.target.value));
                         }}
-                        className="h-7 px-1.5 rounded-md bg-[#fffdf8] border border-[#d4c7a7] text-[11px] font-bold text-[#0d4234] tabular-nums"
+                        className="h-7 px-1.5 rounded-md bg-[#fffbf4] border border-[#cbb291] text-[11px] font-bold text-[#5a3825] tabular-nums"
                       >
                         <option value={1}>×1</option>
                         <option value={2}>×2</option>
@@ -592,7 +592,7 @@ export function PortionToolsModal({
 
                 {/* Progress + Transport */}
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-[#4c5851]">
+                  <div className="flex items-center justify-between text-[11px] text-[#5a4638]">
                     <span className="font-semibold">
                       {listenError
                         ? listenError
@@ -600,7 +600,7 @@ export function PortionToolsModal({
                           ? `${activeAyah.surahName} · آية ${activeAyah.numberInSurah}`
                           : portionLabel}
                     </span>
-                    <span className="tabular-nums font-bold text-[#0d4234]">
+                    <span className="tabular-nums font-bold text-[#5a3825]">
                       {repeatPortion !== 1
                         ? `الدورة ${repeatDone}/${repeatPortion === 0 ? '∞' : repeatPortion} · `
                         : ''}
@@ -621,7 +621,7 @@ export function PortionToolsModal({
                         setListenTime(v);
                       }
                     }}
-                    className="w-full h-1.5 accent-[#0d4234] cursor-pointer"
+                    className="w-full h-1.5 accent-[#5a3825] cursor-pointer"
                   />
                 </div>
 
@@ -631,7 +631,7 @@ export function PortionToolsModal({
                     aria-label="الآية السابقة"
                     disabled={activeIdx <= 0}
                     onClick={() => playListenIdx(ayahs, Math.max(0, activeIdx - 1))}
-                    className="w-9 h-9 rounded-lg bg-[#fffdf8] border border-[#d8ccb0] text-[#0d4234] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                    className="w-9 h-9 rounded-lg bg-[#fffbf4] border border-[#d1ba9a] text-[#5a3825] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
                   >
                     <SkipForward className="w-4 h-4" />
                   </button>
@@ -639,7 +639,7 @@ export function PortionToolsModal({
                     type="button"
                     onClick={handleToggleListenPlay}
                     disabled={ayahs.length === 0}
-                    className="h-10 px-5 rounded-xl bg-[#0d4234] text-white hover:bg-[#093026] inline-flex items-center gap-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
+                    className="h-10 px-5 rounded-xl bg-[#5a3825] text-white hover:bg-[#432819] inline-flex items-center gap-1.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
                   >
                     {isPlayingListen ? (
                       <Pause className="w-4 h-4" />
@@ -655,7 +655,7 @@ export function PortionToolsModal({
                     onClick={() =>
                       playListenIdx(ayahs, Math.min(ayahs.length - 1, activeIdx + 1))
                     }
-                    className="w-9 h-9 rounded-lg bg-[#fffdf8] border border-[#d8ccb0] text-[#0d4234] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                    className="w-9 h-9 rounded-lg bg-[#fffbf4] border border-[#d1ba9a] text-[#5a3825] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
                   >
                     <SkipBack className="w-4 h-4" />
                   </button>
@@ -664,8 +664,8 @@ export function PortionToolsModal({
 
               {/* Ayahs List (clickable to jump) */}
               {loadingAyahs && (
-                <div className="py-12 flex flex-col items-center gap-2 text-[#5b665e]">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#0d4234]" />
+                <div className="py-12 flex flex-col items-center gap-2 text-[#634f40]">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#5a3825]" />
                   <p className="text-xs">جاري تحميل آيات المقدار...</p>
                 </div>
               )}
@@ -675,7 +675,7 @@ export function PortionToolsModal({
               )}
 
               {!loadingAyahs && ayahs.length > 0 && (
-                <div className="font-quran text-xl sm:text-2xl leading-[2.2] text-[#1c2420] text-justify bg-[#fdfaf2] border border-[#e9dfc7] rounded-xl p-4 sm:p-5">
+                <div className="font-quran text-xl sm:text-2xl leading-[2.2] text-[#2b1e16] text-justify bg-[#fcf6ec] border border-[#e4d4bc] rounded-xl p-4 sm:p-5">
                   {ayahs.map((ayah, idx) => {
                     const active = idx === activeIdx;
                     return (
@@ -685,12 +685,12 @@ export function PortionToolsModal({
                         onClick={() => playListenIdx(ayahs, idx)}
                         className={`inline text-right rounded-lg px-1 transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#d8e9df] text-[#0d4234]'
-                            : 'hover:bg-[#f4ebd4]'
+                            ? 'bg-[#e3e7db] text-[#5a3825]'
+                            : 'hover:bg-[#efe2cb]'
                         }`}
                       >
                         {ayah.text}{' '}
-                        <span className="inline-block text-sm text-[#996c14] font-sans font-bold tabular-nums px-0.5">
+                        <span className="inline-block text-sm text-[#8a5e2c] font-sans font-bold tabular-nums px-0.5">
                           ﴿{ayah.numberInSurah}﴾
                         </span>{' '}
                       </button>
@@ -704,8 +704,8 @@ export function PortionToolsModal({
           {/* --- MODE: TAFSIR --- */}
           {mode === 'tafsir' && (
             <>
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#efe8d8]">
-                <span className="text-xs font-bold text-[#78500c]">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#ece0ce]">
+                <span className="text-xs font-bold text-[#6b441f]">
                   التفسير الميسر ({ayahs.length || '...'} آية)
                 </span>
                 <div className="inline-flex items-center gap-1">
@@ -714,8 +714,8 @@ export function PortionToolsModal({
                     onClick={() => setTafsirFontScale('normal')}
                     className={`h-7 px-2 rounded-md text-[11px] font-bold cursor-pointer ${
                       tafsirFontScale === 'normal'
-                        ? 'bg-[#0d4234] text-white'
-                        : 'bg-[#f1ead9] text-[#34423a]'
+                        ? 'bg-[#5a3825] text-white'
+                        : 'bg-[#eedfcc] text-[#453327]'
                     }`}
                   >
                     عادي
@@ -725,8 +725,8 @@ export function PortionToolsModal({
                     onClick={() => setTafsirFontScale('large')}
                     className={`h-7 px-2 rounded-md text-[11px] font-bold cursor-pointer ${
                       tafsirFontScale === 'large'
-                        ? 'bg-[#0d4234] text-white'
-                        : 'bg-[#f1ead9] text-[#34423a]'
+                        ? 'bg-[#5a3825] text-white'
+                        : 'bg-[#eedfcc] text-[#453327]'
                     }`}
                   >
                     كبير
@@ -735,8 +735,8 @@ export function PortionToolsModal({
               </div>
 
               {loadingAyahs && (
-                <div className="py-12 flex flex-col items-center gap-2 text-[#5b665e]">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#0d4234]" />
+                <div className="py-12 flex flex-col items-center gap-2 text-[#634f40]">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#5a3825]" />
                   <p className="text-xs">جاري تحميل التفسير الميسر للمقدار...</p>
                 </div>
               )}
@@ -746,24 +746,24 @@ export function PortionToolsModal({
               )}
 
               {!loadingAyahs && ayahs.length > 0 && (
-                <div className="divide-y divide-[#efe8d8]">
+                <div className="divide-y divide-[#ece0ce]">
                   {ayahs.map((ayah) => (
                     <div
                       key={`${ayah.surahNumber}-${ayah.numberInSurah}`}
                       className="py-3.5 space-y-2"
                     >
                       <p
-                        className={`font-quran leading-[2.1] text-[#1c2420] ${
+                        className={`font-quran leading-[2.1] text-[#2b1e16] ${
                           tafsirFontScale === 'large' ? 'text-2xl sm:text-[26px]' : 'text-xl sm:text-2xl'
                         }`}
                       >
                         {ayah.text}{' '}
-                        <span className="text-sm text-[#996c14] font-sans font-bold tabular-nums">
+                        <span className="text-sm text-[#8a5e2c] font-sans font-bold tabular-nums">
                           ﴿{ayah.numberInSurah}﴾
                         </span>
                       </p>
                       <div
-                        className={`bg-[#f8f3e6] border border-[#e5d9bc] rounded-lg px-3.5 py-2.5 text-[#34423a] leading-relaxed ${
+                        className={`bg-[#f6ede0] border border-[#ddcbae] rounded-lg px-3.5 py-2.5 text-[#453327] leading-relaxed ${
                           tafsirFontScale === 'large' ? 'text-sm' : 'text-xs sm:text-[13px]'
                         }`}
                       >
@@ -782,8 +782,8 @@ export function PortionToolsModal({
           {mode === 'record' && (
             <div className="space-y-4">
               {/* Privacy note */}
-              <div className="flex items-start gap-2 rounded-xl bg-[#eef4f0] border border-[#cfe0d5] px-3.5 py-2.5 text-xs text-[#1f4738]">
-                <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#0d4234]" />
+              <div className="flex items-start gap-2 rounded-xl bg-[#eef1e8] border border-[#dfcfbc] px-3.5 py-2.5 text-xs text-[#44543e]">
+                <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#5a3825]" />
                 <span>
                   يُحفظ التسجيل في الذاكرة العشوائية فقط للتحقق من صحة التلاوة، ويُحذف تلقائياً فور انتهاء الاستماع إليه أو عند إغلاق النافذة.
                 </span>
@@ -792,8 +792,8 @@ export function PortionToolsModal({
               {/* Requesting mic */}
               {recordStage === 'requesting' && (
                 <div className="py-10 flex flex-col items-center gap-3 text-center">
-                  <Loader2 className="w-8 h-8 animate-spin text-[#0d4234]" />
-                  <p className="text-sm font-bold text-[#1c2420]">
+                  <Loader2 className="w-8 h-8 animate-spin text-[#5a3825]" />
+                  <p className="text-sm font-bold text-[#2b1e16]">
                     جاري تشغيل الميكروفون وبدء التسجيل...
                   </p>
                 </div>
@@ -801,25 +801,25 @@ export function PortionToolsModal({
 
               {/* Active recording */}
               {recordStage === 'recording' && (
-                <div className="rounded-xl bg-[#fdf6ec] border border-[#e8cfa1] p-5 text-center space-y-4">
+                <div className="rounded-xl bg-[#faf1e4] border border-[#e5caa2] p-5 text-center space-y-4">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#b42318]/10 text-[#b42318] text-xs font-bold">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#b42318] animate-pulse" />
                     <span>جارٍ تسجيل تلاوتك الآن</span>
                   </div>
 
-                  <div className="text-3xl font-bold text-[#0d4234] tabular-nums">
+                  <div className="text-3xl font-bold text-[#5a3825] tabular-nums">
                     {formatClock(recordSeconds)}
                   </div>
 
                   {/* Live mic level meter */}
                   <div className="max-w-xs mx-auto space-y-1">
-                    <div className="h-2.5 w-full rounded-full bg-[#e6dcc4] overflow-hidden">
+                    <div className="h-2.5 w-full rounded-full bg-[#e0ceb3] overflow-hidden">
                       <div
-                        className="h-full bg-[#0d4234] rounded-full transition-all duration-75"
+                        className="h-full bg-[#5a3825] rounded-full transition-all duration-75"
                         style={{ width: `${Math.max(4, micLevel)}%` }}
                       />
                     </div>
-                    <p className="text-[11px] text-[#6a5b40]">مستوى الصوت المباشر</p>
+                    <p className="text-[11px] text-[#624f39]">مستوى الصوت المباشر</p>
                   </div>
 
                   <button
@@ -835,12 +835,12 @@ export function PortionToolsModal({
 
               {/* Review playback before auto-deletion */}
               {recordStage === 'review' && (
-                <div className="rounded-xl bg-[#f4efe2] border border-[#dfd3b6] p-5 space-y-4">
+                <div className="rounded-xl bg-[#f2e7d7] border border-[#d8c2a5] p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-[#0d4234]">
+                    <span className="text-sm font-bold text-[#5a3825]">
                       استمع للتسجيل للتأكد من خلوه من الأخطاء
                     </span>
-                    <span className="text-xs font-semibold text-[#78500c] tabular-nums">
+                    <span className="text-xs font-semibold text-[#6b441f] tabular-nums">
                       {formatClock(reviewTime)} / {formatClock(reviewDuration || recordSeconds)}
                     </span>
                   </div>
@@ -859,10 +859,10 @@ export function PortionToolsModal({
                         setReviewTime(v);
                       }
                     }}
-                    className="w-full h-1.5 accent-[#0d4234] cursor-pointer"
+                    className="w-full h-1.5 accent-[#5a3825] cursor-pointer"
                   />
 
-                  <p className="text-[11px] text-[#6b5a3b] text-center">
+                  <p className="text-[11px] text-[#634e37] text-center">
                     سيُحذف هذا التسجيل نهائياً من الذاكرة العشوائية بمجرد انتهاء الاستماع إليه.
                   </p>
 
@@ -870,7 +870,7 @@ export function PortionToolsModal({
                     <button
                       type="button"
                       onClick={handleToggleReviewPlay}
-                      className="h-10 px-5 rounded-xl bg-[#0d4234] hover:bg-[#093026] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-10 px-5 rounded-xl bg-[#5a3825] hover:bg-[#432819] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       {isPlayingReview ? (
                         <Pause className="w-4 h-4" />
@@ -882,7 +882,7 @@ export function PortionToolsModal({
                     <button
                       type="button"
                       onClick={() => purgeRamRecording(true)}
-                      className="h-10 px-3.5 rounded-xl bg-[#fffdf8] border border-[#d8ccb0] text-[#8b2626] hover:bg-[#fdf0ee] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-10 px-3.5 rounded-xl bg-[#fffbf4] border border-[#d1ba9a] text-[#8b2626] hover:bg-[#fdf0ee] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>حذف الآن</span>
@@ -890,7 +890,7 @@ export function PortionToolsModal({
                     <button
                       type="button"
                       onClick={() => void startRamRecording()}
-                      className="h-10 px-3.5 rounded-xl bg-[#fffdf8] border border-[#d8ccb0] text-[#0d4234] hover:bg-[#ebe4d4] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-10 px-3.5 rounded-xl bg-[#fffbf4] border border-[#d1ba9a] text-[#5a3825] hover:bg-[#ebe4d4] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>إعادة التسجيل</span>
@@ -901,21 +901,21 @@ export function PortionToolsModal({
 
               {/* Automatically deleted state */}
               {recordStage === 'deleted' && (
-                <div className="rounded-xl bg-[#eef5f0] border border-[#c9ddcf] p-5 text-center space-y-3">
-                  <div className="w-11 h-11 rounded-full bg-[#0d4234] text-[#f2d488] inline-flex items-center justify-center mx-auto">
+                <div className="rounded-xl bg-[#eef1e8] border border-[#d8dfd0] p-5 text-center space-y-3">
+                  <div className="w-11 h-11 rounded-full bg-[#5a3825] text-[#f0d7a8] inline-flex items-center justify-center mx-auto">
                     <Check className="w-5 h-5" />
                   </div>
-                  <p className="text-sm font-bold text-[#0d4234]">
+                  <p className="text-sm font-bold text-[#5a3825]">
                     انتهى الاستماع وحُذف التسجيل من الذاكرة العشوائية تلقائياً
                   </p>
-                  <p className="text-xs text-[#4d6155]">
+                  <p className="text-xs text-[#544c3d]">
                     إذا كانت تلاوتك خالية من الأخطاء اضغط «تم التسجيل» لاحتساب المهمة، أو أعد التسجيل للتصحيح.
                   </p>
                   <div className="flex flex-wrap justify-center gap-2 pt-1">
                     <button
                       type="button"
                       onClick={handleConfirmRecordDone}
-                      className="h-9 px-4 rounded-lg bg-[#0d4234] hover:bg-[#093026] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-9 px-4 rounded-lg bg-[#5a3825] hover:bg-[#432819] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>تم التسجيل (+1)</span>
@@ -926,7 +926,7 @@ export function PortionToolsModal({
                         setRecordStepCredited(false);
                         void startRamRecording();
                       }}
-                      className="h-9 px-4 rounded-lg bg-[#fffdf8] border border-[#d0c4a8] text-[#0d4234] hover:bg-[#ebe4d4] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-9 px-4 rounded-lg bg-[#fffbf4] border border-[#c8b08f] text-[#5a3825] hover:bg-[#ebe4d4] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Mic className="w-3.5 h-3.5" />
                       <span>تسجيل مرة أخرى</span>
@@ -944,7 +944,7 @@ export function PortionToolsModal({
                   <button
                     type="button"
                     onClick={() => void startRamRecording()}
-                    className="h-9 px-4 rounded-lg bg-[#0d4234] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-4 rounded-lg bg-[#5a3825] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Mic className="w-3.5 h-3.5" />
                     <span>إعادة المحاولة</span>
@@ -957,7 +957,7 @@ export function PortionToolsModal({
                 <button
                   type="button"
                   onClick={() => setShowTextInRecord((v) => !v)}
-                  className="h-8 px-3 rounded-lg bg-[#f4eee2] hover:bg-[#e8dec9] text-[#34423a] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-8 px-3 rounded-lg bg-[#f2e6d6] hover:bg-[#e3d2b9] text-[#453327] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {showTextInRecord ? (
                     <EyeOff className="w-3.5 h-3.5" />
@@ -972,19 +972,19 @@ export function PortionToolsModal({
                 </button>
 
                 {showTextInRecord && (
-                  <div className="bg-[#fdfaf2] border border-[#e9dfc7] rounded-xl p-4">
+                  <div className="bg-[#fcf6ec] border border-[#e4d4bc] rounded-xl p-4">
                     {loadingAyahs ? (
-                      <p className="text-xs text-[#5b665e] text-center py-4">
+                      <p className="text-xs text-[#634f40] text-center py-4">
                         جاري تحميل الآيات...
                       </p>
                     ) : loadError ? (
                       <p className="text-xs text-[#8b2626] text-center py-4">{loadError}</p>
                     ) : (
-                      <div className="font-quran text-xl leading-[2.2] text-[#1c2420] text-justify">
+                      <div className="font-quran text-xl leading-[2.2] text-[#2b1e16] text-justify">
                         {ayahs.map((ayah) => (
                           <React.Fragment key={`${ayah.surahNumber}-${ayah.numberInSurah}`}>
                             {ayah.text}{' '}
-                            <span className="inline-block text-xs text-[#996c14] font-sans font-bold tabular-nums px-0.5">
+                            <span className="inline-block text-xs text-[#8a5e2c] font-sans font-bold tabular-nums px-0.5">
                               ﴿{ayah.numberInSurah}﴾
                             </span>{' '}
                           </React.Fragment>
@@ -999,8 +999,8 @@ export function PortionToolsModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-4 sm:px-5 py-3 bg-[#f8f3e6] border-t border-[#e5d9bc] flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-[#5b665e] tabular-nums">
+        <div className="px-4 sm:px-5 py-3 bg-[#f6ede0] border-t border-[#ddcbae] flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-[#634f40] tabular-nums">
             التقدم: {currentCount} / {targetCount}
           </span>
           <div className="flex items-center gap-2">
@@ -1014,7 +1014,7 @@ export function PortionToolsModal({
                   onClose();
                 }
               }}
-              className="h-9 px-4 rounded-lg bg-[#0d4234] hover:bg-[#093026] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-[#5a3825] hover:bg-[#432819] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
               <span>
@@ -1028,7 +1028,7 @@ export function PortionToolsModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-3.5 rounded-lg bg-[#fffdf8] border border-[#d4c7a7] text-[#34423a] hover:bg-[#efe8d8] text-xs font-semibold cursor-pointer"
+              className="h-9 px-3.5 rounded-lg bg-[#fffbf4] border border-[#cbb291] text-[#453327] hover:bg-[#ece0ce] text-xs font-semibold cursor-pointer"
             >
               إغلاق
             </button>

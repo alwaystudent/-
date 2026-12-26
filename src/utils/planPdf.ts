@@ -76,9 +76,9 @@ function buildRowsHtml(
       const isPartial = completedCount > 0 && !isAllDone;
       const dateLabel = formatPlanDate(plan.startDate, d.day - 1);
       const rowBg = isAllDone
-        ? '#edf5f0'
+        ? '#eef1e8'
         : idx % 2 === 1
-          ? '#faf6ee'
+          ? '#faf3e8'
           : '#ffffff';
 
       const statusText = isAllDone
@@ -87,15 +87,15 @@ function buildRowsHtml(
           ? `${completedCount}/${activeKeys.length}`
           : '—';
       const statusColor = isAllDone
-        ? '#0d4234'
+        ? '#5a3825'
         : isPartial
-          ? '#996c14'
-          : '#7d857e';
+          ? '#8a5e2c'
+          : '#7f6d5d';
       const statusBg = isAllDone
-        ? '#dcebe2'
+        ? '#e8d8c6'
         : isPartial
-          ? '#f8eccd'
-          : '#f2ede1';
+          ? '#f3e4c9'
+          : '#efe3d3';
 
       const sessionCells = activeKeys
         .map((k) => {
@@ -112,14 +112,14 @@ function buildRowsHtml(
                   ? `ربط: ${truncateText(d.sessions.isha.nearLinkText, 38)}`
                   : '';
 
-          return `<td style="padding:7px 8px;border-bottom:1px solid #e6decb;vertical-align:top;font-size:10px;line-height:1.45;color:#1c2420;">
+          return `<td style="padding:7px 8px;border-bottom:1px solid #e1d0b7;vertical-align:top;font-size:10px;line-height:1.45;color:#2b1e16;">
             <div style="display:flex;align-items:flex-start;gap:4px;">
-              <span style="display:inline-block;width:11px;height:11px;line-height:10px;text-align:center;border-radius:3px;font-size:8px;font-weight:700;flex-shrink:0;margin-top:2px;background:${done ? '#0d4234' : '#ffffff'};color:${done ? '#ffffff' : 'transparent'};border:1px solid ${done ? '#0d4234' : '#cfc5ad'};">&#10003;</span>
-              <span style="font-weight:600;color:${done ? '#0d4234' : '#1c2420'};">${escapeHtml(mainText)}</span>
+              <span style="display:inline-block;width:11px;height:11px;line-height:10px;text-align:center;border-radius:3px;font-size:8px;font-weight:700;flex-shrink:0;margin-top:2px;background:${done ? '#5a3825' : '#ffffff'};color:${done ? '#ffffff' : 'transparent'};border:1px solid ${done ? '#5a3825' : '#c6af91'};">&#10003;</span>
+              <span style="font-weight:600;color:${done ? '#5a3825' : '#2b1e16'};">${escapeHtml(mainText)}</span>
             </div>
             ${
               extraText
-                ? `<div style="margin-top:2px;padding-right:15px;font-size:8.5px;color:#5b665e;">${escapeHtml(extraText)}</div>`
+                ? `<div style="margin-top:2px;padding-right:15px;font-size:8.5px;color:#634f40;">${escapeHtml(extraText)}</div>`
                 : ''
             }
           </td>`;
@@ -127,19 +127,19 @@ function buildRowsHtml(
         .join('');
 
       return `<tr style="background:${rowBg};">
-        <td style="padding:7px 8px;border-bottom:1px solid #e6decb;vertical-align:top;white-space:nowrap;width:78px;">
-          <div style="font-size:10.5px;font-weight:700;color:#0d4234;">اليوم ${d.day}</div>
+        <td style="padding:7px 8px;border-bottom:1px solid #e1d0b7;vertical-align:top;white-space:nowrap;width:78px;">
+          <div style="font-size:10.5px;font-weight:700;color:#5a3825;">اليوم ${d.day}</div>
           ${
             dateLabel
-              ? `<div style="font-size:8px;color:#6c756d;margin-top:2px;">${escapeHtml(dateLabel)}</div>`
+              ? `<div style="font-size:8px;color:#705d4e;margin-top:2px;">${escapeHtml(dateLabel)}</div>`
               : ''
           }
         </td>
-        <td style="padding:7px 6px;border-bottom:1px solid #e6decb;vertical-align:top;white-space:nowrap;font-size:10px;font-weight:600;color:#415047;width:62px;text-align:center;">
+        <td style="padding:7px 6px;border-bottom:1px solid #e1d0b7;vertical-align:top;white-space:nowrap;font-size:10px;font-weight:600;color:#523e31;width:62px;text-align:center;">
           ${escapeHtml(d.pageRange)}
         </td>
         ${sessionCells}
-        <td style="padding:7px 6px;border-bottom:1px solid #e6decb;vertical-align:middle;text-align:center;white-space:nowrap;width:58px;">
+        <td style="padding:7px 6px;border-bottom:1px solid #e1d0b7;vertical-align:middle;text-align:center;white-space:nowrap;width:58px;">
           <span style="display:inline-block;padding:2px 7px;border-radius:99px;font-size:8.5px;font-weight:700;background:${statusBg};color:${statusColor};">${escapeHtml(statusText)}</span>
         </td>
       </tr>`;
@@ -155,19 +155,19 @@ function buildTableHtml(
   const headers = activeKeys
     .map(
       (k) =>
-        `<th style="padding:8px 8px;text-align:right;font-size:10px;font-weight:700;color:#fcf7e8;border-bottom:2px solid #c29124;">${escapeHtml(
+        `<th style="padding:8px 8px;text-align:right;font-size:10px;font-weight:700;color:#fcf7e8;border-bottom:2px solid #b8844c;">${escapeHtml(
           plan.settings.sessions[k].title
         )}</th>`
     )
     .join('');
 
-  return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;background:#ffffff;border:1px solid #ddd2ba;border-radius:8px;overflow:hidden;">
+  return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;background:#ffffff;border:1px solid #d7c2a7;border-radius:8px;overflow:hidden;">
     <thead>
-      <tr style="background:#0d4234;">
-        <th style="padding:8px 8px;text-align:right;font-size:10px;font-weight:700;color:#fcf7e8;border-bottom:2px solid #c29124;width:78px;">اليوم</th>
-        <th style="padding:8px 6px;text-align:center;font-size:10px;font-weight:700;color:#fcf7e8;border-bottom:2px solid #c29124;width:62px;">الصفحات</th>
+      <tr style="background:#5a3825;">
+        <th style="padding:8px 8px;text-align:right;font-size:10px;font-weight:700;color:#fcf7e8;border-bottom:2px solid #b8844c;width:78px;">اليوم</th>
+        <th style="padding:8px 6px;text-align:center;font-size:10px;font-weight:700;color:#fcf7e8;border-bottom:2px solid #b8844c;width:62px;">الصفحات</th>
         ${headers}
-        <th style="padding:8px 6px;text-align:center;font-size:10px;font-weight:700;color:#fcf7e8;border-bottom:2px solid #c29124;width:58px;">الحالة</th>
+        <th style="padding:8px 6px;text-align:center;font-size:10px;font-weight:700;color:#fcf7e8;border-bottom:2px solid #b8844c;width:58px;">الحالة</th>
       </tr>
     </thead>
     <tbody>
@@ -239,18 +239,18 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
 
   const totalPagesCount = dayChunks.length + noteChunks.length;
   const pageFooter = (pageNum: number) =>
-    `<div style="margin-top:auto;padding-top:10px;border-top:1px solid #e3dac4;display:flex;align-items:center;justify-content:space-between;font-size:9px;color:#6c756d;">
+    `<div style="margin-top:auto;padding-top:10px;border-top:1px solid #ddcab1;display:flex;align-items:center;justify-content:space-between;font-size:9px;color:#705d4e;">
       <span>خطة تثبيت وإتقان القرآن الكريم · ${escapeHtml(generatedAt)}</span>
-      <span style="font-weight:700;color:#0d4234;">صفحة ${pageNum} من ${totalPagesCount}</span>
+      <span style="font-weight:700;color:#5a3825;">صفحة ${pageNum} من ${totalPagesCount}</span>
     </div>`;
 
   const miniHeader = (sectionTitle: string) =>
-    `<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:14px;border-bottom:2px solid #c29124;">
+    `<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:14px;border-bottom:2px solid #b8844c;">
       <div>
-        <div style="font-size:14px;font-weight:700;color:#0d4234;">${escapeHtml(title)}</div>
-        <div style="font-size:9.5px;color:#5b665e;margin-top:2px;">${escapeHtml(scopeSummary.label)}${owner ? ` · ${escapeHtml(owner)}` : ''}</div>
+        <div style="font-size:14px;font-weight:700;color:#5a3825;">${escapeHtml(title)}</div>
+        <div style="font-size:9.5px;color:#634f40;margin-top:2px;">${escapeHtml(scopeSummary.label)}${owner ? ` · ${escapeHtml(owner)}` : ''}</div>
       </div>
-      <div style="font-size:11px;font-weight:700;color:#996c14;background:#faf2de;padding:4px 10px;border-radius:6px;border:1px solid #e4ce9a;">${escapeHtml(sectionTitle)}</div>
+      <div style="font-size:11px;font-weight:700;color:#8a5e2c;background:#f6ecd9;padding:4px 10px;border-radius:6px;border:1px solid #e2c89e;">${escapeHtml(sectionTitle)}</div>
     </div>`;
 
   const pagesHtml: string[] = [];
@@ -266,57 +266,57 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
     .join(' · ');
 
   pagesHtml.push(`
-    <div class="pdf-page" style="width:${A4_PX_WIDTH}px;height:${A4_PX_HEIGHT}px;padding:28px 30px;background:#fffdf8;box-sizing:border-box;display:flex;flex-direction:column;position:relative;overflow:hidden;">
+    <div class="pdf-page" style="width:${A4_PX_WIDTH}px;height:${A4_PX_HEIGHT}px;padding:28px 30px;background:#fffbf4;box-sizing:border-box;display:flex;flex-direction:column;position:relative;overflow:hidden;">
       <!-- Emerald Hero Header -->
-      <div style="background:linear-gradient(135deg,#0d4234 0%,#082c22 100%);color:#fcf7e8;border-radius:14px;padding:22px 26px;border-top:4px solid #d9ae4d;border-bottom:2px solid #c29124;margin-bottom:16px;">
+      <div style="background:linear-gradient(135deg,#5a3825 0%,#2f1c12 100%);color:#fcf7e8;border-radius:14px;padding:22px 26px;border-top:4px solid #d8b279;border-bottom:2px solid #b8844c;margin-bottom:16px;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
           <div style="flex:1;min-width:0;">
-            <div style="font-size:10px;font-weight:600;color:#e3c378;margin-bottom:5px;">خطة تثبيت وإتقان القرآن الكريم</div>
+            <div style="font-size:10px;font-weight:600;color:#e4c493;margin-bottom:5px;">خطة تثبيت وإتقان القرآن الكريم</div>
             <div style="font-size:21px;font-weight:700;line-height:1.35;color:#fcf7e8;">${escapeHtml(title)}</div>
-            <div style="font-size:11.5px;color:#dcebe2;margin-top:6px;">
+            <div style="font-size:11.5px;color:#e8d8c6;margin-top:6px;">
               ${escapeHtml(scopeSummary.label)}
-              ${owner ? ` &nbsp;·&nbsp; <strong style="color:#f4d98d;">باسم: ${escapeHtml(owner)}</strong>` : ''}
+              ${owner ? ` &nbsp;·&nbsp; <strong style="color:#efd6a6;">باسم: ${escapeHtml(owner)}</strong>` : ''}
             </div>
           </div>
           <div style="text-align:center;background:rgba(255,255,255,0.1);border:1px solid rgba(227,195,120,0.45);border-radius:12px;padding:10px 16px;min-width:96px;">
-            <div style="font-size:28px;font-weight:700;line-height:1.1;color:#f4d98d;">${planPercent}%</div>
-            <div style="font-size:9.5px;color:#dcebe2;margin-top:3px;">نسبة الإنجاز</div>
+            <div style="font-size:28px;font-weight:700;line-height:1.1;color:#efd6a6;">${planPercent}%</div>
+            <div style="font-size:9.5px;color:#e8d8c6;margin-top:3px;">نسبة الإنجاز</div>
           </div>
         </div>
         <!-- Progress Bar -->
         <div style="margin-top:14px;height:8px;width:100%;background:rgba(255,255,255,0.16);border-radius:99px;overflow:hidden;">
-          <div style="height:100%;width:${Math.max(2, planPercent)}%;background:#d9ae4d;border-radius:99px;"></div>
+          <div style="height:100%;width:${Math.max(2, planPercent)}%;background:#d8b279;border-radius:99px;"></div>
         </div>
       </div>
 
       <!-- KPI Strip -->
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;">
-        <div style="background:#f3efe3;border-top:3px solid #0d4234;border-radius:10px;padding:10px 12px;text-align:center;">
-          <div style="font-size:17px;font-weight:700;color:#0d4234;">${completedDays} / ${totalDays}</div>
-          <div style="font-size:9.5px;color:#58635b;margin-top:2px;">الأيام المكتملة</div>
+        <div style="background:#f1e5d6;border-top:3px solid #5a3825;border-radius:10px;padding:10px 12px;text-align:center;">
+          <div style="font-size:17px;font-weight:700;color:#5a3825;">${completedDays} / ${totalDays}</div>
+          <div style="font-size:9.5px;color:#624e3f;margin-top:2px;">الأيام المكتملة</div>
         </div>
-        <div style="background:#f3efe3;border-top:3px solid #c29124;border-radius:10px;padding:10px 12px;text-align:center;">
-          <div style="font-size:17px;font-weight:700;color:#81570e;">${memorizedPages} / ${scopeSummary.totalPages}</div>
-          <div style="font-size:9.5px;color:#58635b;margin-top:2px;">الصفحات المثبتة</div>
+        <div style="background:#f1e5d6;border-top:3px solid #b8844c;border-radius:10px;padding:10px 12px;text-align:center;">
+          <div style="font-size:17px;font-weight:700;color:#744b22;">${memorizedPages} / ${scopeSummary.totalPages}</div>
+          <div style="font-size:9.5px;color:#624e3f;margin-top:2px;">الصفحات المثبتة</div>
         </div>
-        <div style="background:#f3efe3;border-top:3px solid #0d4234;border-radius:10px;padding:10px 12px;text-align:center;">
-          <div style="font-size:17px;font-weight:700;color:#0d4234;">${completedSessions} / ${totalSessions}</div>
-          <div style="font-size:9.5px;color:#58635b;margin-top:2px;">المواعيد المنجزة</div>
+        <div style="background:#f1e5d6;border-top:3px solid #5a3825;border-radius:10px;padding:10px 12px;text-align:center;">
+          <div style="font-size:17px;font-weight:700;color:#5a3825;">${completedSessions} / ${totalSessions}</div>
+          <div style="font-size:9.5px;color:#624e3f;margin-top:2px;">المواعيد المنجزة</div>
         </div>
-        <div style="background:#f3efe3;border-top:3px solid #1d466d;border-radius:10px;padding:10px 12px;text-align:center;">
-          <div style="font-size:17px;font-weight:700;color:#1d466d;">×${plan.settings.targets.repeat}</div>
-          <div style="font-size:9.5px;color:#58635b;margin-top:2px;">تكرار الجديد</div>
+        <div style="background:#f1e5d6;border-top:3px solid #3f5d6b;border-radius:10px;padding:10px 12px;text-align:center;">
+          <div style="font-size:17px;font-weight:700;color:#3f5d6b;">×${plan.settings.targets.repeat}</div>
+          <div style="font-size:9.5px;color:#624e3f;margin-top:2px;">تكرار الجديد</div>
         </div>
       </div>
 
       <!-- Plan Metadata Summary -->
-      <div style="background:#faf6ec;border:1px solid #e6decb;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:9.5px;color:#303f37;">
-        <div><span style="color:#6c756d;">تاريخ البداية:</span> <strong>${escapeHtml(startFormatted)}</strong></div>
-        <div><span style="color:#6c756d;">التوزيع:</span> <strong>${escapeHtml(distText)}</strong></div>
-        <div><span style="color:#6c756d;">المواعيد:</span> <strong>${escapeHtml(activeSessionNames)}</strong></div>
+      <div style="background:#f9f1e5;border:1px solid #e1d0b7;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:9.5px;color:#423025;">
+        <div><span style="color:#705d4e;">تاريخ البداية:</span> <strong>${escapeHtml(startFormatted)}</strong></div>
+        <div><span style="color:#705d4e;">التوزيع:</span> <strong>${escapeHtml(distText)}</strong></div>
+        <div><span style="color:#705d4e;">المواعيد:</span> <strong>${escapeHtml(activeSessionNames)}</strong></div>
       </div>
 
-      <div style="font-size:12px;font-weight:700;color:#0d4234;margin-bottom:8px;">
+      <div style="font-size:12px;font-weight:700;color:#5a3825;margin-bottom:8px;">
         جدول الخطة اليومي (${days.length > FIRST_PAGE_ROWS ? `الأيام 1 – ${FIRST_PAGE_ROWS}` : `جميع الأيام: ${days.length}`})
       </div>
 
@@ -331,7 +331,7 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
     const fromDay = chunk[0]?.day ?? 1;
     const toDay = chunk[chunk.length - 1]?.day ?? fromDay;
     pagesHtml.push(`
-      <div class="pdf-page" style="width:${A4_PX_WIDTH}px;height:${A4_PX_HEIGHT}px;padding:28px 30px;background:#fffdf8;box-sizing:border-box;display:flex;flex-direction:column;position:relative;overflow:hidden;">
+      <div class="pdf-page" style="width:${A4_PX_WIDTH}px;height:${A4_PX_HEIGHT}px;padding:28px 30px;background:#fffbf4;box-sizing:border-box;display:flex;flex-direction:column;position:relative;overflow:hidden;">
         ${miniHeader(`الأيام ${fromDay} – ${toDay}`)}
         ${buildTableHtml(chunk, plan, activeKeys)}
         ${pageFooter(i + 1)}
@@ -344,14 +344,14 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
     const pageNum = dayChunks.length + idx + 1;
     const itemsHtml = chunk
       .map(
-        (n) => `<div style="background:#faf6ee;border-right:3px solid #c29124;border-radius:8px;padding:10px 12px;margin-bottom:8px;">
-          <div style="font-size:10px;font-weight:700;color:#0d4234;margin-bottom:3px;">اليوم ${n.day} · ص ${escapeHtml(n.pageRange)}</div>
-          <div style="font-size:10px;line-height:1.6;color:#24302a;white-space:pre-wrap;">${escapeHtml(n.note)}</div>
+        (n) => `<div style="background:#faf3e8;border-right:3px solid #b8844c;border-radius:8px;padding:10px 12px;margin-bottom:8px;">
+          <div style="font-size:10px;font-weight:700;color:#5a3825;margin-bottom:3px;">اليوم ${n.day} · ص ${escapeHtml(n.pageRange)}</div>
+          <div style="font-size:10px;line-height:1.6;color:#392920;white-space:pre-wrap;">${escapeHtml(n.note)}</div>
         </div>`
       )
       .join('');
     pagesHtml.push(`
-      <div class="pdf-page" style="width:${A4_PX_WIDTH}px;height:${A4_PX_HEIGHT}px;padding:28px 30px;background:#fffdf8;box-sizing:border-box;display:flex;flex-direction:column;position:relative;overflow:hidden;">
+      <div class="pdf-page" style="width:${A4_PX_WIDTH}px;height:${A4_PX_HEIGHT}px;padding:28px 30px;background:#fffbf4;box-sizing:border-box;display:flex;flex-direction:column;position:relative;overflow:hidden;">
         ${miniHeader(`ملاحظات وتأملات (${notesList.length})`)}
         <div>${itemsHtml}</div>
         ${pageFooter(pageNum)}
@@ -373,7 +373,7 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
       padding: 0;
       direction: rtl;
       background: #ffffff;
-      color: #1c2420;
+      color: #2b1e16;
       font-family: "IBM Plex Sans Arabic", "Amiri", Tahoma, Arial, sans-serif;
     }
   </style>
@@ -457,7 +457,7 @@ export async function generatePlanPdfFile(
       const canvas = await html2canvas(pageNodes[i], {
         scale: 1.75,
         useCORS: true,
-        backgroundColor: '#fffdf8',
+        backgroundColor: '#fffbf4',
         width: A4_PX_WIDTH,
         height: A4_PX_HEIGHT,
         windowWidth: A4_PX_WIDTH,

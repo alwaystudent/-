@@ -1,40 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
-      <stop offset="0%" stop-color="#115946"/>
-      <stop offset="100%" stop-color="#073126"/>
-    </radialGradient>
-    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f2d98d"/>
-      <stop offset="50%" stop-color="#d4a43b"/>
-      <stop offset="100%" stop-color="#a87918"/>
+    <linearGradient id="earthBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6b442a"/>
+      <stop offset="55%" stop-color="#4e301e"/>
+      <stop offset="100%" stop-color="#2e1b11"/>
+    </linearGradient>
+    <linearGradient id="sandGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0d7a8"/>
+      <stop offset="55%" stop-color="#cc9d5c"/>
+      <stop offset="100%" stop-color="#9e6d38"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
-  <!-- Double-lined 8-point Rub el Hizb star -->
-  <g transform="translate(256 256)">
-    <rect x="-126" y="-126" width="252" height="252" rx="10" fill="none" stroke="url(#gold)" stroke-width="10"/>
-    <rect x="-126" y="-126" width="252" height="252" rx="10" fill="none" stroke="url(#gold)" stroke-width="10" transform="rotate(45)"/>
-    <rect x="-106" y="-106" width="212" height="212" rx="8" fill="none" stroke="url(#gold)" stroke-width="5" opacity="0.8"/>
-    <rect x="-106" y="-106" width="212" height="212" rx="8" fill="none" stroke="url(#gold)" stroke-width="5" transform="rotate(45)" opacity="0.8"/>
-    <!-- Subtle rays behind crescent -->
-    <g stroke="url(#gold)" stroke-width="4" stroke-linecap="round" opacity="0.85">
-      <line x1="0" y1="-92" x2="0" y2="-74"/>
-      <line x1="-22" y1="-87" x2="-15" y2="-71"/>
-      <line x1="22" y1="-87" x2="15" y2="-71"/>
-      <line x1="-40" y1="-74" x2="-28" y2="-62"/>
-      <line x1="40" y1="-74" x2="28" y2="-62"/>
-      <line x1="-50" y1="-55" x2="-35" y2="-49"/>
-      <line x1="50" y1="-55" x2="35" y2="-49"/>
-    </g>
-    <!-- Crescent -->
-    <path d="M12 -64 A20 20 0 1 0 12 -32 A15 15 0 1 1 12 -64 Z" fill="url(#gold)"/>
-    <!-- Open Quran Mushaf -->
-    <path d="M-86 8 C-56 -12 -20 -6 0 14 C20 -6 56 -12 86 8 L70 50 C45 36 18 40 0 56 C-18 40 -45 36 -70 50 Z" fill="none" stroke="url(#gold)" stroke-width="9" stroke-linejoin="round"/>
-    <path d="M-68 12 C-44 -2 -18 2 0 18 C18 2 44 -2 68 12 L58 39 C38 28 16 32 0 46 C-16 32 -38 28 -58 39 Z" fill="#0b4636" stroke="url(#gold)" stroke-width="4.5" stroke-linejoin="round"/>
-    <line x1="0" y1="14" x2="0" y2="56" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
-    <!-- Rehal lectern -->
-    <path d="M-58 92 L58 48" stroke="url(#gold)" stroke-width="11" stroke-linecap="round"/>
-    <path d="M58 92 L-58 48" stroke="url(#gold)" stroke-width="11" stroke-linecap="round"/>
+  <rect width="512" height="512" rx="108" fill="url(#earthBg)"/>
+  <!-- Islamic Mihrab Arch (no star) -->
+  <path d="M256 90 C294 128 366 154 378 214 C394 226 402 246 402 270 L402 396 C402 414 388 424 372 424 L140 424 C124 424 110 414 110 396 L110 270 C110 246 118 226 134 214 C146 154 218 128 256 90 Z" fill="none" stroke="url(#sandGold)" stroke-width="11" stroke-linejoin="round"/>
+  <path d="M256 114 C288 148 350 170 360 222 C374 232 380 248 380 268 L380 388 C380 398 374 404 364 404 L148 404 C138 404 132 398 132 388 L132 268 C132 248 138 232 152 222 C162 170 224 148 256 114 Z" fill="none" stroke="url(#sandGold)" stroke-width="5" opacity="0.75"/>
+  <!-- Soft sunrise rays -->
+  <g stroke="url(#sandGold)" stroke-width="5" stroke-linecap="round" opacity="0.82">
+    <line x1="256" y1="158" x2="256" y2="210"/>
+    <line x1="212" y1="168" x2="228" y2="214"/>
+    <line x1="300" y1="168" x2="284" y2="214"/>
+    <line x1="178" y1="196" x2="208" y2="228"/>
+    <line x1="334" y1="196" x2="304" y2="228"/>
   </g>
+  <path d="M214 252 A42 42 0 0 1 298 252" fill="#f0d7a8" opacity="0.88"/>
+  <!-- Open Quran Mushaf -->
+  <path d="M168 256 C202 240 238 246 256 268 C274 246 310 240 344 256 L328 318 C298 302 272 308 256 326 C240 308 214 302 184 318 Z" fill="#fbf3e3" stroke="url(#sandGold)" stroke-width="8" stroke-linejoin="round"/>
+  <line x1="256" y1="268" x2="256" y2="326" stroke="#7d5230" stroke-width="6" stroke-linecap="round"/>
+  <!-- Rehal lectern -->
+  <path d="M188 378 L324 328" stroke="url(#sandGold)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M324 378 L188 328" stroke="url(#sandGold)" stroke-width="14" stroke-linecap="round"/>
 </svg>
