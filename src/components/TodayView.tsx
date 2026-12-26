@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
   Compass,
+  Headphones,
   Mic,
   Minus,
   Plus,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { DayPlan, DayProgress, PlanSettings, SessionKey, SessionSteps } from '../types/plan';
 import { formatPlanDate } from '../utils/dateUtils';
+import { PortionToolMode, PortionToolsModal } from './PortionToolsModal';
 
 interface TodayViewProps {
   selectedDay: number;
@@ -74,6 +76,22 @@ export function TodayView({
   const targets = settings.targets;
   const dayPlan = planDays.find((d) => d.day === selectedDay) ?? planDays[0];
   const progress = daysProgress[dayPlan.day];
+  const [toolModal, setToolModal] = useState<{
+    mode: PortionToolMode;
+    sessionKey: SessionKey;
+    sessionTitle: string;
+    portionLabel: string;
+  } | null>(null);
+
+  const openToolModal = (mode: PortionToolMode, sessionKey: SessionKey) => {
+    setToolModal({
+      mode,
+      sessionKey,
+      sessionTitle: settings.sessions[sessionKey].title,
+      portionLabel: dayPlan.sessions[sessionKey].newText,
+    });
+  };
+
   const completedCount = activeSessionKeys.reduce(
     (acc, key) => acc + (progress?.completed[key] ? 1 : 0),
     0
@@ -168,12 +186,12 @@ export function TodayView({
       return {
         badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
         title: `استمع إلى الورد الجديد الآن (${sDetail.newText})`,
-        detail: `صفحات اليوم ${dayPlan.pageRange} — افتح المصحف واستمع لتلاوة متقنة قبل البدء بالتكرار.`,
-        primaryLabel: 'افتح المصحف واستمع',
+        detail: `صفحات اليوم ${dayPlan.pageRange} — شغّل التلاوة مباشرة للمقدار المطلوب قبل البدء بالتكرار.`,
+        primaryLabel: 'استماع للورد الآن',
         primaryIcon: 'book' as const,
-        onPrimary: () => onOpenMushaf(dayPlan.startPage),
-        secondaryLabel: 'الانتقال للموعد',
-        onSecondary: scrollToCard,
+        onPrimary: () => openToolModal('listen', sKey),
+        secondaryLabel: 'فتح المصحف',
+        onSecondary: () => onOpenMushaf(dayPlan.startPage),
         targetSession: sKey,
       };
     }
@@ -183,10 +201,9 @@ export function TodayView({
         badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
         title: `اقرأ التفسير الميسر لتثبيت المعاني`,
         detail: `تفهّم معاني ${sDetail.newText} (ص ${dayPlan.pageRange}) يرسّخ الحفظ بسرعة ويمنع اللبس.`,
-        primaryLabel: 'افتح المصحف مع التفسير',
+        primaryLabel: 'عرض التفسير الميسر',
         primaryIcon: 'book' as const,
-        onPrimary: () =>
-          onOpenMushaf(dayPlan.startPage, { source: 'text', showTafsir: true }),
+        onPrimary: () => openToolModal('tafsir', sKey),
         secondaryLabel: 'تسجيل إنجاز التفسير',
         onSecondary: () =>
           onUpdateStepCount(dayPlan.day, sKey, 'tafsir', targets.tafsir, targets.tafsir),
@@ -199,13 +216,12 @@ export function TodayView({
       return {
         badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
         title: `سمّع وسجّل تلاوتك غيباً (متبقي ${left})`,
-        detail: `استخدم السرد بالمحاذاة اللحظية لاكتشاف مواضع التردد تلقائياً قبل التكرار.`,
-        primaryLabel: 'ابدأ التسميع والتسجيل',
+        detail: `يُحفظ التسجيل في الذاكرة العشوائية فقط للتحقق منه ويُحذف فور انتهاء الاستماع.`,
+        primaryLabel: 'تسجيل ومراجعة التلاوة',
         primaryIcon: 'mic' as const,
-        onPrimary: onOpenTest,
-        secondaryLabel: 'تمت مرة (+1)',
-        onSecondary: () =>
-          onUpdateStepCount(dayPlan.day, sKey, 'record', sSteps.record + 1, targets.record),
+        onPrimary: () => openToolModal('record', sKey),
+        secondaryLabel: 'الاختبار الذكي',
+        onSecondary: onOpenTest,
         targetSession: sKey,
       };
     }
@@ -566,29 +582,23 @@ export function TodayView({
                       {detail.newText}
                     </p>
 
-                    {/* Preparation Checks */}
+                    {/* Preparation Actions (Direct Listen / Tafsir / RAM Record) */}
                     {(targets.listen > 0 || targets.tafsir > 0 || targets.record > 0) && (
                       <div className="grid grid-cols-3 gap-2 pt-1">
                         {targets.listen > 0 && (
                           <button
                             type="button"
-                            onClick={() =>
-                              onUpdateStepCount(
-                                dayPlan.day,
-                                sessionKey,
-                                'listen',
-                                steps.listen >= targets.listen ? 0 : steps.listen + 1,
-                                targets.listen
-                              )
-                            }
-                            className={`min-h-[40px] px-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234] ${
+                            onClick={() => openToolModal('listen', sessionKey)}
+                            className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234] ${
                               steps.listen >= targets.listen
                                 ? 'bg-[#e3ede6] text-[#0d4234]'
-                                : 'bg-[#f5f0e5] text-[#48544d] hover:bg-[#ece4d2]'
+                                : 'bg-[#f5f0e5] text-[#2c3a32] hover:bg-[#e7f0ea] border border-[#e3dac4]/80'
                             }`}
                           >
-                            {steps.listen >= targets.listen && (
-                              <Check className="w-3 h-3 shrink-0" />
+                            {steps.listen >= targets.listen ? (
+                              <Check className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <Headphones className="w-3.5 h-3.5 shrink-0 text-[#0d4234]" />
                             )}
                             <span className="whitespace-nowrap">استماع</span>
                             <span className="tabular-nums text-[11px] opacity-80">
@@ -600,23 +610,17 @@ export function TodayView({
                         {targets.tafsir > 0 && (
                           <button
                             type="button"
-                            onClick={() =>
-                              onUpdateStepCount(
-                                dayPlan.day,
-                                sessionKey,
-                                'tafsir',
-                                steps.tafsir >= targets.tafsir ? 0 : steps.tafsir + 1,
-                                targets.tafsir
-                              )
-                            }
-                            className={`min-h-[40px] px-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234] ${
+                            onClick={() => openToolModal('tafsir', sessionKey)}
+                            className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234] ${
                               steps.tafsir >= targets.tafsir
                                 ? 'bg-[#e3ede6] text-[#0d4234]'
-                                : 'bg-[#f5f0e5] text-[#48544d] hover:bg-[#ece4d2]'
+                                : 'bg-[#f5f0e5] text-[#2c3a32] hover:bg-[#e7f0ea] border border-[#e3dac4]/80'
                             }`}
                           >
-                            {steps.tafsir >= targets.tafsir && (
-                              <Check className="w-3 h-3 shrink-0" />
+                            {steps.tafsir >= targets.tafsir ? (
+                              <Check className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <BookOpen className="w-3.5 h-3.5 shrink-0 text-[#996c14]" />
                             )}
                             <span className="whitespace-nowrap">تفسير</span>
                             <span className="tabular-nums text-[11px] opacity-80">
@@ -628,23 +632,17 @@ export function TodayView({
                         {targets.record > 0 && (
                           <button
                             type="button"
-                            onClick={() =>
-                              onUpdateStepCount(
-                                dayPlan.day,
-                                sessionKey,
-                                'record',
-                                steps.record >= targets.record ? 0 : steps.record + 1,
-                                targets.record
-                              )
-                            }
-                            className={`min-h-[40px] px-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234] ${
+                            onClick={() => openToolModal('record', sessionKey)}
+                            className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234] ${
                               steps.record >= targets.record
                                 ? 'bg-[#e3ede6] text-[#0d4234]'
-                                : 'bg-[#f5f0e5] text-[#48544d] hover:bg-[#ece4d2]'
+                                : 'bg-[#f5f0e5] text-[#2c3a32] hover:bg-[#e7f0ea] border border-[#e3dac4]/80'
                             }`}
                           >
-                            {steps.record >= targets.record && (
-                              <Check className="w-3 h-3 shrink-0" />
+                            {steps.record >= targets.record ? (
+                              <Check className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <Mic className="w-3.5 h-3.5 shrink-0 text-[#9b2c2c]" />
                             )}
                             <span className="whitespace-nowrap">تسجيل</span>
                             <span className="tabular-nums text-[11px] opacity-80">
@@ -837,6 +835,36 @@ export function TodayView({
           className="w-full rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3.5 py-2.5 text-sm text-[#1c2420] placeholder:text-[#868d85] focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none focus:ring-2 focus:ring-[#0d4234]/15 resize-y"
         />
       </section>
+
+      {toolModal && (
+        <PortionToolsModal
+          isOpen={true}
+          mode={toolModal.mode}
+          sessionTitle={toolModal.sessionTitle}
+          portionLabel={toolModal.portionLabel}
+          startPage={dayPlan.startPage}
+          endPage={dayPlan.endPage}
+          currentCount={
+            progress?.steps[toolModal.sessionKey]?.[toolModal.mode] ?? 0
+          }
+          targetCount={targets[toolModal.mode]}
+          onClose={() => setToolModal(null)}
+          onCompleteStep={(completedMode) => {
+            const current =
+              progress?.steps[toolModal.sessionKey]?.[completedMode] ?? 0;
+            const max = targets[completedMode];
+            if (current < max) {
+              onUpdateStepCount(
+                dayPlan.day,
+                toolModal.sessionKey,
+                completedMode,
+                current + 1,
+                max
+              );
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
