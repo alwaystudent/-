@@ -3,26 +3,26 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Columns2,
-  ExternalLink,
   Loader2,
   Maximize2,
   Minimize2,
+  Minus,
   Pause,
   Play,
+  Plus,
   Repeat,
+  RotateCcw,
   SkipBack,
   SkipForward,
   Square,
   Volume2,
-  ZoomIn,
-  ZoomOut,
+  X,
 } from 'lucide-react';
 import { ALL_JUZ, ALL_SURAHS, getSurahsOnPageRange } from '../data/quranIndex';
 
-export type MushafSource = 'kfgqpc' | 'ayah' | 'text';
+export type MushafSource = 'kfgqpc' | 'text';
 export type ReciterId = 'husary_muallim' | 'hudhaify';
-export type RepeatMode = 'ayah' | 'page';
+export type RepeatMode = 'ayah' | 'range' | 'page' | 'cumulative';
 
 interface PageAyah {
   surahNumber: number;
@@ -38,7 +38,11 @@ interface MushafPrefs {
   reciter: ReciterId;
   speed: number;
   repeatMode: RepeatMode;
-  repeatCount: number; // 0 = infinite
+  ayahRepeatCount: number; // 0 = infinite
+  linkRepeatCount: number; // 0 = infinite (cumulative link block)
+  blockRepeatCount: number; // 0 = infinite (range / page / final cumulative pass)
+  cumulativeWindow: number; // 0 = from range start, >0 = last N ayahs including target
+  repeatPauseMs: number; // silence delay between repeats for echoing aloud
   autoNextPage: boolean;
   showTafsir: boolean;
 }
@@ -46,6 +50,12 @@ interface MushafPrefs {
 interface MushafViewProps {
   todayStartPage: number;
   todayDayNumber: number;
+  jumpRequest?: {
+    page: number;
+    source?: MushafSource;
+    showTafsir?: boolean;
+    token: number;
+  } | null;
 }
 
 const PREFS_KEY = 'quran_mushaf_prefs_v1';
@@ -67,29 +77,58 @@ const RECITERS: Record<
 };
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2];
-const REPEAT_OPTIONS = [
-  { value: 1, label: '×1' },
-  { value: 2, label: '×2' },
-  { value: 3, label: '×3' },
-  { value: 5, label: '×5' },
-  { value: 10, label: '×10' },
-  { value: 20, label: '×20' },
+
+const AYAH_REPEAT_PRESETS = [
+  { value: 1, label: '1' },
+  { value: 2, label: '2' },
+  { value: 3, label: '3' },
+  { value: 5, label: '5' },
+  { value: 7, label: '7' },
+  { value: 10, label: '10' },
+  { value: 15, label: '15' },
+  { value: 20, label: '20' },
   { value: 0, label: '∞' },
+];
+
+const BLOCK_REPEAT_PRESETS = [
+  { value: 1, label: '1' },
+  { value: 2, label: '2' },
+  { value: 3, label: '3' },
+  { value: 5, label: '5' },
+  { value: 7, label: '7' },
+  { value: 10, label: '10' },
+  { value: 0, label: '∞' },
+];
+
+const CUMULATIVE_WINDOW_OPTIONS = [
+  { value: 0, label: 'كامل المقطع' },
+  { value: 2, label: 'آخر آيتين' },
+  { value: 3, label: 'آخر 3 آيات' },
+  { value: 5, label: 'آخر 5 آيات' },
+];
+
+const PAUSE_OPTIONS = [
+  { value: 0, label: 'بدون' },
+  { value: 500, label: '0.5 ث' },
+  { value: 1000, label: '1 ث' },
+  { value: 2000, label: '2 ث' },
+  { value: 3000, label: '3 ث' },
+];
+
+const REPEAT_MODES: { id: RepeatMode; label: string; hint: string }[] = [
+  { id: 'ayah', label: 'آية', hint: 'تكرار كل آية مفردة' },
+  { id: 'range', label: 'مقطع', hint: 'تكرار نطاق من آية إلى آية' },
+  { id: 'page', label: 'صفحة', hint: 'تكرار الصفحة كاملة' },
+  { id: 'cumulative', label: 'تراكمي', hint: 'حفظ الآية الجديدة وربطها بما قبلها' },
 ];
 
 const pad3 = (n: number) => String(n).padStart(3, '0');
 
-function getPrimaryImageUrl(source: Exclude<MushafSource, 'text'>, page: number): string {
-  if (source === 'ayah') {
-    return `https://quran.ksu.edu.sa/png_big/${page}.png`;
-  }
+function getPrimaryImageUrl(page: number): string {
   return `https://files.quran.app/hafs/madani/width_1024/page${pad3(page)}.png`;
 }
 
-function getFallbackImageUrl(source: Exclude<MushafSource, 'text'>, page: number): string {
-  if (source === 'ayah') {
-    return `https://files.quran.app/hafs/madani/width_1024/page${pad3(page)}.png`;
-  }
+function getBackupImageUrl(page: number): string {
   return `https://quran.ksu.edu.sa/png_big/${page}.png`;
 }
 
@@ -104,20 +143,32 @@ function formatTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function clampCount(val: unknown, fallback: number, allowZero = true): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  const rounded = Math.round(val);
+  if (rounded === 0 && allowZero) return 0;
+  return Math.max(1, Math.min(50, rounded));
+}
+
 function loadPrefs(fallbackPage: number): MushafPrefs {
   try {
     const raw = window.localStorage.getItem(PREFS_KEY);
     if (raw) {
-      const p = JSON.parse(raw) as Partial<MushafPrefs>;
+      const p = JSON.parse(raw) as Partial<MushafPrefs> & { repeatCount?: number };
+      const mode: RepeatMode =
+        p.repeatMode === 'ayah' ||
+        p.repeatMode === 'range' ||
+        p.repeatMode === 'page' ||
+        p.repeatMode === 'cumulative'
+          ? p.repeatMode
+          : 'ayah';
+      const legacyCount = typeof p.repeatCount === 'number' ? p.repeatCount : undefined;
       return {
         page:
           typeof p.page === 'number' && p.page >= 1 && p.page <= 604
             ? Math.round(p.page)
             : fallbackPage,
-        source:
-          p.source === 'kfgqpc' || p.source === 'ayah' || p.source === 'text'
-            ? p.source
-            : 'kfgqpc',
+        source: p.source === 'text' ? 'text' : 'kfgqpc',
         reciter:
           p.reciter === 'husary_muallim' || p.reciter === 'hudhaify'
             ? p.reciter
@@ -126,11 +177,26 @@ function loadPrefs(fallbackPage: number): MushafPrefs {
           typeof p.speed === 'number' && SPEED_OPTIONS.includes(p.speed)
             ? p.speed
             : 1,
-        repeatMode: p.repeatMode === 'page' ? 'page' : 'ayah',
-        repeatCount:
-          typeof p.repeatCount === 'number' && p.repeatCount >= 0 && p.repeatCount <= 100
-            ? p.repeatCount
-            : 1,
+        repeatMode: mode,
+        ayahRepeatCount: clampCount(
+          p.ayahRepeatCount ?? (mode === 'ayah' ? legacyCount : undefined),
+          mode === 'cumulative' ? 3 : 1
+        ),
+        linkRepeatCount: clampCount(p.linkRepeatCount, 2),
+        blockRepeatCount: clampCount(
+          p.blockRepeatCount ?? (mode === 'page' ? legacyCount : undefined),
+          1
+        ),
+        cumulativeWindow:
+          typeof p.cumulativeWindow === 'number' &&
+          [0, 2, 3, 5].includes(p.cumulativeWindow)
+            ? p.cumulativeWindow
+            : 0,
+        repeatPauseMs:
+          typeof p.repeatPauseMs === 'number' &&
+          PAUSE_OPTIONS.some((o) => o.value === p.repeatPauseMs)
+            ? p.repeatPauseMs
+            : 0,
         autoNextPage: typeof p.autoNextPage === 'boolean' ? p.autoNextPage : true,
         showTafsir: Boolean(p.showTafsir),
       };
@@ -144,18 +210,92 @@ function loadPrefs(fallbackPage: number): MushafPrefs {
     reciter: 'husary_muallim',
     speed: 1,
     repeatMode: 'ayah',
-    repeatCount: 1,
+    ayahRepeatCount: 1,
+    linkRepeatCount: 2,
+    blockRepeatCount: 1,
+    cumulativeWindow: 0,
+    repeatPauseMs: 0,
     autoNextPage: true,
     showTafsir: false,
   };
 }
 
-export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) {
-  const [prefs, setPrefs] = useState<MushafPrefs>(() => loadPrefs(todayStartPage));
-  const [pageInput, setPageInput] = useState<string>(() => String(loadPrefs(todayStartPage).page));
-  const [zoom, setZoom] = useState<number>(1);
-  const [dualPage, setDualPage] = useState<boolean>(false);
+function RepeatCountRow({
+  label,
+  value,
+  presets,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  presets: { value: number; label: string }[];
+  onChange: (next: number) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold text-[#dcebe2]">{label}</span>
+        <div className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            aria-label={`إنقاص ${label}`}
+            onClick={() => onChange(value === 0 ? 10 : Math.max(1, value - 1))}
+            className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#fcf7e8] cursor-pointer"
+          >
+            <Minus className="w-3 h-3" />
+          </button>
+          <span className="min-w-[34px] text-center text-xs font-bold text-[#f2d488] tabular-nums">
+            {value === 0 ? '∞' : `×${value}`}
+          </span>
+          <button
+            type="button"
+            aria-label={`زيادة ${label}`}
+            onClick={() => onChange(value === 0 ? 1 : Math.min(50, value + 1))}
+            className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#fcf7e8] cursor-pointer"
+          >
+            <Plus className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {presets.map((p) => {
+          const active = value === p.value;
+          return (
+            <button
+              key={p.value}
+              type="button"
+              onClick={() => onChange(p.value)}
+              className={`h-7 min-w-[30px] px-2 rounded-md text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${
+                active
+                  ? 'bg-[#e3c378] text-[#11241d]'
+                  : 'bg-black/25 text-[#dcebe2] hover:bg-white/15 border border-white/10'
+              }`}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: MushafViewProps) {
+  const [prefs, setPrefs] = useState<MushafPrefs>(() => {
+    const base = loadPrefs(todayStartPage);
+    if (!jumpRequest) return base;
+    return {
+      ...base,
+      page: Math.max(1, Math.min(604, jumpRequest.page)),
+      source: jumpRequest.source ?? base.source,
+      showTafsir: jumpRequest.showTafsir ?? base.showTafsir,
+    };
+  });
+  const [pageInput, setPageInput] = useState<string>(() =>
+    String(jumpRequest ? Math.max(1, Math.min(604, jumpRequest.page)) : loadPrefs(todayStartPage).page)
+  );
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [repeatPanelOpen, setRepeatPanelOpen] = useState<boolean>(false);
 
   // Image loading state
   const [imgSrcMap, setImgSrcMap] = useState<Record<number, string>>({});
@@ -166,21 +306,50 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
   const [loadingPageData, setLoadingPageData] = useState<boolean>(false);
   const [pageDataError, setPageDataError] = useState<string | null>(null);
 
-  // Audio playback state
+  // Audio playback & repetition state
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const pauseTimerRef = useRef<number | null>(null);
+  const shouldAutoPlayOnLoadRef = useRef<boolean>(false);
+
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [waitingPause, setWaitingPause] = useState<boolean>(false);
   const [audioLoading, setAudioLoading] = useState<boolean>(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+
+  // Active ayah and range bounds (0-indexed within current pageAyahs)
   const [activeAyahIdx, setActiveAyahIdx] = useState<number>(0);
+  const [rangeStartIdx, setRangeStartIdx] = useState<number>(0);
+  const [rangeEndIdx, setRangeEndIdx] = useState<number>(0);
+
+  // Counters
   const [ayahRepeatDone, setAyahRepeatDone] = useState<number>(1);
-  const [pageRepeatDone, setPageRepeatDone] = useState<number>(1);
+  const [linkRepeatDone, setLinkRepeatDone] = useState<number>(1);
+  const [blockRepeatDone, setBlockRepeatDone] = useState<number>(1);
+
+  // Cumulative progression state
+  const [cumTargetIdx, setCumTargetIdx] = useState<number>(0);
+  const [cumPhase, setCumPhase] = useState<'single' | 'link'>('single');
+
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
-  const shouldAutoPlayOnLoadRef = useRef<boolean>(false);
 
   const currentPage = prefs.page;
   const pageAyahs = ayahsCache[currentPage] ?? [];
+
+  const clearPauseTimer = useCallback(() => {
+    if (pauseTimerRef.current !== null) {
+      window.clearTimeout(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
+    setWaitingPause(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearPauseTimer();
+    };
+  }, [clearPauseTimer]);
 
   // Save prefs
   useEffect(() => {
@@ -191,11 +360,55 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
     }
   }, [prefs]);
 
+  // Apply explicit guided jump requests (e.g. open today's portion or tafsir from Home)
+  useEffect(() => {
+    if (!jumpRequest) return;
+    const targetPage = Math.max(1, Math.min(604, jumpRequest.page));
+    setPrefs((prev) => ({
+      ...prev,
+      page: targetPage,
+      source: jumpRequest.source ?? prev.source,
+      showTafsir: jumpRequest.showTafsir ?? prev.showTafsir,
+    }));
+    setPageInput(String(targetPage));
+  }, [jumpRequest?.token]);
+
   useEffect(() => {
     setPageInput(String(currentPage));
     setImgFailed({});
     setImgSrcMap({});
   }, [currentPage, prefs.source]);
+
+  // Sync range bounds to newly loaded page ayahs
+  useEffect(() => {
+    if (pageAyahs.length === 0) return;
+    const lastIdx = pageAyahs.length - 1;
+    setRangeStartIdx(0);
+    setRangeEndIdx(lastIdx);
+    setCumTargetIdx(0);
+    setCumPhase('single');
+    setAyahRepeatDone(1);
+    setLinkRepeatDone(1);
+    setBlockRepeatDone(1);
+  }, [currentPage, pageAyahs.length]);
+
+  const effectiveRange = useMemo(() => {
+    const lastIdx = Math.max(0, pageAyahs.length - 1);
+    if (prefs.repeatMode === 'range' || prefs.repeatMode === 'cumulative') {
+      const start = Math.max(0, Math.min(lastIdx, rangeStartIdx));
+      const end = Math.max(start, Math.min(lastIdx, rangeEndIdx));
+      return { start, end };
+    }
+    return { start: 0, end: lastIdx };
+  }, [prefs.repeatMode, pageAyahs.length, rangeStartIdx, rangeEndIdx]);
+
+  const currentLinkStartIdx = useMemo(() => {
+    if (prefs.repeatMode !== 'cumulative') return effectiveRange.start;
+    if (prefs.cumulativeWindow > 0) {
+      return Math.max(effectiveRange.start, cumTargetIdx - prefs.cumulativeWindow + 1);
+    }
+    return effectiveRange.start;
+  }, [prefs.repeatMode, prefs.cumulativeWindow, effectiveRange.start, cumTargetIdx]);
 
   // Derived metadata for current page
   const pageSurahs = useMemo(
@@ -279,7 +492,16 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
     }
   }, [prefs.speed]);
 
+  const resetCounters = useCallback((startIdx = 0) => {
+    setAyahRepeatDone(1);
+    setLinkRepeatDone(1);
+    setBlockRepeatDone(1);
+    setCumTargetIdx(startIdx);
+    setCumPhase('single');
+  }, []);
+
   const stopAudio = useCallback(() => {
+    clearPauseTimer();
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
@@ -289,10 +511,11 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
     setAudioLoading(false);
     setCurrentTime(0);
     shouldAutoPlayOnLoadRef.current = false;
-  }, []);
+  }, [clearPauseTimer]);
 
   const playAyahAtIndex = useCallback(
     (list: PageAyah[], idx: number, reciterOverride?: ReciterId) => {
+      clearPauseTimer();
       const ayah = list[idx];
       const audio = audioRef.current;
       if (!ayah || !audio) return;
@@ -323,22 +546,45 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
           });
       }
     },
-    [prefs.reciter, prefs.speed]
+    [prefs.reciter, prefs.speed, clearPauseTimer]
+  );
+
+  const schedulePlay = useCallback(
+    (list: PageAyah[], idx: number, delayMs: number) => {
+      clearPauseTimer();
+      if (delayMs <= 0) {
+        playAyahAtIndex(list, idx);
+        return;
+      }
+      setWaitingPause(true);
+      setIsPlaying(true);
+      pauseTimerRef.current = window.setTimeout(() => {
+        pauseTimerRef.current = null;
+        setWaitingPause(false);
+        playAyahAtIndex(list, idx);
+      }, delayMs);
+    },
+    [clearPauseTimer, playAyahAtIndex]
   );
 
   // Continue autoplay cleanly when page advances via autoNextPage
   useEffect(() => {
     if (shouldAutoPlayOnLoadRef.current && pageAyahs.length > 0) {
       shouldAutoPlayOnLoadRef.current = false;
-      setAyahRepeatDone(1);
-      setPageRepeatDone(1);
+      resetCounters(0);
       playAyahAtIndex(pageAyahs, 0);
     }
-  }, [pageAyahs, playAyahAtIndex]);
+  }, [pageAyahs, playAyahAtIndex, resetCounters]);
 
   const handleTogglePlay = useCallback(async () => {
     const audio = audioRef.current;
     if (!audio) return;
+
+    if (waitingPause) {
+      clearPauseTimer();
+      setIsPlaying(false);
+      return;
+    }
 
     if (isPlaying) {
       audio.pause();
@@ -352,8 +598,19 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
       if (list.length === 0) return;
     }
 
-    const safeIdx = activeAyahIdx < list.length ? activeAyahIdx : 0;
-    if (audio.src && audio.currentTime > 0 && !audio.ended) {
+    const useBounds =
+      prefs.repeatMode === 'range' || prefs.repeatMode === 'cumulative';
+    const maxIdx = list.length - 1;
+    const minBound = useBounds ? Math.max(0, Math.min(maxIdx, rangeStartIdx)) : 0;
+    const maxBound = useBounds
+      ? Math.max(minBound, Math.min(maxIdx, rangeEndIdx))
+      : maxIdx;
+    const safeIdx =
+      activeAyahIdx >= minBound && activeAyahIdx <= maxBound
+        ? activeAyahIdx
+        : minBound;
+
+    if (audio.src && audio.currentTime > 0 && !audio.ended && safeIdx === activeAyahIdx) {
       audio.playbackRate = prefs.speed;
       try {
         await audio.play();
@@ -362,18 +619,27 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
         playAyahAtIndex(list, safeIdx);
       }
     } else {
+      if (safeIdx !== activeAyahIdx) {
+        resetCounters(safeIdx);
+      }
       playAyahAtIndex(list, safeIdx);
     }
   }, [
+    waitingPause,
+    clearPauseTimer,
     isPlaying,
     ayahsCache,
     currentPage,
     fetchPageAyahs,
     prefs.source,
     prefs.showTafsir,
+    prefs.repeatMode,
     prefs.speed,
+    rangeStartIdx,
+    rangeEndIdx,
     activeAyahIdx,
     playAyahAtIndex,
+    resetCounters,
   ]);
 
   const handleChangeReciter = (nextReciter: ReciterId) => {
@@ -390,17 +656,17 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
       const clamped = Math.max(1, Math.min(604, Math.round(next)));
       if (clamped === currentPage && !keepPlaying) return;
       if (keepPlaying) {
+        clearPauseTimer();
         shouldAutoPlayOnLoadRef.current = true;
       } else {
         stopAudio();
       }
       setActiveAyahIdx(0);
-      setAyahRepeatDone(1);
-      setPageRepeatDone(1);
+      resetCounters(0);
       setAudioError(null);
       setPrefs((p) => ({ ...p, page: clamped }));
     },
-    [currentPage, stopAudio]
+    [currentPage, clearPauseTimer, stopAudio, resetCounters]
   );
 
   const handleAudioEnded = useCallback(() => {
@@ -409,38 +675,122 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
       return;
     }
 
-    // 1. Repeat current ayah?
-    if (prefs.repeatMode === 'ayah') {
-      const canRepeatAyah =
-        prefs.repeatCount === 0 || ayahRepeatDone < prefs.repeatCount;
-      if (canRepeatAyah) {
-        setAyahRepeatDone((c) => c + 1);
-        const audio = audioRef.current;
-        if (audio) {
-          audio.currentTime = 0;
-          audio.playbackRate = prefs.speed;
-          void audio.play();
+    const { start, end } = effectiveRange;
+    const pauseMs = prefs.repeatPauseMs;
+
+    // --- CUMULATIVE REPETITION ENGINE (التكرار التراكمي) ---
+    if (prefs.repeatMode === 'cumulative') {
+      const target = Math.max(start, Math.min(end, cumTargetIdx));
+      const linkStart =
+        prefs.cumulativeWindow > 0
+          ? Math.max(start, target - prefs.cumulativeWindow + 1)
+          : start;
+
+      if (cumPhase === 'single') {
+        // 1a. Repeat new ayah individually
+        const canRepeatSingle =
+          prefs.ayahRepeatCount === 0 || ayahRepeatDone < prefs.ayahRepeatCount;
+        if (canRepeatSingle) {
+          setAyahRepeatDone((c) => c + 1);
+          schedulePlay(pageAyahs, target, pauseMs);
+          return;
         }
+
+        // 1b. After finishing single repeats, play cumulative link block if there is a prior ayah
+        if (target > linkStart) {
+          setCumPhase('link');
+          setLinkRepeatDone(1);
+          setAyahRepeatDone(1);
+          schedulePlay(pageAyahs, linkStart, pauseMs);
+          return;
+        }
+
+        // First ayah in range — move directly to next target ayah
+        if (target + 1 <= end) {
+          setCumTargetIdx(target + 1);
+          setCumPhase('single');
+          setAyahRepeatDone(1);
+          setLinkRepeatDone(1);
+          schedulePlay(pageAyahs, target + 1, pauseMs);
+          return;
+        }
+      } else {
+        // Phase === 'link': play consecutively from linkStart .. target
+        if (activeAyahIdx < target) {
+          playAyahAtIndex(pageAyahs, activeAyahIdx + 1);
+          return;
+        }
+
+        // Reached target ayah at end of link pass — repeat link block?
+        const canRepeatLink =
+          prefs.linkRepeatCount === 0 || linkRepeatDone < prefs.linkRepeatCount;
+        if (canRepeatLink) {
+          setLinkRepeatDone((c) => c + 1);
+          schedulePlay(pageAyahs, linkStart, pauseMs);
+          return;
+        }
+
+        // Finished link block repeats — advance to next new ayah?
+        if (target + 1 <= end) {
+          setCumTargetIdx(target + 1);
+          setCumPhase('single');
+          setAyahRepeatDone(1);
+          setLinkRepeatDone(1);
+          schedulePlay(pageAyahs, target + 1, pauseMs);
+          return;
+        }
+      }
+
+      // Reached end of cumulative range — repeat whole block?
+      const canRepeatBlock =
+        prefs.blockRepeatCount === 0 || blockRepeatDone < prefs.blockRepeatCount;
+      if (canRepeatBlock) {
+        setBlockRepeatDone((c) => c + 1);
+        setCumTargetIdx(start);
+        setCumPhase('single');
+        setAyahRepeatDone(1);
+        setLinkRepeatDone(1);
+        schedulePlay(pageAyahs, start, pauseMs);
         return;
       }
-    }
 
-    // 2. Move to next ayah on current page
-    const nextIdx = activeAyahIdx + 1;
-    if (nextIdx < pageAyahs.length) {
-      setAyahRepeatDone(1);
-      playAyahAtIndex(pageAyahs, nextIdx);
+      if (prefs.autoNextPage && currentPage < 604) {
+        handleJumpPage(currentPage + 1, true);
+        return;
+      }
+
+      setIsPlaying(false);
+      resetCounters(start);
+      setActiveAyahIdx(start);
       return;
     }
 
-    // 3. End of page — repeat page?
-    if (prefs.repeatMode === 'page') {
-      const canRepeatPage =
-        prefs.repeatCount === 0 || pageRepeatDone < prefs.repeatCount;
-      if (canRepeatPage) {
-        setPageRepeatDone((c) => c + 1);
+    // --- STANDARD MODES: ayah / range / page ---
+    // 1. Repeat current ayah individually?
+    const canRepeatAyah =
+      prefs.ayahRepeatCount === 0 || ayahRepeatDone < prefs.ayahRepeatCount;
+    if (canRepeatAyah) {
+      setAyahRepeatDone((c) => c + 1);
+      schedulePlay(pageAyahs, activeAyahIdx, pauseMs);
+      return;
+    }
+
+    // 2. Move to next ayah within effective bounds
+    const nextIdx = activeAyahIdx + 1;
+    if (nextIdx <= end) {
+      setAyahRepeatDone(1);
+      schedulePlay(pageAyahs, nextIdx, pauseMs);
+      return;
+    }
+
+    // 3. Reached end — repeat range or page?
+    if (prefs.repeatMode === 'range' || prefs.repeatMode === 'page') {
+      const canRepeatBlock =
+        prefs.blockRepeatCount === 0 || blockRepeatDone < prefs.blockRepeatCount;
+      if (canRepeatBlock) {
+        setBlockRepeatDone((c) => c + 1);
         setAyahRepeatDone(1);
-        playAyahAtIndex(pageAyahs, 0);
+        schedulePlay(pageAyahs, start, pauseMs);
         return;
       }
     }
@@ -453,28 +803,47 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
 
     // Done
     setIsPlaying(false);
-    setAyahRepeatDone(1);
-    setPageRepeatDone(1);
-    setActiveAyahIdx(0);
+    resetCounters(start);
+    setActiveAyahIdx(start);
   }, [
     pageAyahs,
+    effectiveRange,
     prefs.repeatMode,
-    prefs.repeatCount,
-    prefs.speed,
+    prefs.ayahRepeatCount,
+    prefs.linkRepeatCount,
+    prefs.blockRepeatCount,
+    prefs.cumulativeWindow,
+    prefs.repeatPauseMs,
     prefs.autoNextPage,
+    cumTargetIdx,
+    cumPhase,
     ayahRepeatDone,
-    pageRepeatDone,
+    linkRepeatDone,
+    blockRepeatDone,
     activeAyahIdx,
     currentPage,
     playAyahAtIndex,
+    schedulePlay,
     handleJumpPage,
+    resetCounters,
   ]);
+
+  const handleSelectAyahAndPlay = (idx: number) => {
+    setAyahRepeatDone(1);
+    setLinkRepeatDone(1);
+    if (prefs.repeatMode === 'cumulative') {
+      setCumTargetIdx(idx);
+      setCumPhase('single');
+      if (idx < rangeStartIdx) setRangeStartIdx(idx);
+      if (idx > rangeEndIdx) setRangeEndIdx(idx);
+    }
+    playAyahAtIndex(pageAyahs, idx);
+  };
 
   const handlePrevAyah = () => {
     if (pageAyahs.length === 0) return;
     if (activeAyahIdx > 0) {
-      setAyahRepeatDone(1);
-      playAyahAtIndex(pageAyahs, activeAyahIdx - 1);
+      handleSelectAyahAndPlay(activeAyahIdx - 1);
     } else if (currentPage > 1) {
       handleJumpPage(currentPage - 1, isPlaying);
     }
@@ -483,14 +852,55 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
   const handleNextAyah = () => {
     if (pageAyahs.length === 0) return;
     if (activeAyahIdx + 1 < pageAyahs.length) {
-      setAyahRepeatDone(1);
-      playAyahAtIndex(pageAyahs, activeAyahIdx + 1);
+      handleSelectAyahAndPlay(activeAyahIdx + 1);
     } else if (currentPage < 604) {
       handleJumpPage(currentPage + 1, isPlaying);
     }
   };
 
-  // Toggle immersive fullscreen (works reliably even inside iframes / iOS)
+  const applyRepeatPreset = (preset: 'light' | 'deep' | 'range' | 'continuous') => {
+    clearPauseTimer();
+    resetCounters(effectiveRange.start);
+    if (preset === 'light') {
+      setPrefs((p) => ({
+        ...p,
+        repeatMode: 'cumulative',
+        ayahRepeatCount: 3,
+        linkRepeatCount: 2,
+        blockRepeatCount: 1,
+        cumulativeWindow: 0,
+        repeatPauseMs: 500,
+      }));
+    } else if (preset === 'deep') {
+      setPrefs((p) => ({
+        ...p,
+        repeatMode: 'cumulative',
+        ayahRepeatCount: 5,
+        linkRepeatCount: 3,
+        blockRepeatCount: 2,
+        cumulativeWindow: 0,
+        repeatPauseMs: 1000,
+      }));
+    } else if (preset === 'range') {
+      setPrefs((p) => ({
+        ...p,
+        repeatMode: 'range',
+        ayahRepeatCount: 1,
+        blockRepeatCount: 3,
+        repeatPauseMs: 0,
+      }));
+    } else {
+      setPrefs((p) => ({
+        ...p,
+        repeatMode: 'ayah',
+        ayahRepeatCount: 1,
+        blockRepeatCount: 1,
+        repeatPauseMs: 0,
+      }));
+    }
+  };
+
+  // Toggle immersive fullscreen
   const toggleFullscreen = useCallback(async () => {
     if (!isFullscreen) {
       setIsFullscreen(true);
@@ -516,7 +926,6 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
   useEffect(() => {
     const onFsChange = () => {
       if (!document.fullscreenElement && isFullscreen) {
-        // keep user intent synced if they hit ESC to leave native fullscreen
         setIsFullscreen(false);
       }
     };
@@ -547,34 +956,114 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
   }, [currentPage, handleJumpPage, handleTogglePlay, isFullscreen]);
 
   const handleImageError = (pageNum: number) => {
-    if (prefs.source === 'text') return;
-    const fallback = getFallbackImageUrl(prefs.source, pageNum);
-    if (imgSrcMap[pageNum] !== fallback) {
-      setImgSrcMap((prev) => ({ ...prev, [pageNum]: fallback }));
+    const backup = getBackupImageUrl(pageNum);
+    if (imgSrcMap[pageNum] !== backup) {
+      setImgSrcMap((prev) => ({ ...prev, [pageNum]: backup }));
     } else {
       setImgFailed((prev) => ({ ...prev, [pageNum]: true }));
     }
   };
 
   const activeAyah = pageAyahs[activeAyahIdx];
-  const pagesToDisplay =
-    dualPage && currentPage < 604 && prefs.source !== 'text'
-      ? [currentPage, currentPage + 1]
-      : [currentPage];
 
-  const externalKfgqpcUrl = 'https://qurancomplex.gov.sa/';
-  const externalAyahUrl = `https://ayah.app/`;
+  const repeatButtonLabel = useMemo(() => {
+    const fmt = (n: number) => (n === 0 ? '∞' : String(n));
+    if (prefs.repeatMode === 'cumulative') {
+      return `تراكمي ${fmt(prefs.ayahRepeatCount)}+${fmt(prefs.linkRepeatCount)}`;
+    }
+    if (prefs.repeatMode === 'range') {
+      return `مقطع ×${fmt(prefs.blockRepeatCount)}`;
+    }
+    if (prefs.repeatMode === 'page') {
+      return `صفحة ×${fmt(prefs.blockRepeatCount)}`;
+    }
+    return prefs.ayahRepeatCount === 1
+      ? 'التكرار'
+      : `آية ×${fmt(prefs.ayahRepeatCount)}`;
+  }, [
+    prefs.repeatMode,
+    prefs.ayahRepeatCount,
+    prefs.linkRepeatCount,
+    prefs.blockRepeatCount,
+  ]);
 
-  const repeatBadgeText =
-    prefs.repeatCount > 1 || prefs.repeatCount === 0
-      ? prefs.repeatMode === 'ayah'
-        ? prefs.repeatCount === 0
-          ? `آية #${ayahRepeatDone}`
-          : `${ayahRepeatDone}/${prefs.repeatCount}`
-        : prefs.repeatCount === 0
-          ? `صفحة #${pageRepeatDone}`
-          : `${pageRepeatDone}/${prefs.repeatCount}`
-      : null;
+  const isRepeatActive =
+    prefs.repeatMode === 'cumulative' ||
+    prefs.repeatMode === 'range' ||
+    prefs.ayahRepeatCount !== 1 ||
+    (prefs.repeatMode === 'page' && prefs.blockRepeatCount !== 1);
+
+  const liveRepeatBadge = useMemo(() => {
+    if (waitingPause) return 'مهلة صمت...';
+    if (prefs.repeatMode === 'cumulative' && pageAyahs.length > 0) {
+      const targetNum = pageAyahs[cumTargetIdx]?.numberInSurah ?? cumTargetIdx + 1;
+      if (cumPhase === 'link') {
+        const startNum = pageAyahs[currentLinkStartIdx]?.numberInSurah ?? currentLinkStartIdx + 1;
+        const tot = prefs.linkRepeatCount === 0 ? '∞' : prefs.linkRepeatCount;
+        return `ربط ${startNum}–${targetNum} (${linkRepeatDone}/${tot})`;
+      }
+      const tot = prefs.ayahRepeatCount === 0 ? '∞' : prefs.ayahRepeatCount;
+      return `آية ${targetNum} (${ayahRepeatDone}/${tot})`;
+    }
+    if (prefs.repeatMode === 'range' && (prefs.blockRepeatCount !== 1 || prefs.ayahRepeatCount !== 1)) {
+      const tot = prefs.blockRepeatCount === 0 ? '∞' : prefs.blockRepeatCount;
+      return `مقطع ${blockRepeatDone}/${tot}`;
+    }
+    if (prefs.repeatMode === 'page' && prefs.blockRepeatCount !== 1) {
+      const tot = prefs.blockRepeatCount === 0 ? '∞' : prefs.blockRepeatCount;
+      return `صفحة ${blockRepeatDone}/${tot}`;
+    }
+    if (prefs.ayahRepeatCount !== 1) {
+      const tot = prefs.ayahRepeatCount === 0 ? '∞' : prefs.ayahRepeatCount;
+      return `${ayahRepeatDone}/${tot}`;
+    }
+    return null;
+  }, [
+    waitingPause,
+    prefs.repeatMode,
+    prefs.ayahRepeatCount,
+    prefs.linkRepeatCount,
+    prefs.blockRepeatCount,
+    pageAyahs,
+    cumTargetIdx,
+    cumPhase,
+    currentLinkStartIdx,
+    linkRepeatDone,
+    ayahRepeatDone,
+    blockRepeatDone,
+  ]);
+
+  const sequenceSummaryText = useMemo(() => {
+    const startAyah = pageAyahs[effectiveRange.start];
+    const endAyah = pageAyahs[effectiveRange.end];
+    const rangeLabel =
+      startAyah && endAyah
+        ? `الآيات ${startAyah.numberInSurah}–${endAyah.numberInSurah}`
+        : 'آيات الصفحة';
+    const fmt = (n: number) => (n === 0 ? 'بلا توقف' : `${n} مرات`);
+    if (prefs.repeatMode === 'cumulative') {
+      const scope =
+        prefs.cumulativeWindow === 0
+          ? 'من بداية المقطع'
+          : `آخر ${prefs.cumulativeWindow} آيات`;
+      return `تُكرر كل آية جديدة ${fmt(prefs.ayahRepeatCount)}، ثم يُربط ${scope} ${fmt(prefs.linkRepeatCount)} (${rangeLabel}).`;
+    }
+    if (prefs.repeatMode === 'range') {
+      return `تُقرأ ${rangeLabel} مع تكرار كل آية ${fmt(prefs.ayahRepeatCount)}، وتُعاد المجموعة ${fmt(prefs.blockRepeatCount)}.`;
+    }
+    if (prefs.repeatMode === 'page') {
+      return `تُقرأ الصفحة كاملة مع تكرار كل آية ${fmt(prefs.ayahRepeatCount)}، وتُعاد الصفحة ${fmt(prefs.blockRepeatCount)}.`;
+    }
+    return `تُكرر كل آية ${fmt(prefs.ayahRepeatCount)} ثم يُنتقل للتالية.`;
+  }, [
+    pageAyahs,
+    effectiveRange,
+    prefs.repeatMode,
+    prefs.ayahRepeatCount,
+    prefs.linkRepeatCount,
+    prefs.blockRepeatCount,
+    prefs.cumulativeWindow,
+  ]);
 
   return (
     <div
@@ -604,7 +1093,7 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
         }}
       />
 
-      {/* Slim Top Mushaf Control Strip */}
+      {/* Minimal Top Mushaf Control Strip */}
       <div
         className={`bg-[#fffdf8] px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 w-full max-w-full ${
           isFullscreen
@@ -612,12 +1101,11 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
             : 'rounded-xl app-frame-subtle'
         }`}
       >
-        {/* Source Switcher */}
-        <div className="flex items-center gap-1 p-0.5 bg-[#efe8d8] rounded-lg overflow-x-auto max-w-full">
+        {/* Source Switcher (King Fahd & Interactive Text only) */}
+        <div className="flex items-center gap-1 p-0.5 bg-[#efe8d8] rounded-lg">
           {(
             [
               { id: 'kfgqpc', label: 'مجمع الملك فهد' },
-              { id: 'ayah', label: 'موقع آية' },
               { id: 'text', label: 'نص تفاعلي' },
             ] as const
           ).map((src) => (
@@ -636,8 +1124,8 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
           ))}
         </div>
 
-        {/* Navigation: Surah / Juz / Page / Today's Portion */}
-        <div className="flex items-center gap-1.5 flex-wrap min-w-0 max-w-full">
+        {/* Navigation: Surah / Page / Today's Portion */}
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <select
             aria-label="اختيار السورة"
             value={currentSurah.number}
@@ -654,23 +1142,6 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
             ))}
           </select>
 
-          <select
-            aria-label="اختيار الجزء"
-            value={currentJuz.number}
-            onChange={(e) => {
-              const j = ALL_JUZ.find((x) => x.number === Number(e.target.value));
-              if (j) handleJumpPage(j.startPage);
-            }}
-            className="h-8 px-2 rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] text-xs font-medium text-[#1c2420] focus:border-[#0d4234] focus:outline-none max-w-[115px] hidden sm:block"
-          >
-            {ALL_JUZ.map((j) => (
-              <option key={j.number} value={j.number}>
-                الجزء {j.number}
-              </option>
-            ))}
-          </select>
-
-          {/* Page jump input */}
           <form
             className="flex items-center gap-1"
             onSubmit={(e) => {
@@ -679,7 +1150,6 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
               if (Number.isFinite(parsed)) handleJumpPage(parsed);
             }}
           >
-            <span className="text-[11px] text-[#5b665e] hidden md:inline">ص</span>
             <input
               type="number"
               min={1}
@@ -700,7 +1170,6 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
             <span className="text-[11px] text-[#67716a] tabular-nums">/604</span>
           </form>
 
-          {/* Jump to active plan day */}
           <button
             type="button"
             onClick={() => handleJumpPage(todayStartPage)}
@@ -710,42 +1179,8 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
           </button>
         </div>
 
-        {/* Zoom / Dual / Fullscreen / External links */}
-        <div className="flex items-center gap-1 shrink-0">
-          {prefs.source !== 'text' && (
-            <>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))}
-                aria-label="تصغير"
-                className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#f4eee2] text-[#24302a] hover:bg-[#e5dcc8] cursor-pointer hidden sm:inline-flex"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
-                aria-label="تكبير"
-                className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#f4eee2] text-[#24302a] hover:bg-[#e5dcc8] cursor-pointer hidden sm:inline-flex"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setDualPage((v) => !v)}
-                aria-label="عرض صفحتين"
-                title={dualPage ? 'صفحة واحدة' : 'صفحتان'}
-                className={`w-8 h-8 rounded-lg items-center justify-center cursor-pointer hidden xl:inline-flex ${
-                  dualPage
-                    ? 'bg-[#0d4234] text-white'
-                    : 'bg-[#f4eee2] text-[#24302a] hover:bg-[#e5dcc8]'
-                }`}
-              >
-                <Columns2 className="w-3.5 h-3.5" />
-              </button>
-            </>
-          )}
-
+        {/* Minimal Right Actions: Optional Tafsir (text mode) + Fullscreen */}
+        <div className="flex items-center gap-1.5 shrink-0">
           {prefs.source === 'text' && (
             <button
               type="button"
@@ -761,23 +1196,6 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
               التفسير
             </button>
           )}
-
-          <a
-            href={prefs.source === 'ayah' ? externalAyahUrl : externalKfgqpcUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={
-              prefs.source === 'ayah'
-                ? 'فتح موقع آية'
-                : 'فتح موقع مجمع الملك فهد'
-            }
-            className="h-8 px-2 rounded-lg bg-[#f4eee2] text-[#0d4234] hover:bg-[#e5dcc8] inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap shrink-0"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">
-              {prefs.source === 'ayah' ? 'موقع آية' : 'المجمع'}
-            </span>
-          </a>
 
           <button
             type="button"
@@ -820,71 +1238,34 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
         {/* Center Page Frame */}
         <div className="flex-1 min-w-0 h-full flex items-center justify-center p-1.5 sm:p-2.5 overflow-auto">
           {prefs.source !== 'text' ? (
-            <div
-              className={`h-full flex items-center justify-center gap-3 ${
-                dualPage && currentPage < 604 ? 'flex-row-reverse' : ''
-              }`}
-              style={
-                zoom !== 1
-                  ? { transform: `scale(${zoom})`, transformOrigin: 'center center' }
-                  : undefined
-              }
-            >
-              {pagesToDisplay.map((pageNum) => {
-                const src =
-                  imgSrcMap[pageNum] ?? getPrimaryImageUrl(prefs.source as Exclude<MushafSource, 'text'>, pageNum);
-                const failed = imgFailed[pageNum];
-
-                if (failed) {
-                  return (
-                    <div
-                      key={pageNum}
-                      className="max-w-sm bg-[#fffdf8] border border-[#e3dac4] rounded-xl p-6 text-center space-y-3"
-                    >
-                      <BookOpen className="w-8 h-8 text-[#996c14] mx-auto" />
-                      <p className="text-sm font-bold text-[#1c2420]">
-                        تعذر تحميل صورة الصفحة {pageNum}
-                      </p>
-                      <p className="text-xs text-[#5b665e]">
-                        يمكنك التحويل إلى «نص تفاعلي» لقراءة الصفحة وتلاوتها مباشرة، أو فتح المصدر الخارجي.
-                      </p>
-                      <div className="flex flex-wrap justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPrefs((p) => ({ ...p, source: 'text' }))}
-                          className="h-9 px-3.5 rounded-lg bg-[#0d4234] text-white text-xs font-semibold cursor-pointer"
-                        >
-                          عرض النص التفاعلي
-                        </button>
-                        <a
-                          href={externalKfgqpcUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="h-9 px-3.5 rounded-lg bg-[#fbf3df] border border-[#e1c78e] text-[#78500c] text-xs font-semibold inline-flex items-center gap-1"
-                        >
-                          مجمع الملك فهد
-                        </a>
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div
-                    key={`${prefs.source}-${pageNum}`}
-                    className="h-full max-h-full bg-[#fffdf8] app-frame rounded-lg overflow-hidden flex items-center justify-center p-0.5 sm:p-1"
-                  >
-                    <img
-                      src={src}
-                      alt={`المصحف الشريف - صفحة ${pageNum}`}
-                      onError={() => handleImageError(pageNum)}
-                      loading="eager"
-                      className="h-full w-auto max-w-full max-h-full object-contain select-none"
-                    />
-                  </div>
-                );
-              })}
-            </div>
+            imgFailed[currentPage] ? (
+              <div className="max-w-sm bg-[#fffdf8] border border-[#e3dac4] rounded-xl p-6 text-center space-y-3">
+                <BookOpen className="w-8 h-8 text-[#996c14] mx-auto" />
+                <p className="text-sm font-bold text-[#1c2420]">
+                  تعذر تحميل صورة الصفحة {currentPage}
+                </p>
+                <p className="text-xs text-[#5b665e]">
+                  يمكنك التحويل إلى «نص تفاعلي» لقراءة الصفحة وتلاوتها مباشرة.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPrefs((p) => ({ ...p, source: 'text' }))}
+                  className="h-9 px-4 rounded-lg bg-[#0d4234] text-white text-xs font-semibold cursor-pointer"
+                >
+                  عرض النص التفاعلي
+                </button>
+              </div>
+            ) : (
+              <div className="h-full max-h-full bg-[#fffdf8] app-frame rounded-lg overflow-hidden flex items-center justify-center p-0.5 sm:p-1">
+                <img
+                  src={imgSrcMap[currentPage] ?? getPrimaryImageUrl(currentPage)}
+                  alt={`المصحف الشريف - صفحة ${currentPage}`}
+                  onError={() => handleImageError(currentPage)}
+                  loading="eager"
+                  className="h-full w-auto max-w-full max-h-full object-contain select-none"
+                />
+              </div>
+            )
           ) : (
             /* Interactive Ayah-by-Ayah Quranic Text View */
             <div className="w-full max-w-3xl h-full overflow-y-auto bg-[#fffdf8] border border-[#d9c79b] rounded-xl shadow-xs p-5 sm:p-8 space-y-5">
@@ -921,6 +1302,15 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
                 <div className="font-quran text-2xl sm:text-[28px] leading-[2.3] text-[#1c2420] text-justify">
                   {pageAyahs.map((ayah, idx) => {
                     const isActive = idx === activeAyahIdx && isPlaying;
+                    const inCumulativeBlock =
+                      prefs.repeatMode === 'cumulative' &&
+                      isPlaying &&
+                      idx >= currentLinkStartIdx &&
+                      idx <= cumTargetIdx;
+                    const inRangeSelection =
+                      prefs.repeatMode === 'range' &&
+                      idx >= effectiveRange.start &&
+                      idx <= effectiveRange.end;
                     const showSurahBanner = ayah.numberInSurah === 1;
                     return (
                       <React.Fragment key={`${ayah.surahNumber}-${ayah.numberInSurah}`}>
@@ -931,14 +1321,13 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
                         )}
                         <button
                           type="button"
-                          onClick={() => {
-                            setAyahRepeatDone(1);
-                            playAyahAtIndex(pageAyahs, idx);
-                          }}
+                          onClick={() => handleSelectAyahAndPlay(idx)}
                           className={`inline text-right rounded-lg px-1 transition-colors cursor-pointer ${
                             isActive
-                              ? 'bg-[#e3ede6] text-[#0d4234]'
-                              : 'hover:bg-[#f5ebd3]/60'
+                              ? 'bg-[#d8e9df] text-[#0d4234]'
+                              : inCumulativeBlock || inRangeSelection
+                                ? 'bg-[#fbf3df]/85'
+                                : 'hover:bg-[#f5ebd3]/60'
                           }`}
                         >
                           {ayah.text}{' '}
@@ -956,15 +1345,21 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
                 <div className="divide-y divide-[#efe8d8]">
                   {pageAyahs.map((ayah, idx) => {
                     const isActive = idx === activeAyahIdx && isPlaying;
+                    const inCumulativeBlock =
+                      prefs.repeatMode === 'cumulative' &&
+                      isPlaying &&
+                      idx >= currentLinkStartIdx &&
+                      idx <= cumTargetIdx;
                     return (
                       <div
                         key={`${ayah.surahNumber}-${ayah.numberInSurah}`}
-                        onClick={() => {
-                          setAyahRepeatDone(1);
-                          playAyahAtIndex(pageAyahs, idx);
-                        }}
+                        onClick={() => handleSelectAyahAndPlay(idx)}
                         className={`py-4 space-y-2 cursor-pointer rounded-lg px-2 transition-colors ${
-                          isActive ? 'bg-[#e3ede6]/70' : 'hover:bg-[#faf6ec]'
+                          isActive
+                            ? 'bg-[#e3ede6]/80'
+                            : inCumulativeBlock
+                              ? 'bg-[#fbf3df]/60'
+                              : 'hover:bg-[#faf6ec]'
                         }`}
                       >
                         <p className="font-quran text-xl sm:text-2xl leading-[2.1] text-[#1c2420]">
@@ -1024,203 +1419,446 @@ export function MushafView({ todayStartPage, todayDayNumber }: MushafViewProps) 
         </button>
       </div>
 
-      {/* Compact Recitation Audio Bar (Al-Husary Mu'allim & Ali Al-Hudhaify + Speed + Repeat) */}
+      {/* Recitation Audio Bar + Collapsible Detailed / Cumulative Repetition Panel */}
       <div
-        className={`bg-gradient-to-l from-[#0d4234] via-[#10493a] to-[#0a3328] text-[#fcf7e8] px-3 sm:px-4 py-2.5 flex flex-col lg:flex-row lg:items-center gap-2.5 w-full max-w-full ${
+        className={`bg-gradient-to-l from-[#0d4234] via-[#10493a] to-[#0a3328] text-[#fcf7e8] flex flex-col w-full max-w-full overflow-hidden ${
           isFullscreen
             ? 'rounded-none border-t-[3px] border-t-[#d9ae4d]'
             : 'rounded-xl app-frame-hero'
         }`}
       >
-        {/* Row 1 / Left: Reciter + Transport */}
-        <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
-          <div className="flex items-center gap-1 bg-black/20 p-0.5 rounded-lg shrink-0">
-            {(Object.keys(RECITERS) as ReciterId[]).map((id) => (
+        {/* Expandable Detailed Repetition Panel */}
+        {repeatPanelOpen && (
+          <div className="border-b border-white/15 bg-black/20 px-3 sm:px-4 py-3 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Repeat className="w-4 h-4 text-[#e3c378]" />
+                <span className="text-xs sm:text-sm font-bold text-[#fcf7e8]">
+                  إعدادات التكرار والتكرار التراكمي
+                </span>
+              </div>
               <button
-                key={id}
                 type="button"
-                onClick={() => handleChangeReciter(id)}
-                className={`h-8 px-2.5 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                  prefs.reciter === id
-                    ? 'bg-[#c29124] text-[#11241d]'
-                    : 'text-[#dcebe2] hover:bg-white/10'
-                }`}
+                aria-label="إغلاق إعدادات التكرار"
+                onClick={() => setRepeatPanelOpen(false)}
+                className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
               >
-                {RECITERS[id].short}
+                <X className="w-4 h-4" />
               </button>
-            ))}
-          </div>
+            </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={handlePrevAyah}
-              aria-label="الآية السابقة"
-              className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
-            >
-              <SkipForward className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleTogglePlay()}
-              aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}
-              className="h-9 px-3.5 rounded-lg bg-[#e3c378] text-[#11241d] hover:bg-[#ecd089] inline-flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap"
-            >
-              {audioLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : isPlaying ? (
-                <Pause className="w-4 h-4" />
-              ) : (
-                <Play className="w-4 h-4" />
-              )}
-              <span>{isPlaying ? 'إيقاف' : 'تلاوة'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleNextAyah}
-              aria-label="الآية التالية"
-              className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
-            >
-              <SkipBack className="w-3.5 h-3.5" />
-            </button>
-            {isPlaying && (
+            {/* Repeat Mode Tabs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {REPEAT_MODES.map((m) => {
+                const active = prefs.repeatMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      clearPauseTimer();
+                      resetCounters(effectiveRange.start);
+                      setPrefs((p) => ({
+                        ...p,
+                        repeatMode: m.id,
+                        ayahRepeatCount:
+                          m.id === 'cumulative' && p.ayahRepeatCount === 1
+                            ? 3
+                            : p.ayahRepeatCount,
+                      }));
+                    }}
+                    className={`rounded-lg px-2.5 py-2 text-right transition-colors cursor-pointer border ${
+                      active
+                        ? 'bg-[#e3c378] text-[#11241d] border-[#f2d488]'
+                        : 'bg-black/20 text-[#dcebe2] border-white/10 hover:bg-white/10'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">{m.label}</div>
+                    <div
+                      className={`text-[10px] leading-snug ${
+                        active ? 'text-[#213a30]' : 'text-[#b7cec1]'
+                      }`}
+                    >
+                      {m.hint}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Quick Presets */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-[#b7cec1] font-medium">قوالب سريعة:</span>
               <button
                 type="button"
-                onClick={stopAudio}
-                aria-label="إيقاف كامل"
+                onClick={() => applyRepeatPreset('light')}
+                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#f7e1a5] cursor-pointer"
+              >
+                حفظ خفيف (3 + ربط 2)
+              </button>
+              <button
+                type="button"
+                onClick={() => applyRepeatPreset('deep')}
+                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#f7e1a5] cursor-pointer"
+              >
+                إتقان عميق (5 + ربط 3)
+              </button>
+              <button
+                type="button"
+                onClick={() => applyRepeatPreset('range')}
+                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#dcebe2] cursor-pointer"
+              >
+                مراجعة مقطع (×3)
+              </button>
+              <button
+                type="button"
+                onClick={() => applyRepeatPreset('continuous')}
+                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#dcebe2] cursor-pointer"
+              >
+                تلاوة متصلة
+              </button>
+            </div>
+
+            {/* Range Picker (for range & cumulative) */}
+            {(prefs.repeatMode === 'range' || prefs.repeatMode === 'cumulative') &&
+              pageAyahs.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 bg-black/20 rounded-lg px-3 py-2 border border-white/10">
+                  <span className="text-[11px] font-semibold text-[#dcebe2]">
+                    نطاق الآيات:
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#b7cec1]">
+                    <span>من</span>
+                    <select
+                      aria-label="من آية"
+                      value={effectiveRange.start}
+                      onChange={(e) => {
+                        const nextStart = Number(e.target.value);
+                        setRangeStartIdx(nextStart);
+                        if (nextStart > rangeEndIdx) setRangeEndIdx(nextStart);
+                        resetCounters(nextStart);
+                      }}
+                      className="h-7 px-1.5 rounded-md bg-[#0a3328] border border-white/20 text-[#f2d488] text-[11px] font-bold"
+                    >
+                      {pageAyahs.map((a, idx) => (
+                        <option key={`${a.surahNumber}-${a.numberInSurah}-s`} value={idx}>
+                          {a.surahName.replace('سُورَةُ ', '')} {a.numberInSurah}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#b7cec1]">
+                    <span>إلى</span>
+                    <select
+                      aria-label="إلى آية"
+                      value={effectiveRange.end}
+                      onChange={(e) => {
+                        const nextEnd = Number(e.target.value);
+                        setRangeEndIdx(nextEnd);
+                        if (nextEnd < rangeStartIdx) setRangeStartIdx(nextEnd);
+                        resetCounters(Math.min(rangeStartIdx, nextEnd));
+                      }}
+                      className="h-7 px-1.5 rounded-md bg-[#0a3328] border border-white/20 text-[#f2d488] text-[11px] font-bold"
+                    >
+                      {pageAyahs.map((a, idx) => (
+                        <option
+                          key={`${a.surahNumber}-${a.numberInSurah}-e`}
+                          value={idx}
+                          disabled={idx < effectiveRange.start}
+                        >
+                          {a.surahName.replace('سُورَةُ ', '')} {a.numberInSurah}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRangeStartIdx(0);
+                      setRangeEndIdx(pageAyahs.length - 1);
+                      resetCounters(0);
+                    }}
+                    className="h-7 px-2 rounded-md bg-white/10 hover:bg-white/20 text-[11px] text-[#dcebe2] cursor-pointer"
+                  >
+                    كامل الصفحة
+                  </button>
+                </div>
+              )}
+
+            {/* Detailed Repetition Controls Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <RepeatCountRow
+                label={
+                  prefs.repeatMode === 'cumulative'
+                    ? 'تكرار الآية الجديدة'
+                    : 'تكرار كل آية'
+                }
+                value={prefs.ayahRepeatCount}
+                presets={AYAH_REPEAT_PRESETS}
+                onChange={(val) => {
+                  setAyahRepeatDone(1);
+                  setPrefs((p) => ({ ...p, ayahRepeatCount: val }));
+                }}
+              />
+
+              {prefs.repeatMode === 'cumulative' && (
+                <RepeatCountRow
+                  label="تكرار الربط التراكمي"
+                  value={prefs.linkRepeatCount}
+                  presets={BLOCK_REPEAT_PRESETS}
+                  onChange={(val) => {
+                    setLinkRepeatDone(1);
+                    setPrefs((p) => ({ ...p, linkRepeatCount: val }));
+                  }}
+                />
+              )}
+
+              {(prefs.repeatMode === 'range' ||
+                prefs.repeatMode === 'page' ||
+                prefs.repeatMode === 'cumulative') && (
+                <RepeatCountRow
+                  label={
+                    prefs.repeatMode === 'page'
+                      ? 'تكرار الصفحة كاملة'
+                      : prefs.repeatMode === 'cumulative'
+                        ? 'إعادة المقطع النهائي'
+                        : 'تكرار المقطع كاملاً'
+                  }
+                  value={prefs.blockRepeatCount}
+                  presets={BLOCK_REPEAT_PRESETS}
+                  onChange={(val) => {
+                    setBlockRepeatDone(1);
+                    setPrefs((p) => ({ ...p, blockRepeatCount: val }));
+                  }}
+                />
+              )}
+            </div>
+
+            {/* Cumulative Window & Silence Pause */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              {prefs.repeatMode === 'cumulative' && (
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-[#dcebe2]">
+                    نطاق الربط عند التجميع
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {CUMULATIVE_WINDOW_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() =>
+                          setPrefs((p) => ({ ...p, cumulativeWindow: opt.value }))
+                        }
+                        className={`h-7 px-2.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                          prefs.cumulativeWindow === opt.value
+                            ? 'bg-[#e3c378] text-[#11241d]'
+                            : 'bg-black/25 text-[#dcebe2] hover:bg-white/15 border border-white/10'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold text-[#dcebe2]">
+                  مهلة صمت بين التكرارات (للترديد)
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {PAUSE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        setPrefs((p) => ({ ...p, repeatPauseMs: opt.value }))
+                      }
+                      className={`h-7 px-2.5 rounded-md text-[11px] font-semibold tabular-nums cursor-pointer ${
+                        prefs.repeatPauseMs === opt.value
+                          ? 'bg-[#e3c378] text-[#11241d]'
+                          : 'bg-black/25 text-[#dcebe2] hover:bg-white/15 border border-white/10'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Summary & Utility Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px]">
+              <p className="text-[#dcebe2] leading-relaxed">{sequenceSummaryText}</p>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPrefs((p) => ({ ...p, autoNextPage: !p.autoNextPage }))
+                  }
+                  className={`h-7 px-2.5 rounded-md font-semibold border cursor-pointer ${
+                    prefs.autoNextPage
+                      ? 'bg-[#e3c378]/20 border-[#e3c378]/50 text-[#f7e1a5]'
+                      : 'bg-black/20 border-white/15 text-[#b7cec1]'
+                  }`}
+                >
+                  انتقال تلقائي: {prefs.autoNextPage ? 'مفعل' : 'متوقف'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearPauseTimer();
+                    resetCounters(effectiveRange.start);
+                    setActiveAyahIdx(effectiveRange.start);
+                  }}
+                  className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[#fcf7e8] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>تصفير العداد</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Main Compact Audio Controls Row */}
+        <div className="px-3 sm:px-4 py-2.5 flex flex-col lg:flex-row lg:items-center gap-2.5 w-full max-w-full">
+          {/* Reciter + Transport */}
+          <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+            <div className="flex items-center gap-1 bg-black/20 p-0.5 rounded-lg shrink-0">
+              {(Object.keys(RECITERS) as ReciterId[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleChangeReciter(id)}
+                  className={`h-8 px-2.5 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    prefs.reciter === id
+                      ? 'bg-[#c29124] text-[#11241d]'
+                      : 'text-[#dcebe2] hover:bg-white/10'
+                  }`}
+                >
+                  {RECITERS[id].short}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handlePrevAyah}
+                aria-label="الآية السابقة"
                 className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
               >
-                <Square className="w-3 h-3" />
+                <SkipForward className="w-3.5 h-3.5" />
               </button>
-            )}
-          </div>
-        </div>
-
-        {/* Center: Progress bar & current ayah */}
-        <div className="flex-1 min-w-0 flex items-center gap-2">
-          <Volume2 className="w-3.5 h-3.5 text-[#e3c378] shrink-0 hidden sm:block" />
-          <div className="flex-1 min-w-0 space-y-0.5">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-[#dcebe2]">
-              <span className="truncate font-medium">
-                {audioError
-                  ? audioError
-                  : activeAyah
-                    ? `${activeAyah.surahName} · آية ${activeAyah.numberInSurah}`
-                    : `صفحة ${currentPage} · ${currentSurah.name}`}
-              </span>
-              <span className="tabular-nums text-[#f2d488] shrink-0">
-                {formatTime(currentTime)} / {formatTime(duration)}
-              </span>
-            </div>
-            <input
-              type="range"
-              aria-label="تقدم التلاوة"
-              min={0}
-              max={duration || 1}
-              step={0.1}
-              value={Math.min(currentTime, duration || 1)}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (audioRef.current) {
-                  audioRef.current.currentTime = v;
-                  setCurrentTime(v);
-                }
-              }}
-              className="w-full h-1.5 accent-[#e3c378] cursor-pointer"
-            />
-          </div>
-        </div>
-
-        {/* Right: Speed & Repeat Controls */}
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-          {/* Speed */}
-          <label className="inline-flex items-center gap-1 text-[11px] text-[#dcebe2]">
-            <span>السرعة</span>
-            <select
-              aria-label="سرعة التلاوة"
-              value={prefs.speed}
-              onChange={(e) =>
-                setPrefs((p) => ({ ...p, speed: Number(e.target.value) }))
-              }
-              className="h-8 px-1.5 rounded-md bg-black/25 border border-white/20 text-[#f2d488] text-xs font-bold tabular-nums focus:outline-none cursor-pointer"
-            >
-              {SPEED_OPTIONS.map((s) => (
-                <option key={s} value={s} className="bg-[#0d4234] text-white">
-                  {s}×
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {/* Repeat mode + count */}
-          <div className="inline-flex items-center gap-1">
-            <Repeat className="w-3.5 h-3.5 text-[#e3c378] shrink-0" />
-            <select
-              aria-label="نطاق التكرار"
-              value={prefs.repeatMode}
-              onChange={(e) => {
-                setAyahRepeatDone(1);
-                setPageRepeatDone(1);
-                setPrefs((p) => ({
-                  ...p,
-                  repeatMode: e.target.value as RepeatMode,
-                }));
-              }}
-              className="h-8 px-1.5 rounded-md bg-black/25 border border-white/20 text-[#fcf7e8] text-[11px] font-semibold focus:outline-none cursor-pointer"
-            >
-              <option value="ayah" className="bg-[#0d4234] text-white">
-                الآية
-              </option>
-              <option value="page" className="bg-[#0d4234] text-white">
-                الصفحة
-              </option>
-            </select>
-            <select
-              aria-label="عدد مرات التكرار"
-              value={prefs.repeatCount}
-              onChange={(e) => {
-                setAyahRepeatDone(1);
-                setPageRepeatDone(1);
-                setPrefs((p) => ({
-                  ...p,
-                  repeatCount: Number(e.target.value),
-                }));
-              }}
-              className="h-8 px-1.5 rounded-md bg-black/25 border border-white/20 text-[#f2d488] text-xs font-bold tabular-nums focus:outline-none cursor-pointer"
-            >
-              {REPEAT_OPTIONS.map((o) => (
-                <option
-                  key={o.value}
-                  value={o.value}
-                  className="bg-[#0d4234] text-white"
+              <button
+                type="button"
+                onClick={() => void handleTogglePlay()}
+                aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}
+                className="h-9 px-3.5 rounded-lg bg-[#e3c378] text-[#11241d] hover:bg-[#ecd089] inline-flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap"
+              >
+                {audioLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : isPlaying ? (
+                  <Pause className="w-4 h-4" />
+                ) : (
+                  <Play className="w-4 h-4" />
+                )}
+                <span>{isPlaying ? 'إيقاف' : 'تلاوة'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleNextAyah}
+                aria-label="الآية التالية"
+                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </button>
+              {isPlaying && (
+                <button
+                  type="button"
+                  onClick={stopAudio}
+                  aria-label="إيقاف كامل"
+                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
                 >
-                  {o.label}
-                </option>
-              ))}
-            </select>
+                  <Square className="w-3 h-3" />
+                </button>
+              )}
+            </div>
           </div>
 
-          {repeatBadgeText && (
-            <span className="px-2 py-0.5 rounded-md bg-[#c29124]/25 border border-[#e3c378]/40 text-[11px] font-bold text-[#f7e1a5] tabular-nums whitespace-nowrap">
-              {repeatBadgeText}
-            </span>
-          )}
+          {/* Center: Progress bar & current ayah */}
+          <div className="flex-1 min-w-0 flex items-center gap-2">
+            <Volume2 className="w-3.5 h-3.5 text-[#e3c378] shrink-0 hidden sm:block" />
+            <div className="flex-1 min-w-0 space-y-0.5">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#dcebe2]">
+                <span className="truncate font-medium">
+                  {audioError
+                    ? audioError
+                    : activeAyah
+                      ? `${activeAyah.surahName} · آية ${activeAyah.numberInSurah}`
+                      : `صفحة ${currentPage} · ${currentSurah.name}`}
+                </span>
+                <span className="tabular-nums text-[#f2d488] shrink-0">
+                  {formatTime(currentTime)} / {formatTime(duration)}
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="تقدم التلاوة"
+                min={0}
+                max={duration || 1}
+                step={0.1}
+                value={Math.min(currentTime, duration || 1)}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (audioRef.current) {
+                    audioRef.current.currentTime = v;
+                    setCurrentTime(v);
+                  }
+                }}
+                className="w-full h-1.5 accent-[#e3c378] cursor-pointer"
+              />
+            </div>
+          </div>
 
-          {/* Auto next page toggle */}
-          <button
-            type="button"
-            onClick={() =>
-              setPrefs((p) => ({ ...p, autoNextPage: !p.autoNextPage }))
-            }
-            title="الانتقال التلقائي للصفحة التالية"
-            className={`h-8 px-2 rounded-md text-[11px] font-semibold border whitespace-nowrap cursor-pointer ${
-              prefs.autoNextPage
-                ? 'bg-[#e3c378]/20 border-[#e3c378]/50 text-[#f7e1a5]'
-                : 'bg-black/20 border-white/15 text-[#b7cec1]'
-            }`}
-          >
-            تلقائي
-          </button>
+          {/* Speed + Single Clean Repetition Settings Trigger */}
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+            <label className="inline-flex items-center gap-1 text-[11px] text-[#dcebe2]">
+              <select
+                aria-label="سرعة التلاوة"
+                value={prefs.speed}
+                onChange={(e) =>
+                  setPrefs((p) => ({ ...p, speed: Number(e.target.value) }))
+                }
+                className="h-8 px-2 rounded-md bg-black/25 border border-white/20 text-[#f2d488] text-xs font-bold tabular-nums focus:outline-none cursor-pointer"
+              >
+                {SPEED_OPTIONS.map((s) => (
+                  <option key={s} value={s} className="bg-[#0d4234] text-white">
+                    {s}×
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {liveRepeatBadge && (
+              <span className="px-2 py-1 rounded-md bg-[#c29124]/25 border border-[#e3c378]/40 text-[11px] font-bold text-[#f7e1a5] tabular-nums whitespace-nowrap">
+                {liveRepeatBadge}
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setRepeatPanelOpen((v) => !v)}
+              className={`h-8 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[11px] font-bold border whitespace-nowrap cursor-pointer transition-colors ${
+                repeatPanelOpen || isRepeatActive
+                  ? 'bg-[#e3c378]/20 border-[#e3c378]/60 text-[#f7e1a5]'
+                  : 'bg-black/25 border-white/20 text-[#dcebe2] hover:bg-white/10'
+              }`}
+            >
+              <Repeat className="w-3.5 h-3.5 text-[#e3c378]" />
+              <span>{repeatButtonLabel}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

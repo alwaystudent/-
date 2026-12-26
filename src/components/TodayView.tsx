@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  BarChart3,
+  BookOpen,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
+  Compass,
+  Mic,
   Minus,
   Plus,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react';
 import { DayPlan, DayProgress, PlanSettings, SessionKey, SessionSteps } from '../types/plan';
 import { formatPlanDate } from '../utils/dateUtils';
@@ -47,8 +48,9 @@ interface TodayViewProps {
   ) => void;
   onResetSessionSteps: (day: number, session: SessionKey) => void;
   onUpdateDayNote: (day: number, note: string) => void;
-  onOpenSchedule: () => void;
-  onOpenStats: () => void;
+  onOpenMushaf: (page: number, options?: { source?: 'kfgqpc' | 'text'; showTafsir?: boolean }) => void;
+  onOpenTest: () => void;
+  onOpenKhatmah: () => void;
 }
 
 export function TodayView({
@@ -64,10 +66,10 @@ export function TodayView({
   onUpdateStepCount,
   onResetSessionSteps,
   onUpdateDayNote,
-  onOpenSchedule,
-  onOpenStats,
+  onOpenMushaf,
+  onOpenTest,
+  onOpenKhatmah,
 }: TodayViewProps) {
-  const [showMethod, setShowMethod] = useState(false);
 
   const targets = settings.targets;
   const dayPlan = planDays.find((d) => d.day === selectedDay) ?? planDays[0];
@@ -86,189 +88,312 @@ export function TodayView({
         ? 'md:grid-cols-2'
         : 'md:grid-cols-2 xl:grid-cols-3';
 
+  // === Smart Guided Wird Step Detection ===
+  const nextIncompleteSessionKey = activeSessionKeys.find(
+    (key) => !progress?.completed[key]
+  );
+
+  const isWholePlanComplete = stats.totalDays > 0 && stats.completedDays >= stats.totalDays;
+  const isDayComplete = !nextIncompleteSessionKey;
+
+  const guidedStep = (() => {
+    if (isWholePlanComplete) {
+      return {
+        badge: 'إنجاز مبارك',
+        title: 'أتممت جميع أيام خطتك الحالية بحمد الله',
+        detail: 'يمكنك الآن تثبيت الحفظ عبر جدول ختم الأسبوعين أو خوض اختبار سرد شامل.',
+        primaryLabel: 'الانتقال لجدول الختم',
+        primaryIcon: 'sparkles' as const,
+        onPrimary: onOpenKhatmah,
+        secondaryLabel: 'اختبار شامل للخطة',
+        onSecondary: onOpenTest,
+        targetSession: null as SessionKey | null,
+      };
+    }
+
+    if (isDayComplete) {
+      const nextDayNum =
+        dayPlan.day < planDays.length ? dayPlan.day + 1 : stats.firstIncompleteDay;
+      return {
+        badge: `اكتمل اليوم ${dayPlan.day}`,
+        title: `أحسنت! أتممت جميع مواعيد اليوم ${dayPlan.day}`,
+        detail:
+          dayPlan.day < planDays.length
+            ? `يمكنك اختبار حفظك اليوم أو الشروع مباشرة في ورد اليوم ${nextDayNum}.`
+            : 'يمكنك مراجعة الأيام غير المكتملة أو تثبيت حفظك باختبار التسميع.',
+        primaryLabel:
+          dayPlan.day < planDays.length
+            ? `الشروع في اليوم ${nextDayNum}`
+            : `الانتقال لليوم ${stats.firstIncompleteDay}`,
+        primaryIcon: 'next' as const,
+        onPrimary: () => onSelectDay(nextDayNum),
+        secondaryLabel: 'اختبار حفظ اليوم',
+        onSecondary: onOpenTest,
+        targetSession: null as SessionKey | null,
+      };
+    }
+
+    const sKey = nextIncompleteSessionKey;
+    const sMeta = settings.sessions[sKey];
+    const sDetail = dayPlan.sessions[sKey];
+    const sSteps = progress?.steps[sKey] ?? {
+      listen: 0,
+      tafsir: 0,
+      record: 0,
+      repeat: 0,
+    };
+
+    const sessionIdx = activeSessionKeys.indexOf(sKey);
+    const scrollToCard = () => {
+      const el = document.getElementById(`session-card-${sKey}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    if (sKey === 'fajr' && dayPlan.day > 1 && targets.yesterday > 0 && (sSteps.yesterday ?? 0) < targets.yesterday) {
+      const left = targets.yesterday - (sSteps.yesterday ?? 0);
+      return {
+        badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
+        title: `ابدأ بسرد ورد الأمس غيباً (متبقي ${left} مرات)`,
+        detail: sDetail.yesterdayText || `مراجعة أوجه اليوم ${dayPlan.day - 1} قبل الحفظ الجديد.`,
+        primaryLabel: 'ابدأ السرد بالاختبار',
+        primaryIcon: 'mic' as const,
+        onPrimary: onOpenTest,
+        secondaryLabel: 'افتح المصحف للورد',
+        onSecondary: () => onOpenMushaf(dayPlan.startPage),
+        targetSession: sKey,
+      };
+    }
+
+    if (targets.listen > 0 && sSteps.listen < targets.listen) {
+      return {
+        badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
+        title: `استمع إلى الورد الجديد الآن (${sDetail.newText})`,
+        detail: `صفحات اليوم ${dayPlan.pageRange} — افتح المصحف واستمع لتلاوة متقنة قبل البدء بالتكرار.`,
+        primaryLabel: 'افتح المصحف واستمع',
+        primaryIcon: 'book' as const,
+        onPrimary: () => onOpenMushaf(dayPlan.startPage),
+        secondaryLabel: 'الانتقال للموعد',
+        onSecondary: scrollToCard,
+        targetSession: sKey,
+      };
+    }
+
+    if (targets.tafsir > 0 && sSteps.tafsir < targets.tafsir) {
+      return {
+        badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
+        title: `اقرأ التفسير الميسر لتثبيت المعاني`,
+        detail: `تفهّم معاني ${sDetail.newText} (ص ${dayPlan.pageRange}) يرسّخ الحفظ بسرعة ويمنع اللبس.`,
+        primaryLabel: 'افتح المصحف مع التفسير',
+        primaryIcon: 'book' as const,
+        onPrimary: () =>
+          onOpenMushaf(dayPlan.startPage, { source: 'text', showTafsir: true }),
+        secondaryLabel: 'تسجيل إنجاز التفسير',
+        onSecondary: () =>
+          onUpdateStepCount(dayPlan.day, sKey, 'tafsir', targets.tafsir, targets.tafsir),
+        targetSession: sKey,
+      };
+    }
+
+    if (targets.record > 0 && sSteps.record < targets.record) {
+      const left = targets.record - sSteps.record;
+      return {
+        badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
+        title: `سمّع وسجّل تلاوتك غيباً (متبقي ${left})`,
+        detail: `استخدم السرد بالمحاذاة اللحظية لاكتشاف مواضع التردد تلقائياً قبل التكرار.`,
+        primaryLabel: 'ابدأ التسميع والتسجيل',
+        primaryIcon: 'mic' as const,
+        onPrimary: onOpenTest,
+        secondaryLabel: 'تمت مرة (+1)',
+        onSecondary: () =>
+          onUpdateStepCount(dayPlan.day, sKey, 'record', sSteps.record + 1, targets.record),
+        targetSession: sKey,
+      };
+    }
+
+    if (targets.repeat > 0 && sSteps.repeat < targets.repeat) {
+      const left = targets.repeat - sSteps.repeat;
+      return {
+        badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
+        title: `كرّر الجديد غيباً (${sSteps.repeat} من ${targets.repeat})`,
+        detail: `${sDetail.newText} — متبقي ${left} تكراراً متقناً لإتمام الحفظ.`,
+        primaryLabel: 'إضافة تكرار (+1)',
+        primaryIcon: 'plus' as const,
+        onPrimary: () =>
+          onUpdateStepCount(dayPlan.day, sKey, 'repeat', sSteps.repeat + 1, targets.repeat),
+        secondaryLabel: 'اختبار التسميع الحي',
+        onSecondary: onOpenTest,
+        targetSession: sKey,
+      };
+    }
+
+    if (sKey === 'dhuhr' && targets.far > 0 && (sSteps.far ?? 0) < targets.far) {
+      return {
+        badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
+        title: 'راجع الورد البعيد لتثبيت المحفوظ القديم',
+        detail: sDetail.farText || 'مراجعة الأجزاء المتقدمة وفق جدول الخطة.',
+        primaryLabel: 'افتح المصحف للمراجعة',
+        primaryIcon: 'book' as const,
+        onPrimary: () => {
+          const farMatch = sDetail.farPages?.match(/\d+/);
+          const targetP = farMatch ? Math.max(1, Math.min(604, Number(farMatch[0]))) : dayPlan.startPage;
+          onOpenMushaf(targetP);
+        },
+        secondaryLabel: 'تم سرد البعيد',
+        onSecondary: () =>
+          onUpdateStepCount(dayPlan.day, sKey, 'far', targets.far, targets.far),
+        targetSession: sKey,
+      };
+    }
+
+    if (sKey === 'isha' && targets.nearLink > 0 && (sSteps.nearLink ?? 0) < targets.nearLink) {
+      return {
+        badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
+        title: 'الربط القريب التراكمي',
+        detail: sDetail.nearLinkText || 'اسرد المقاطع القريبة متصلةً لإحكام الربط بين الآيات.',
+        primaryLabel: 'ابدأ اختبار الربط',
+        primaryIcon: 'mic' as const,
+        onPrimary: onOpenTest,
+        secondaryLabel: 'تم الربط القريب',
+        onSecondary: () =>
+          onUpdateStepCount(dayPlan.day, sKey, 'nearLink', targets.nearLink, targets.nearLink),
+        targetSession: sKey,
+      };
+    }
+
+    return {
+      badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
+      title: `أتممت جميع خطوات ${sMeta.title}!`,
+      detail: 'اضغط «إتمام الموعد الآن» لتسجيل الإنجاز والانتقال إلى الخطوة التالية.',
+      primaryLabel: `إتمام ${sMeta.title}`,
+      primaryIcon: 'check' as const,
+      onPrimary: () => onToggleSession(dayPlan.day, sKey),
+      secondaryLabel: 'عرض البطاقة',
+      onSecondary: scrollToCard,
+      targetSession: sKey,
+    };
+  })();
+
   return (
     <div className="space-y-6 sm:space-y-7 w-full max-w-full min-w-0">
-      {/* Focused Hero & Slim Link to Dedicated Statistics Page */}
+      {/* Focused Plan Title + Guided Wird Card (Stats intentionally hidden from Home) */}
       <section className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1 min-w-0">
-            <p className="text-xs font-medium text-[#0d4234] truncate">
-              {settings.ownerName.trim()
-                ? `خطة ${settings.ownerName.trim()} · ${stats.scopeLabel}`
-                : stats.scopeLabel}
-            </p>
-            <h1 className="text-xl font-bold tracking-tight text-[#1c2420] sm:text-2xl leading-snug">
+            <h1 className="text-xl font-bold tracking-tight text-[#1c2420] sm:text-2xl leading-snug truncate">
               {displayTitle}
             </h1>
-            <p className="text-xs sm:text-sm text-[#58635b] tabular-nums">
-              {activeSessionKeys.length === 1
-                ? 'موعد يومي واحد'
-                : activeSessionKeys.length === 2
-                  ? 'موعدان يومياً'
-                  : '3 مواعيد يومية'}{' '}
-              · تكرار الجديد (×{targets.repeat}) · {stats.totalPages} صفحة في {planDays.length} يوماً
+            <p className="text-xs text-[#5b665e] truncate">
+              {settings.ownerName.trim()
+                ? `${settings.ownerName.trim()} · ${stats.scopeLabel}`
+                : stats.scopeLabel}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {selectedDay !== stats.firstIncompleteDay && (
-              <button
-                type="button"
-                onClick={() => onSelectDay(stats.firstIncompleteDay)}
-                className="px-3.5 h-9 text-xs font-semibold text-[#0d4234] bg-[#fffdf8] border border-[#d6c9a9] rounded-lg hover:bg-[#e7f0ea] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234]"
-              >
-                اليوم الحالي ({stats.firstIncompleteDay})
-              </button>
-            )}
+          {selectedDay !== stats.firstIncompleteDay && (
             <button
               type="button"
-              onClick={onOpenSchedule}
-              className="px-3.5 h-9 text-xs font-semibold text-[#34423a] hover:bg-[#e9e0cc] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234]"
+              onClick={() => onSelectDay(stats.firstIncompleteDay)}
+              className="px-3.5 h-9 text-xs font-semibold text-[#0d4234] bg-[#fffdf8] border border-[#d6c9a9] rounded-lg hover:bg-[#e7f0ea] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234] self-start sm:self-auto"
             >
-              الجدول الكامل
+              العودة لليوم الحالي ({stats.firstIncompleteDay})
+            </button>
+          )}
+        </div>
+
+        {/* Guided Wird Action Card ("مرشد الشروع في الورد") */}
+        <div className="bg-gradient-to-l from-[#0d4234] via-[#124e3e] to-[#093026] app-frame-hero rounded-2xl p-5 sm:p-6 text-[#fcf7e8] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#e3c378]">
+              <Compass className="w-4 h-4 shrink-0" />
+              <span>{guidedStep.badge}</span>
+              <span className="text-[#dcebe2]/70" aria-hidden="true">·</span>
+              <span className="text-[#dcebe2] tabular-nums">
+                اليوم {dayPlan.day} (ص {dayPlan.pageRange})
+              </span>
+            </div>
+            <h2 className="text-base sm:text-lg font-bold leading-snug">
+              {guidedStep.title}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#dcebe2] leading-relaxed">
+              {guidedStep.detail}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={guidedStep.onPrimary}
+              className="h-11 px-5 rounded-xl bg-[#c29124] hover:bg-[#d19e2c] text-[#11241d] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {guidedStep.primaryIcon === 'book' && <BookOpen className="w-4 h-4" />}
+              {guidedStep.primaryIcon === 'mic' && <Mic className="w-4 h-4" />}
+              {guidedStep.primaryIcon === 'plus' && <Plus className="w-4 h-4" />}
+              {guidedStep.primaryIcon === 'check' && <Check className="w-4 h-4" />}
+              {guidedStep.primaryIcon === 'sparkles' && <Sparkles className="w-4 h-4" />}
+              {guidedStep.primaryIcon === 'next' && <ChevronLeft className="w-4 h-4" />}
+              <span>{guidedStep.primaryLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={guidedStep.onSecondary}
+              className="h-11 px-4 rounded-xl bg-white/12 hover:bg-white/20 text-[#fcf7e8] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>{guidedStep.secondaryLabel}</span>
             </button>
           </div>
         </div>
-
-        {/* Sleek borderless progress strip linking to dedicated Statistics page */}
-        <button
-          type="button"
-          onClick={onOpenStats}
-          className="w-full bg-[#fffdf8]/90 hover:bg-[#fffdf8] rounded-xl px-4 py-3 flex items-center justify-between gap-3 sm:gap-5 shadow-[0_2px_10px_-4px_rgba(13,66,52,0.1)] transition-all cursor-pointer group text-right"
-        >
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-[#e7f0ea] text-[#0d4234] flex items-center justify-center shrink-0">
-              <BarChart3 className="w-4 h-4" />
-            </div>
-            <div className="leading-tight">
-              <span className="text-xs font-bold text-[#1c2420] block">
-                التقدم الكلي
-              </span>
-              <span className="text-[11px] text-[#5b665e] tabular-nums">
-                {stats.completedDays}/{stats.totalDays} يوماً
-              </span>
-            </div>
-          </div>
-
-          <div className="flex-1 h-2 bg-[#e9e0cc] rounded-full overflow-hidden min-w-[60px]">
-            <div
-              className="h-full bg-gradient-to-l from-[#0d4234] via-[#1a6b52] to-[#c29124] rounded-full transition-transform duration-300 origin-right"
-              style={{ transform: `scaleX(${Math.max(0.01, stats.planPercent / 100)})` }}
-            />
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-sm sm:text-base font-bold text-[#0d4234] tabular-nums">
-              {stats.planPercent}%
-            </span>
-            <span className="hidden sm:inline text-xs font-semibold text-[#996c14] group-hover:underline whitespace-nowrap">
-              عرض الإحصائيات
-            </span>
-          </div>
-        </button>
       </section>
 
-      {/* Day Navigator Strip */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <h2 className="text-lg font-bold text-[#1c2420] whitespace-nowrap">
-              اليوم {dayPlan.day}
-            </h2>
-            <span className="text-sm text-[#5b665e] tabular-nums whitespace-nowrap">
-              ص {dayPlan.pageRange}
-            </span>
-            {calendarDate && (
-              <>
-                <span className="text-[#d4cbb6]" aria-hidden="true">·</span>
-                <span className="text-sm text-[#5b665e] whitespace-nowrap truncate">
-                  {calendarDate}
-                </span>
-              </>
-            )}
-            <span className="text-[#d4cbb6] hidden sm:inline" aria-hidden="true">·</span>
-            <span
-              className={`text-xs font-medium hidden sm:inline whitespace-nowrap tabular-nums ${
-                completedCount === stats.perDayTarget ? 'text-[#0d4234]' : 'text-[#7d540d]'
-              }`}
-            >
-              {completedCount === stats.perDayTarget
-                ? 'مكتمل بالكامل'
-                : `${completedCount} من ${stats.perDayTarget} مواعيد منجزة`}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onSelectDay(Math.max(1, dayPlan.day - 1))}
-              disabled={dayPlan.day === 1}
-              aria-label="اليوم السابق"
-              className="w-10 h-10 inline-flex items-center justify-center rounded-lg bg-[#fffdf8] border border-[#e0d5be] text-[#26332c] hover:bg-[#eee7d6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234]"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectDay(Math.min(planDays.length, dayPlan.day + 1))}
-              disabled={dayPlan.day === planDays.length}
-              aria-label="اليوم التالي"
-              className="w-10 h-10 inline-flex items-center justify-center rounded-lg bg-[#fffdf8] border border-[#e0d5be] text-[#26332c] hover:bg-[#eee7d6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234]"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-          </div>
+      {/* Clean Compact Day Navigator */}
+      <section className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h2 className="text-lg font-bold text-[#1c2420] whitespace-nowrap">
+            اليوم {dayPlan.day}
+          </h2>
+          <span className="text-sm text-[#5b665e] tabular-nums whitespace-nowrap">
+            ص {dayPlan.pageRange}
+          </span>
+          {calendarDate && (
+            <>
+              <span className="text-[#d4cbb6] hidden sm:inline" aria-hidden="true">·</span>
+              <span className="text-sm text-[#5b665e] whitespace-nowrap truncate hidden sm:inline">
+                {calendarDate}
+              </span>
+            </>
+          )}
         </div>
 
-        {/* Scrollable 23-day buttons */}
-        <div
-          className="flex items-center gap-1.5 overflow-x-auto pb-1"
-          role="tablist"
-          aria-label="اختيار اليوم"
-        >
-          {planDays.map((d) => {
-            const p = daysProgress[d.day];
-            const c = activeSessionKeys.reduce(
-              (acc, key) => acc + (p?.completed[key] ? 1 : 0),
-              0
-            );
-            const isSelected = d.day === dayPlan.day;
-            const isDone = c === stats.perDayTarget;
-            const isPartial = c > 0 && c < stats.perDayTarget;
-
-            return (
-              <button
-                key={d.day}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => onSelectDay(d.day)}
-                className={`min-w-[44px] h-11 px-2.5 rounded-lg flex flex-col items-center justify-center gap-0.5 text-xs font-medium tabular-nums shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234] ${
-                  isSelected
-                    ? 'bg-[#0d4234] text-white'
-                    : isDone
-                      ? 'bg-[#e3ede6] text-[#0d4234] hover:bg-[#cad8ce]'
-                      : isPartial
-                        ? 'bg-[#f5e8c8] text-[#7d540d] hover:bg-[#ecd8a8]'
-                        : 'bg-[#fffdf8] text-[#38463e] hover:bg-[#efe8d8] shadow-[0_1px_3px_rgba(13,66,52,0.06)]'
-                }`}
-              >
-                <span className="text-[13px] font-semibold leading-none">{d.day}</span>
-                <span
-                  className={`text-[10px] leading-none ${
-                    isSelected
-                      ? 'text-white/80'
-                      : isDone
-                        ? 'text-[#0d4234]/80'
-                        : isPartial
-                          ? 'text-[#7d540d]/80'
-                          : 'text-[#747d76]'
-                  }`}
-                >
-                  {c}/{stats.perDayTarget}
-                </span>
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <select
+            value={dayPlan.day}
+            onChange={(e) => onSelectDay(Number(e.target.value))}
+            aria-label="الانتقال إلى يوم محدد"
+            className="h-9 rounded-lg border border-[#e0d5be] bg-[#fffdf8] px-2.5 text-xs font-semibold text-[#26332c] tabular-nums focus:border-[#0d4234] focus:outline-none cursor-pointer"
+          >
+            {planDays.map((d) => (
+              <option key={d.day} value={d.day}>
+                اليوم {d.day} · ص {d.pageRange}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => onSelectDay(Math.max(1, dayPlan.day - 1))}
+            disabled={dayPlan.day === 1}
+            aria-label="اليوم السابق"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-[#fffdf8] border border-[#e0d5be] text-[#26332c] hover:bg-[#eee7d6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectDay(Math.min(planDays.length, dayPlan.day + 1))}
+            disabled={dayPlan.day === planDays.length}
+            aria-label="اليوم التالي"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-[#fffdf8] border border-[#e0d5be] text-[#26332c] hover:bg-[#eee7d6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
         </div>
       </section>
 
@@ -289,17 +414,22 @@ export function TodayView({
           const repeatPct = Math.min(100, Math.round((steps.repeat / repeatTarget) * 100));
           const yesterdayMax = targets.yesterday;
 
+          const isRecommended = guidedStep.targetSession === sessionKey && !done;
+
           return (
             <article
+              id={`session-card-${sessionKey}`}
               key={sessionKey}
               className={`bg-[#fffdf8] rounded-xl p-5 flex flex-col justify-between gap-5 transition-all ${
                 done
                   ? 'app-frame-done'
-                  : sessionKey === 'dhuhr'
-                    ? 'app-frame-accent-blue'
-                    : sessionKey === 'isha'
-                      ? 'app-frame-accent-burgundy'
-                      : 'app-frame'
+                  : isRecommended
+                    ? 'app-frame-gold ring-2 ring-[#c29124]/40'
+                    : sessionKey === 'dhuhr'
+                      ? 'app-frame-accent-blue'
+                      : sessionKey === 'isha'
+                        ? 'app-frame-accent-burgundy'
+                        : 'app-frame'
               }`}
             >
               <div className="space-y-5">
@@ -310,6 +440,11 @@ export function TodayView({
                       <h3 className="text-base font-bold text-[#1c2420]">{meta.title}</h3>
                       {meta.subtitle && (
                         <span className="text-xs text-[#616c64]">· {meta.subtitle}</span>
+                      )}
+                      {isRecommended && (
+                        <span className="px-2 py-0.5 rounded bg-[#fbf0cf] text-[#734f0f] text-[10px] font-bold">
+                          ابدأ من هنا
+                        </span>
                       )}
                     </div>
                     <p className="text-xs text-[#5b665e]">
@@ -673,18 +808,15 @@ export function TodayView({
                 </div>
               </div>
 
-              {/* Footer reset link */}
-              <div className="flex items-center justify-between pt-3 border-t border-[#efe8d8] text-xs text-[#69736c]">
-                <span className="tabular-nums">
-                  الخطوة {idx + 1} من {activeSessionKeys.length}
-                </span>
+              {/* Quiet footer reset */}
+              <div className="flex justify-end pt-3 border-t border-[#efe8d8] text-xs">
                 <button
                   type="button"
                   onClick={() => onResetSessionSteps(dayPlan.day, sessionKey)}
-                  className="inline-flex items-center gap-1 text-[#616c64] hover:text-[#9c2f2f] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234] rounded px-1 py-0.5"
+                  className="inline-flex items-center gap-1 text-[#616c64] hover:text-[#9c2f2f] transition-colors cursor-pointer rounded px-1 py-0.5"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>تصفير العداد</span>
+                  <span>تصفير</span>
                 </button>
               </div>
             </article>
@@ -692,77 +824,18 @@ export function TodayView({
         })}
       </section>
 
-      {/* Personal Note + Collapsible Methodology Guide */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 bg-[#fffdf8] app-frame rounded-xl p-5 space-y-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-bold text-[#1c2420]">
-              ملاحظات اليوم {dayPlan.day} ومواضع التردد
-            </h3>
-            <span className="text-xs text-[#616c64]">
-              تُجمع تلقائياً في يوم المراجعة (اليوم 7 من جدول الختم)
-            </span>
-          </div>
-          <textarea
-            value={progress?.note ?? ''}
-            onChange={(e) => onUpdateDayNote(dayPlan.day, e.target.value)}
-            rows={3}
-            placeholder="دوّن أي آية أو موضع متشابه احتاج تكراراً إضافياً اليوم..."
-            className="w-full rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3.5 py-2.5 text-sm text-[#1c2420] placeholder:text-[#868d85] focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none focus:ring-2 focus:ring-[#0d4234]/15 resize-y"
-          />
-        </div>
-
-        <div className="lg:col-span-5 bg-[#fffdf8] app-frame-gold rounded-xl overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setShowMethod((v) => !v)}
-            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-right hover:bg-[#f9f5eb] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0d4234]"
-          >
-            <div>
-              <h3 className="text-sm font-bold text-[#1c2420]">آلية العمل اليومية الحالية</h3>
-              <p className="text-xs text-[#5b665e] mt-0.5">
-                تعكس التكرارات المخصصة في لوحة التحكم
-              </p>
-            </div>
-            {showMethod ? (
-              <ChevronUp className="w-4 h-4 text-[#5b665e] shrink-0" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-[#5b665e] shrink-0" />
-            )}
-          </button>
-
-          {showMethod ? (
-            <div className="px-5 pb-5 pt-1 border-t border-[#efe8d8] space-y-3 text-xs text-[#46524b] leading-relaxed">
-              <p>
-                <strong className="text-[#0d4234]">1. الأمس (×{targets.yesterday}):</strong> سرد
-                أوجه الأمس غيباً {targets.yesterday} مرات بعد الموعد الأول.
-              </p>
-              <p>
-                <strong className="text-[#0d4234]">2. الجديد (×{targets.repeat}):</strong> استماع
-                (×{targets.listen}) + تفسير (×{targets.tafsir}) + تسجيل غيبي (×{targets.record}) +
-                تكرار غيباً بلا أخطاء (×{targets.repeat}).
-              </p>
-              <p>
-                <strong className="text-[#0d4234]">3. البعيد (×{targets.far}):</strong> مراجعة
-                الأجزاء المتأخرة من المقرر بحيث لا يتعارض البعيد مع القريب.
-              </p>
-              <p>
-                <strong className="text-[#0d4234]">4. الربط القريب (×{targets.nearLink}):</strong>{' '}
-                سرد تراكمي غيباً من بداية المقرر المحفوظ حتى نهاية ورد اليوم.
-              </p>
-            </div>
-          ) : (
-            <div className="px-5 pb-4 text-xs text-[#5a655d] flex flex-wrap gap-x-3 gap-y-1 border-t border-[#efe8d8] pt-3 tabular-nums">
-              <span>1. الأمس (×{targets.yesterday})</span>
-              <span aria-hidden="true">·</span>
-              <span>2. الجديد (×{targets.repeat})</span>
-              <span aria-hidden="true">·</span>
-              <span>3. البعيد (×{targets.far})</span>
-              <span aria-hidden="true">·</span>
-              <span>4. الربط القريب (×{targets.nearLink})</span>
-            </div>
-          )}
-        </div>
+      {/* Simple Personal Note */}
+      <section className="bg-[#fffdf8] app-frame-subtle rounded-xl p-4 sm:p-5 space-y-2.5">
+        <h3 className="text-sm font-bold text-[#1c2420]">
+          ملاحظات اليوم {dayPlan.day}
+        </h3>
+        <textarea
+          value={progress?.note ?? ''}
+          onChange={(e) => onUpdateDayNote(dayPlan.day, e.target.value)}
+          rows={2}
+          placeholder="دوّن أي آية أو موضع متشابه احتاج تكراراً اليوم..."
+          className="w-full rounded-lg border border-[#d8ccb0] bg-[#fdfaf2] px-3.5 py-2.5 text-sm text-[#1c2420] placeholder:text-[#868d85] focus:bg-[#fffdf8] focus:border-[#0d4234] focus:outline-none focus:ring-2 focus:ring-[#0d4234]/15 resize-y"
+        />
       </section>
     </div>
   );

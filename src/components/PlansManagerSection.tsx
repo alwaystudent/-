@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, FileDown, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Copy, Loader2, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
 import {
   ALL_JUZ,
   ALL_SURAHS,
@@ -852,14 +852,14 @@ export function PlansManagerSection({
                       type="button"
                       disabled={exportingPlanId !== null}
                       onClick={() => handleExportPdf(p.id)}
-                      title="مشاركة / تصدير PDF"
-                      aria-label="مشاركة أو تصدير PDF"
-                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#58635b] hover:bg-[#e7f0ea] hover:text-[#0d4234] disabled:opacity-40 cursor-pointer"
+                      title="مشاركة الخطة (PDF)"
+                      aria-label="مشاركة الخطة PDF"
+                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#e8f1eb] text-[#0d4234] hover:bg-[#0d4234] hover:text-[#f2d488] disabled:opacity-40 transition-colors cursor-pointer"
                     >
                       {isExportingThis ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0d4234]" />
+                        <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        <FileDown className="w-3.5 h-3.5" />
+                        <Share2 className="w-4 h-4" strokeWidth={2.25} />
                       )}
                     </button>
                     <button

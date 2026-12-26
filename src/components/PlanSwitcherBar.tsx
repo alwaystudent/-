@@ -1,5 +1,11 @@
 import React from 'react';
-import { FileDown, Loader2, Pencil, Plus } from 'lucide-react';
+import {
+  ChevronDown,
+  Loader2,
+  Pencil,
+  Plus,
+  Share2,
+} from 'lucide-react';
 import { PlanSummaryItem } from './PlansManagerSection';
 
 interface PlanSwitcherBarProps {
@@ -22,76 +28,78 @@ export function PlanSwitcherBar({
   isExportingPdf = false,
 }: PlanSwitcherBarProps) {
   return (
-    <div className="bg-[#fffdf8]/95 app-frame-subtle rounded-xl p-3 sm:p-3.5 space-y-2.5 w-full max-w-full min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 w-full min-w-0">
-        <span className="text-xs font-bold text-[#0d4234] whitespace-nowrap shrink-0 tabular-nums">
-          خططي ({plans.length})
-        </span>
-
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onEditActivePlan}
-            title="تعديل الخطة الحالية"
-            aria-label="تعديل الخطة الحالية"
-            className="h-8 px-2.5 rounded-lg text-xs font-semibold text-[#6a4c16] bg-[#faf2de] hover:bg-[#f2e2ba] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+    <div className="bg-[#fffdf8]/95 app-frame-subtle rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2 w-full max-w-full min-w-0">
+      {/* Compact Plan Dropdown Selector */}
+      <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+        <label
+          htmlFor="active-plan-select"
+          className="text-xs font-bold text-[#0d4234] whitespace-nowrap shrink-0 tabular-nums"
+        >
+          الخطة
+          <span className="hidden sm:inline text-[#67716a] font-medium mr-1">
+            ({plans.length})
+          </span>
+        </label>
+        <div className="relative flex-1 min-w-0">
+          <select
+            id="active-plan-select"
+            aria-label="اختيار الخطة الفعّالة"
+            value={activePlanId}
+            onChange={(e) => onSelectPlan(e.target.value)}
+            className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#d8ccb0] bg-[#f8f4ea] text-xs sm:text-[13px] font-bold text-[#0d4234] appearance-none truncate focus:border-[#0d4234] focus:bg-[#fffdf8] focus:outline-none cursor-pointer transition-colors"
           >
-            <Pencil className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">تعديل</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isExportingPdf}
-            onClick={onExportActivePdf}
-            title="مشاركة / تصدير الخطة PDF"
-            aria-label="مشاركة أو تصدير الخطة PDF"
-            className="h-8 px-2.5 rounded-lg text-xs font-semibold text-[#0d4234] bg-[#f3efe3] hover:bg-[#e6dec9] disabled:opacity-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            {isExportingPdf ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <FileDown className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden sm:inline">PDF</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenNewPlan}
-            className="h-8 px-3 rounded-lg text-xs font-semibold text-[#0d4234] bg-[#e6f0e9] hover:bg-[#c9d7cd] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>إضافة خطة</span>
-          </button>
+            {plans.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title} — {p.percent}%
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="w-4 h-4 text-[#0d4234] pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 w-full max-w-full min-w-0">
-        {plans.map((p) => {
-          const active = p.id === activePlanId;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => onSelectPlan(p.id)}
-              className={`max-w-full min-w-0 min-h-9 px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer text-right ${
-                active
-                  ? 'bg-[#0d4234] text-white shadow-sm'
-                  : 'bg-[#f6f1e6] text-[#2c3a32] hover:bg-[#e7f0ea] border border-[#e3dac4]/70'
-              }`}
-            >
-              <span className="truncate min-w-0">{p.title}</span>
-              <span
-                className={`tabular-nums text-[11px] shrink-0 ${
-                  active ? 'text-[#f2d488] font-bold' : 'text-[#5b665e]'
-                }`}
-              >
-                {p.percent}%
-              </span>
-            </button>
-          );
-        })}
+      {/* Compact Action Buttons */}
+      <div className="flex items-center gap-1.5 shrink-0 mr-auto sm:mr-0">
+        <button
+          type="button"
+          onClick={onEditActivePlan}
+          title="تعديل الخطة الحالية"
+          aria-label="تعديل الخطة الحالية"
+          className="h-9 px-2.5 rounded-lg text-xs font-semibold text-[#6a4c16] bg-[#faf2de] border border-[#e6d19e] hover:bg-[#f2e2ba] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+        >
+          <Pencil className="w-3.5 h-3.5" />
+          <span className="hidden md:inline">تعديل</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={isExportingPdf}
+          onClick={onExportActivePdf}
+          title="مشاركة الخطة (PDF)"
+          aria-label="مشاركة الخطة PDF"
+          className="h-9 px-3 rounded-lg text-xs font-bold text-white bg-[#0d4234] hover:bg-[#093026] disabled:opacity-55 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs transition-colors cursor-pointer"
+        >
+          {isExportingPdf ? (
+            <Loader2 className="w-4 h-4 animate-spin text-[#f2d488]" />
+          ) : (
+            <Share2 className="w-4 h-4 text-[#f2d488]" strokeWidth={2.25} />
+          )}
+          <span>مشاركة</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenNewPlan}
+          title="إضافة خطة جديدة"
+          aria-label="إضافة خطة جديدة"
+          className="h-9 px-2.5 sm:px-3 rounded-lg text-xs font-semibold text-[#0d4234] bg-[#e6f0e9] border border-[#c6d7cb] hover:bg-[#d5e5da] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+        >
+          <Plus className="w-4 h-4" strokeWidth={2.25} />
+          <span className="hidden sm:inline">خطة جديدة</span>
+        </button>
       </div>
     </div>
   );

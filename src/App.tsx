@@ -27,7 +27,7 @@ const PAGE_META: Record<ActiveTab, { title: string; subtitle: string }> = {
   },
   mushaf: {
     title: 'المصحف الشريف',
-    subtitle: 'مجمع الملك فهد وموقع آية مع التلاوة والتكرار',
+    subtitle: 'مجمع الملك فهد والنص التفاعلي مع التلاوة والتكرار التراكمي',
   },
   test: {
     title: 'اختبار التسميع',
@@ -115,6 +115,12 @@ export default function App() {
   const [editPlanIdOnSettings, setEditPlanIdOnSettings] = useState<string | null>(null);
   const [isExportingActivePdf, setIsExportingActivePdf] = useState(false);
   const [appToast, setAppToast] = useState<string | null>(null);
+  const [mushafJump, setMushafJump] = useState<{
+    page: number;
+    source?: 'kfgqpc' | 'text';
+    showTafsir?: boolean;
+    token: number;
+  } | null>(null);
 
   const showToast = (msg: string) => {
     setAppToast(msg);
@@ -166,6 +172,28 @@ export default function App() {
       showToast('تعذر إنشاء ملف PDF للخطة. حاول مرة أخرى.');
     } finally {
       setIsExportingActivePdf(false);
+    }
+  };
+
+  const handleOpenMushaf = (
+    page: number,
+    options?: { source?: 'kfgqpc' | 'text'; showTafsir?: boolean }
+  ) => {
+    setMushafJump({
+      page: Math.max(1, Math.min(604, page)),
+      source: options?.source,
+      showTafsir: options?.showTafsir,
+      token: Date.now(),
+    });
+    setActiveTab('mushaf');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectPlanWithGuide = (planId: string) => {
+    selectPlan(planId);
+    const chosen = plansSummaries.find((p) => p.id === planId);
+    if (chosen) {
+      showToast(`تم تفعيل خطة «${chosen.title}» — يمكنك الشروع في وردك الحالي الآن`);
     }
   };
 
@@ -227,13 +255,6 @@ export default function App() {
 
           <div className="flex items-center gap-2 shrink-0">
             <InstallAppButton variant="header" label="تثبيت" />
-            <button
-              type="button"
-              onClick={() => setShareOpen(true)}
-              className="h-9 px-3 sm:px-3.5 text-xs font-semibold text-white bg-[#0d4234] rounded-lg hover:bg-[#093026] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c29124]"
-            >
-              مشاركة
-            </button>
           </div>
         </header>
 
@@ -249,13 +270,14 @@ export default function App() {
           <MushafView
             todayStartPage={currentDayPlan.startPage}
             todayDayNumber={currentDayPlan.day}
+            jumpRequest={mushafJump}
           />
         )}
         {(activeTab === 'today' || activeTab === 'schedule') && (
           <PlanSwitcherBar
             plans={plansSummaries}
             activePlanId={activePlanId}
-            onSelectPlan={selectPlan}
+            onSelectPlan={handleSelectPlanWithGuide}
             onOpenNewPlan={handleOpenNewPlan}
             onEditActivePlan={handleEditActivePlan}
             onExportActivePdf={handleExportActivePdf}
@@ -277,8 +299,9 @@ export default function App() {
             onUpdateStepCount={updateStepCount}
             onResetSessionSteps={resetSessionSteps}
             onUpdateDayNote={updateDayNote}
-            onOpenSchedule={() => handleNavClick('schedule')}
-            onOpenStats={() => handleNavClick('stats')}
+            onOpenMushaf={handleOpenMushaf}
+            onOpenTest={() => handleNavClick('test')}
+            onOpenKhatmah={() => handleNavClick('khatmah')}
           />
         )}
 
@@ -449,7 +472,6 @@ export default function App() {
         <MobileBottomNav
           activeTab={activeTab}
           onSelectTab={handleNavClick}
-          onOpenMenu={() => setMobileMenuOpen(true)}
         />
       )}
 
