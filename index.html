@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>خطة تثبيت وإتقان القرآن الكريم</title>
+    <meta
+      name="description"
+      content="تطبيق تفاعلي لخطة تثبيت وإتقان القرآن الكريم مع خطط متعددة، عدادات التكرار، المتشابهات اللفظية، وجدول ختم الأسبوعين."
+    />
+    <meta name="theme-color" content="#0d4234" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="خطة الإتقان" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <meta property="og:title" content="خطة تثبيت وإتقان القرآن الكريم" />
+    <meta
+      property="og:description"
+      content="تطبيق تفاعلي لخطة تثبيت وإتقان القرآن الكريم مع خطط متعددة، عدادات التكرار، المتشابهات اللفظية، وجدول ختم الأسبوعين."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      window.__deferredPWAPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__deferredPWAPrompt = e;
+        window.dispatchEvent(new Event('pwa-prompt-ready'));
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__deferredPWAPrompt = null;
+        window.dispatchEvent(new Event('pwa-installed'));
+      });
+    </script>
+  </head>
+  <body class="bg-[#f7f3ea] text-[#1c2420] antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

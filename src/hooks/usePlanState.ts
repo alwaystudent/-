@@ -1,0 +1,1282 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { KHATMAH_DAYS, MUTASHABIHAT_DATA, PLAN_DAYS, SESSION_LABELS } from '../data/planData';
+import {
+  PlanScopeConfig,
+  buildCustomPlanDays,
+  resolveScopeSummary,
+} from '../data/quranIndex';
+import {
+  AppState,
+  DayPlan,
+  DayPlanOverride,
+  DayProgress,
+  KhatmahDayProgress,
+  MutashabihItem,
+  PlanSettings,
+  PlansStore,
+  RepetitionTargets,
+  SavedPlan,
+  SessionConfig,
+  SessionKey,
+  SessionSteps,
+  StorageMode,
+} from '../types/plan';
+
+const STORAGE_KEY_V2 = 'quran_tikrar_plans_v2';
+const LEGACY_STORAGE_KEY_V1 = 'quran_tikrar_plan_v1';
+const MODE_PREF_KEY = 'quran_tikrar_storage_mode';
+
+export const DEFAULT_TARGETS: RepetitionTargets = {
+  yesterday: 5,
+  listen: 1,
+  tafsir: 1,
+  record: 3,
+  repeat: 20,
+  far: 1,
+  nearLink: 1,
+};
+
+export const DEFAULT_SCOPE: PlanScopeConfig = {
+  mode: 'surahs',
+  fromSurah: 1,
+  toSurah: 114,
+  fromAyah: 1,
+  toAyah: 6,
+  fromJuz: 1,
+  toJuz: 30,
+  fromPage: 1,
+  toPage: 604,
+  pagesPerDay: 6,
+  distributionMode: 'pagesPerDay',
+  targetDays: 101,
+};
+
+export const DEFAULT_SETTINGS: PlanSettings = {
+  ownerName: '',
+  customPlanTitle: '',
+  scope: { ...DEFAULT_SCOPE },
+  targets: { ...DEFAULT_TARGETS },
+  sessions: {
+    fajr: {
+      title: SESSION_LABELS.fajr.title,
+      subtitle: SESSION_LABELS.fajr.subtitle,
+      short: SESSION_LABELS.fajr.short,
+      enabled: true,
+      khatmahPages: SESSION_LABELS.fajr.khatmahPages,
+    },
+    dhuhr: {
+      title: SESSION_LABELS.dhuhr.title,
+      subtitle: SESSION_LABELS.dhuhr.subtitle,
+      short: SESSION_LABELS.dhuhr.short,
+      enabled: true,
+      khatmahPages: SESSION_LABELS.dhuhr.khatmahPages,
+    },
+    isha: {
+      title: SESSION_LABELS.isha.title,
+      subtitle: SESSION_LABELS.isha.subtitle,
+      short: SESSION_LABELS.isha.short,
+      enabled: true,
+      khatmahPages: SESSION_LABELS.isha.khatmahPages,
+    },
+  },
+  storageMode: 'local',
+};
+
+function generatePlanId(): string {
+  return `plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function createEmptySteps(
+  session: SessionKey,
+  day: number,
+  targets: RepetitionTargets = DEFAULT_TARGETS
+): SessionSteps {
+  return {
+    listen: 0,
+    tafsir: 0,
+    record: 0,
+    repeat: 0,
+    ...(session === 'fajr' ? { yesterday: day === 1 ? targets.yesterday : 0 } : {}),
+    ...(session === 'dhuhr' ? { far: 0 } : {}),
+    ...(session === 'isha' ? { nearLink: 0 } : {}),
+  };
+}
+
+function createEmptyDayProgress(day: number, targets?: RepetitionTargets): DayProgress {
+  return {
+    completed: { fajr: false, dhuhr: false, isha: false },
+    steps: {
+      fajr: createEmptySteps('fajr', day, targets),
+      dhuhr: createEmptySteps('dhuhr', day, targets),
+      isha: createEmptySteps('isha', day, targets),
+    },
+    note: '',
+  };
+}
+
+function createEmptyKhatmahProgress(): KhatmahDayProgress {
+  return {
+    done: false,
+    slots: { fajr: false, asr: false, isha: false },
+    note: '',
+  };
+}
+
+function createDefaultDays(
+  dayCount = PLAN_DAYS.length,
+  targets: RepetitionTargets = DEFAULT_TARGETS
+) {
+  const days: Record<number, DayProgress> = {};
+  for (let i = 1; i <= dayCount; i++) {
+    days[i] = createEmptyDayProgress(i, targets);
+  }
+  return days;
+}
+
+function createDefaultKhatmahDays() {
+  const khatmahDays: Record<number, KhatmahDayProgress> = {};
+  for (const k of KHATMAH_DAYS) {
+    khatmahDays[k.day] = createEmptyKhatmahProgress();
+  }
+  return khatmahDays;
+}
+
+function sanitizePositiveInt(val: unknown, fallback: number, min: number, max: number): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+function mergeScope(incScope: Partial<PlanScopeConfig> | undefined): PlanScopeConfig {
+  return {
+    mode:
+      incScope?.mode === 'surahs' ||
+      incScope?.mode === 'juz' ||
+      incScope?.mode === 'pages' ||
+      incScope?.mode === 'ayahs' ||
+      incScope?.mode === 'default'
+        ? incScope.mode
+        : DEFAULT_SCOPE.mode,
+    fromSurah: sanitizePositiveInt(incScope?.fromSurah, DEFAULT_SCOPE.fromSurah, 1, 114),
+    toSurah: sanitizePositiveInt(incScope?.toSurah, DEFAULT_SCOPE.toSurah, 1, 114),
+    fromAyah: sanitizePositiveInt(incScope?.fromAyah, DEFAULT_SCOPE.fromAyah, 1, 286),
+    toAyah: sanitizePositiveInt(incScope?.toAyah, DEFAULT_SCOPE.toAyah, 1, 286),
+    fromJuz: sanitizePositiveInt(incScope?.fromJuz, DEFAULT_SCOPE.fromJuz, 1, 30),
+    toJuz: sanitizePositiveInt(incScope?.toJuz, DEFAULT_SCOPE.toJuz, 1, 30),
+    fromPage: sanitizePositiveInt(incScope?.fromPage, DEFAULT_SCOPE.fromPage, 1, 604),
+    toPage: sanitizePositiveInt(incScope?.toPage, DEFAULT_SCOPE.toPage, 1, 604),
+    pagesPerDay: sanitizePositiveInt(incScope?.pagesPerDay, DEFAULT_SCOPE.pagesPerDay, 1, 30),
+    distributionMode:
+      incScope?.distributionMode === 'totalDays' ? 'totalDays' : 'pagesPerDay',
+    targetDays: sanitizePositiveInt(incScope?.targetDays, DEFAULT_SCOPE.targetDays, 1, 365),
+  };
+}
+
+function mergeSettings(
+  incoming: Partial<PlanSettings> | undefined,
+  fallbackMode: StorageMode
+): PlanSettings {
+  const mode: StorageMode =
+    incoming?.storageMode === 'session' || incoming?.storageMode === 'local'
+      ? incoming.storageMode
+      : fallbackMode;
+
+  const targets: RepetitionTargets = {
+    yesterday: sanitizePositiveInt(incoming?.targets?.yesterday, DEFAULT_TARGETS.yesterday, 0, 30),
+    listen: sanitizePositiveInt(incoming?.targets?.listen, DEFAULT_TARGETS.listen, 0, 10),
+    tafsir: sanitizePositiveInt(incoming?.targets?.tafsir, DEFAULT_TARGETS.tafsir, 0, 10),
+    record: sanitizePositiveInt(incoming?.targets?.record, DEFAULT_TARGETS.record, 0, 15),
+    repeat: sanitizePositiveInt(incoming?.targets?.repeat, DEFAULT_TARGETS.repeat, 1, 100),
+    far: sanitizePositiveInt(incoming?.targets?.far, DEFAULT_TARGETS.far, 0, 10),
+    nearLink: sanitizePositiveInt(incoming?.targets?.nearLink, DEFAULT_TARGETS.nearLink, 0, 10),
+  };
+
+  const mergeSession = (key: SessionKey): SessionConfig => {
+    const def = DEFAULT_SETTINGS.sessions[key];
+    const inc = incoming?.sessions?.[key];
+    return {
+      title: typeof inc?.title === 'string' && inc.title.trim() ? inc.title : def.title,
+      subtitle: typeof inc?.subtitle === 'string' ? inc.subtitle : def.subtitle,
+      short: typeof inc?.short === 'string' && inc.short.trim() ? inc.short : def.short,
+      enabled: typeof inc?.enabled === 'boolean' ? inc.enabled : true,
+      khatmahPages: sanitizePositiveInt(inc?.khatmahPages, def.khatmahPages, 0, 604),
+    };
+  };
+
+  const sessions: Record<SessionKey, SessionConfig> = {
+    fajr: mergeSession('fajr'),
+    dhuhr: mergeSession('dhuhr'),
+    isha: mergeSession('isha'),
+  };
+
+  if (!sessions.fajr.enabled && !sessions.dhuhr.enabled && !sessions.isha.enabled) {
+    sessions.fajr.enabled = true;
+  }
+
+  return {
+    ownerName: typeof incoming?.ownerName === 'string' ? incoming.ownerName : '',
+    customPlanTitle:
+      typeof incoming?.customPlanTitle === 'string' ? incoming.customPlanTitle : '',
+    scope: mergeScope(incoming?.scope),
+    targets,
+    sessions,
+    storageMode: mode,
+  };
+}
+
+function createSavedPlan(
+  params?: {
+    id?: string;
+    ownerName?: string;
+    customPlanTitle?: string;
+    startDate?: string;
+    scope?: PlanScopeConfig;
+    storageMode?: StorageMode;
+    targets?: RepetitionTargets;
+    sessions?: Record<SessionKey, SessionConfig>;
+  }
+): SavedPlan {
+  const scope = mergeScope(params?.scope);
+  const targets = params?.targets ? { ...params.targets } : { ...DEFAULT_TARGETS };
+  const summary = resolveScopeSummary(scope);
+  const dayCount = scope.mode === 'default' ? PLAN_DAYS.length : summary.estimatedDays;
+
+  return {
+    id: params?.id ?? generatePlanId(),
+    createdAt: new Date().toISOString(),
+    startDate: params?.startDate ?? '',
+    settings: {
+      ownerName: params?.ownerName ?? '',
+      customPlanTitle: params?.customPlanTitle ?? '',
+      scope,
+      targets,
+      sessions: params?.sessions
+        ? {
+            fajr: { ...params.sessions.fajr },
+            dhuhr: { ...params.sessions.dhuhr },
+            isha: { ...params.sessions.isha },
+          }
+        : {
+            fajr: { ...DEFAULT_SETTINGS.sessions.fajr },
+            dhuhr: { ...DEFAULT_SETTINGS.sessions.dhuhr },
+            isha: { ...DEFAULT_SETTINGS.sessions.isha },
+          },
+      storageMode: params?.storageMode ?? 'local',
+    },
+    dayOverrides: {},
+    days: createDefaultDays(dayCount, targets),
+    mutashabihatMastered: {},
+    customMutashabihat: [],
+    khatmahDays: createDefaultKhatmahDays(),
+    examHistory: [],
+  };
+}
+
+function mergeSavedPlan(
+  incoming: Partial<SavedPlan & AppState> | null | undefined,
+  fallbackMode: StorageMode
+): SavedPlan {
+  if (!incoming || typeof incoming !== 'object') {
+    return createSavedPlan({ storageMode: fallbackMode });
+  }
+  const settings = mergeSettings(incoming.settings, fallbackMode);
+  const summary = resolveScopeSummary(settings.scope);
+  const baseDayCount =
+    settings.scope.mode === 'default' ? PLAN_DAYS.length : summary.estimatedDays;
+  const maxDayIndex = Math.max(PLAN_DAYS.length, baseDayCount);
+
+  const days: Record<number, DayProgress> = {};
+  for (let dayNum = 1; dayNum <= maxDayIndex; dayNum++) {
+    const incDay = incoming.days?.[dayNum];
+    const empty = createEmptyDayProgress(dayNum, settings.targets);
+    days[dayNum] = {
+      completed: {
+        fajr: Boolean(incDay?.completed?.fajr),
+        dhuhr: Boolean(incDay?.completed?.dhuhr),
+        isha: Boolean(incDay?.completed?.isha),
+      },
+      steps: {
+        fajr: { ...empty.steps.fajr, ...(incDay?.steps?.fajr ?? {}) },
+        dhuhr: { ...empty.steps.dhuhr, ...(incDay?.steps?.dhuhr ?? {}) },
+        isha: { ...empty.steps.isha, ...(incDay?.steps?.isha ?? {}) },
+      },
+      note: typeof incDay?.note === 'string' ? incDay.note : '',
+    };
+  }
+
+  const khatmahDays: Record<number, KhatmahDayProgress> = {};
+  for (const k of KHATMAH_DAYS) {
+    const incK = incoming.khatmahDays?.[k.day];
+    khatmahDays[k.day] = {
+      done: Boolean(incK?.done),
+      slots: {
+        fajr: Boolean(incK?.slots?.fajr),
+        asr: Boolean(incK?.slots?.asr),
+        isha: Boolean(incK?.slots?.isha),
+      },
+      note: typeof incK?.note === 'string' ? incK.note : '',
+    };
+  }
+
+  return {
+    id: typeof incoming.id === 'string' && incoming.id ? incoming.id : generatePlanId(),
+    createdAt:
+      typeof incoming.createdAt === 'string' ? incoming.createdAt : new Date().toISOString(),
+    startDate: typeof incoming.startDate === 'string' ? incoming.startDate : '',
+    settings,
+    dayOverrides:
+      incoming.dayOverrides && typeof incoming.dayOverrides === 'object'
+        ? incoming.dayOverrides
+        : {},
+    days,
+    mutashabihatMastered:
+      incoming.mutashabihatMastered && typeof incoming.mutashabihatMastered === 'object'
+        ? incoming.mutashabihatMastered
+        : {},
+    customMutashabihat: Array.isArray(incoming.customMutashabihat)
+      ? incoming.customMutashabihat
+      : [],
+    khatmahDays,
+    examHistory: Array.isArray(incoming.examHistory) ? incoming.examHistory : [],
+  };
+}
+
+function createInitialStore(storageMode: StorageMode = 'local'): PlansStore {
+  const firstPlan = createSavedPlan({
+    id: 'plan_default_full_quran',
+    customPlanTitle: 'خطة حفظ وتثبيت المصحف كاملاً',
+    scope: { ...DEFAULT_SCOPE },
+    storageMode,
+  });
+  return {
+    version: 2,
+    storageMode,
+    activePlanId: firstPlan.id,
+    plans: [firstPlan],
+  };
+}
+
+function parseAnyStore(raw: string, fallbackMode: StorageMode): PlansStore | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<PlansStore & AppState>;
+    if (!parsed || typeof parsed !== 'object') return null;
+
+    // v2 multi-plan backup
+    if (parsed.version === 2 && Array.isArray(parsed.plans) && parsed.plans.length > 0) {
+      const mode: StorageMode =
+        parsed.storageMode === 'session' || parsed.storageMode === 'local'
+          ? parsed.storageMode
+          : fallbackMode;
+      const plans = parsed.plans.map((p) => mergeSavedPlan(p, mode));
+      const activePlanId = plans.some((p) => p.id === parsed.activePlanId)
+        ? (parsed.activePlanId as string)
+        : plans[0].id;
+      return {
+        version: 2,
+        storageMode: mode,
+        activePlanId,
+        plans,
+      };
+    }
+
+    // Legacy v1 single-plan migration
+    if (parsed.days || parsed.settings || parsed.khatmahDays) {
+      const migratedPlan = mergeSavedPlan(parsed as Partial<AppState>, fallbackMode);
+      return {
+        version: 2,
+        storageMode: migratedPlan.settings.storageMode,
+        activePlanId: migratedPlan.id,
+        plans: [migratedPlan],
+      };
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function getStorage(mode: StorageMode): Storage {
+  return mode === 'session' ? window.sessionStorage : window.localStorage;
+}
+
+function readPreferredMode(): StorageMode {
+  try {
+    const mode = window.localStorage.getItem(MODE_PREF_KEY);
+    if (mode === 'session') return 'session';
+  } catch {
+    // ignore
+  }
+  return 'local';
+}
+
+function loadStore(): PlansStore {
+  try {
+    const preferredMode = readPreferredMode();
+    const otherMode: StorageMode = preferredMode === 'local' ? 'session' : 'local';
+
+    const candidates = [
+      getStorage(preferredMode).getItem(STORAGE_KEY_V2),
+      getStorage(otherMode).getItem(STORAGE_KEY_V2),
+      getStorage(preferredMode).getItem(LEGACY_STORAGE_KEY_V1),
+      getStorage(otherMode).getItem(LEGACY_STORAGE_KEY_V1),
+    ];
+
+    for (const raw of candidates) {
+      if (raw) {
+        const parsed = parseAnyStore(raw, preferredMode);
+        if (parsed) {
+          // Gently upgrade an untouched legacy default Ghafir–Nas plan to the new full-Quran default
+          if (
+            parsed.plans.length === 1 &&
+            parsed.plans[0].id === 'plan_default_ghafir_nas' &&
+            parsed.plans[0].settings.scope.mode === 'default' &&
+            !parsed.plans[0].settings.ownerName.trim() &&
+            Object.values(parsed.plans[0].days).every(
+              (d) =>
+                !d.completed.fajr &&
+                !d.completed.dhuhr &&
+                !d.completed.isha &&
+                !(d.note ?? '').trim()
+            )
+          ) {
+            return createInitialStore(parsed.storageMode);
+          }
+          return parsed;
+        }
+      }
+    }
+    return createInitialStore(preferredMode);
+  } catch {
+    return createInitialStore('local');
+  }
+}
+
+function computeActiveSessionKeys(settings: PlanSettings): SessionKey[] {
+  const keys: SessionKey[] = [];
+  if (settings.sessions.fajr.enabled) keys.push('fajr');
+  if (settings.sessions.dhuhr.enabled) keys.push('dhuhr');
+  if (settings.sessions.isha.enabled) keys.push('isha');
+  return keys.length > 0 ? keys : ['fajr'];
+}
+
+function computePlanSummaryQuick(plan: SavedPlan) {
+  const scopeSummary = resolveScopeSummary(plan.settings.scope);
+  const activeKeys = computeActiveSessionKeys(plan.settings);
+  const totalDays =
+    plan.settings.scope.mode === 'default' ? PLAN_DAYS.length : scopeSummary.estimatedDays;
+  const totalSessions = totalDays * activeKeys.length;
+
+  let completedDays = 0;
+  let completedSessions = 0;
+  for (let d = 1; d <= totalDays; d++) {
+    const p = plan.days[d];
+    const count = activeKeys.reduce((acc, k) => acc + (p?.completed[k] ? 1 : 0), 0);
+    completedSessions += count;
+    if (count === activeKeys.length) completedDays += 1;
+  }
+
+  return {
+    id: plan.id,
+    title: plan.settings.customPlanTitle.trim() || scopeSummary.label,
+    ownerName: plan.settings.ownerName.trim(),
+    scopeLabel: scopeSummary.label,
+    totalPages: scopeSummary.totalPages,
+    totalDays,
+    completedDays,
+    percent: totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0,
+    mode: plan.settings.scope.mode,
+    createdAt: plan.createdAt,
+  };
+}
+
+export function usePlanState() {
+  const [store, setStore] = useState<PlansStore>(() => loadStore());
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [storageBytes, setStorageBytes] = useState<number>(0);
+
+  const persistStore = useCallback((next: PlansStore) => {
+    try {
+      const serialized = JSON.stringify(next);
+      window.localStorage.setItem(MODE_PREF_KEY, next.storageMode);
+      const targetStorage = getStorage(next.storageMode);
+      targetStorage.setItem(STORAGE_KEY_V2, serialized);
+      // Clean inactive storage and legacy key
+      const inactiveStorage = getStorage(
+        next.storageMode === 'local' ? 'session' : 'local'
+      );
+      inactiveStorage.removeItem(STORAGE_KEY_V2);
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
+      window.sessionStorage.removeItem(LEGACY_STORAGE_KEY_V1);
+
+      setStorageBytes(new Blob([serialized]).size);
+      setLastSavedAt(new Date().toISOString());
+    } catch {
+      // Storage unavailable or full
+    }
+  }, []);
+
+  useEffect(() => {
+    persistStore(store);
+  }, [store, persistStore]);
+
+  const activePlan = useMemo(
+    () => store.plans.find((p) => p.id === store.activePlanId) ?? store.plans[0],
+    [store]
+  );
+
+  // Helper to update ONLY the currently active plan
+  const updateActivePlan = useCallback((updater: (plan: SavedPlan) => SavedPlan) => {
+    setStore((prev) => ({
+      ...prev,
+      plans: prev.plans.map((p) => (p.id === prev.activePlanId ? updater(p) : p)),
+    }));
+  }, []);
+
+  // Multi-plan actions
+  const selectPlan = useCallback((planId: string) => {
+    setStore((prev) => {
+      if (!prev.plans.some((p) => p.id === planId)) return prev;
+      return { ...prev, activePlanId: planId };
+    });
+  }, []);
+
+  const addPlan = useCallback(
+    (payload: {
+      customPlanTitle: string;
+      ownerName: string;
+      scope: PlanScopeConfig;
+      startDate?: string;
+      inheritSettings?: boolean;
+    }): string => {
+      const newId = generatePlanId();
+      setStore((prev) => {
+        const current = prev.plans.find((p) => p.id === prev.activePlanId) ?? prev.plans[0];
+        const created = createSavedPlan({
+          id: newId,
+          customPlanTitle: payload.customPlanTitle.trim(),
+          ownerName: payload.ownerName.trim(),
+          startDate: payload.startDate ?? '',
+          scope: payload.scope,
+          storageMode: prev.storageMode,
+          targets: payload.inheritSettings ? current.settings.targets : DEFAULT_TARGETS,
+          sessions: payload.inheritSettings ? current.settings.sessions : DEFAULT_SETTINGS.sessions,
+        });
+        return {
+          ...prev,
+          activePlanId: created.id,
+          plans: [created, ...prev.plans],
+        };
+      });
+      return newId;
+    },
+    []
+  );
+
+  const duplicatePlan = useCallback((planId: string) => {
+    setStore((prev) => {
+      const source = prev.plans.find((p) => p.id === planId);
+      if (!source) return prev;
+      const summary = resolveScopeSummary(source.settings.scope);
+      const baseTitle = source.settings.customPlanTitle.trim() || summary.label;
+      const copy: SavedPlan = {
+        ...JSON.parse(JSON.stringify(source)),
+        id: generatePlanId(),
+        createdAt: new Date().toISOString(),
+        settings: {
+          ...JSON.parse(JSON.stringify(source.settings)),
+          customPlanTitle: `${baseTitle} (نسخة)`,
+        },
+        days: createDefaultDays(
+          source.settings.scope.mode === 'default'
+            ? PLAN_DAYS.length
+            : summary.estimatedDays,
+          source.settings.targets
+        ),
+        mutashabihatMastered: {},
+        khatmahDays: createDefaultKhatmahDays(),
+        examHistory: [],
+      };
+      return {
+        ...prev,
+        activePlanId: copy.id,
+        plans: [copy, ...prev.plans],
+      };
+    });
+  }, []);
+
+  const updatePlan = useCallback(
+    (
+      planId: string,
+      payload: {
+        customPlanTitle: string;
+        ownerName: string;
+        startDate: string;
+        scope: PlanScopeConfig;
+        resetProgress?: boolean;
+      }
+    ) => {
+      setStore((prev) => ({
+        ...prev,
+        plans: prev.plans.map((p) => {
+          if (p.id !== planId) return p;
+          const summary = resolveScopeSummary(payload.scope);
+          const dayCount =
+            payload.scope.mode === 'default' ? PLAN_DAYS.length : summary.estimatedDays;
+          const scopeChanged =
+            JSON.stringify(p.settings.scope) !== JSON.stringify(payload.scope);
+          const nextDays = payload.resetProgress
+            ? createDefaultDays(dayCount, p.settings.targets)
+            : { ...p.days };
+          if (!payload.resetProgress) {
+            for (let d = 1; d <= dayCount; d++) {
+              if (!nextDays[d]) nextDays[d] = createEmptyDayProgress(d, p.settings.targets);
+            }
+          }
+          return {
+            ...p,
+            startDate: payload.startDate,
+            settings: {
+              ...p.settings,
+              customPlanTitle: payload.customPlanTitle.trim(),
+              ownerName: payload.ownerName.trim(),
+              scope: mergeScope(payload.scope),
+            },
+            dayOverrides: scopeChanged ? {} : p.dayOverrides,
+            days: nextDays,
+          };
+        }),
+      }));
+    },
+    []
+  );
+
+  const deletePlan = useCallback((planId: string) => {
+    setStore((prev) => {
+      if (prev.plans.length <= 1) return prev;
+      const remaining = prev.plans.filter((p) => p.id !== planId);
+      const nextActiveId =
+        prev.activePlanId === planId ? remaining[0].id : prev.activePlanId;
+      return {
+        ...prev,
+        activePlanId: nextActiveId,
+        plans: remaining,
+      };
+    });
+  }, []);
+
+  const manualSaveNow = useCallback(() => {
+    persistStore(store);
+  }, [store, persistStore]);
+
+  const setStorageMode = useCallback((mode: StorageMode) => {
+    setStore((prev) => ({
+      ...prev,
+      storageMode: mode,
+      plans: prev.plans.map((p) => ({
+        ...p,
+        settings: { ...p.settings, storageMode: mode },
+      })),
+    }));
+  }, []);
+
+  const updateOwnerInfo = useCallback(
+    (ownerName: string, customPlanTitle: string) => {
+      updateActivePlan((p) => ({
+        ...p,
+        settings: { ...p.settings, ownerName, customPlanTitle },
+      }));
+    },
+    [updateActivePlan]
+  );
+
+  const applyPlanScope = useCallback(
+    (scope: PlanScopeConfig, resetProgress = false) => {
+      updateActivePlan((p) => {
+        const nextDays = resetProgress
+          ? createDefaultDays(
+              scope.mode === 'default'
+                ? PLAN_DAYS.length
+                : resolveScopeSummary(scope).estimatedDays,
+              p.settings.targets
+            )
+          : { ...p.days };
+        const summary = resolveScopeSummary(scope);
+        const dayCount = scope.mode === 'default' ? PLAN_DAYS.length : summary.estimatedDays;
+        for (let d = 1; d <= dayCount; d++) {
+          if (!nextDays[d]) nextDays[d] = createEmptyDayProgress(d, p.settings.targets);
+        }
+        return {
+          ...p,
+          settings: { ...p.settings, scope },
+          dayOverrides: {},
+          days: nextDays,
+        };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const updateTargets = useCallback(
+    (patch: Partial<RepetitionTargets>) => {
+      updateActivePlan((p) => ({
+        ...p,
+        settings: {
+          ...p.settings,
+          targets: { ...p.settings.targets, ...patch },
+        },
+      }));
+    },
+    [updateActivePlan]
+  );
+
+  const resetTargetsToDefault = useCallback(() => {
+    updateActivePlan((p) => ({
+      ...p,
+      settings: { ...p.settings, targets: { ...DEFAULT_TARGETS } },
+    }));
+  }, [updateActivePlan]);
+
+  const updateSessionConfig = useCallback(
+    (key: SessionKey, patch: Partial<SessionConfig>) => {
+      updateActivePlan((p) => {
+        const nextSessions = {
+          ...p.settings.sessions,
+          [key]: { ...p.settings.sessions[key], ...patch },
+        };
+        if (
+          !nextSessions.fajr.enabled &&
+          !nextSessions.dhuhr.enabled &&
+          !nextSessions.isha.enabled
+        ) {
+          return p;
+        }
+        return {
+          ...p,
+          settings: { ...p.settings, sessions: nextSessions },
+        };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const resetSessionsToDefault = useCallback(() => {
+    updateActivePlan((p) => ({
+      ...p,
+      settings: {
+        ...p.settings,
+        sessions: {
+          fajr: { ...DEFAULT_SETTINGS.sessions.fajr },
+          dhuhr: { ...DEFAULT_SETTINGS.sessions.dhuhr },
+          isha: { ...DEFAULT_SETTINGS.sessions.isha },
+        },
+      },
+    }));
+  }, [updateActivePlan]);
+
+  const updateDayOverride = useCallback(
+    (day: number, override: DayPlanOverride) => {
+      updateActivePlan((p) => ({
+        ...p,
+        dayOverrides: { ...p.dayOverrides, [day]: override },
+      }));
+    },
+    [updateActivePlan]
+  );
+
+  const resetDayOverride = useCallback(
+    (day: number) => {
+      updateActivePlan((p) => {
+        const next = { ...p.dayOverrides };
+        delete next[day];
+        return { ...p, dayOverrides: next };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const resetAllDayOverrides = useCallback(() => {
+    updateActivePlan((p) => ({ ...p, dayOverrides: {} }));
+  }, [updateActivePlan]);
+
+  const toggleSession = useCallback(
+    (day: number, session: SessionKey) => {
+      updateActivePlan((p) => {
+        const targets = p.settings.targets;
+        const current = p.days[day] ?? createEmptyDayProgress(day, targets);
+        const nextDone = !current.completed[session];
+        const nextSteps: SessionSteps = { ...current.steps[session] };
+
+        if (nextDone) {
+          nextSteps.listen = Math.max(nextSteps.listen, targets.listen);
+          nextSteps.tafsir = Math.max(nextSteps.tafsir, targets.tafsir);
+          nextSteps.record = Math.max(nextSteps.record, targets.record);
+          nextSteps.repeat = Math.max(nextSteps.repeat, targets.repeat);
+          if (session === 'fajr' && day > 1) {
+            nextSteps.yesterday = Math.max(nextSteps.yesterday ?? 0, targets.yesterday);
+          }
+          if (session === 'dhuhr') {
+            nextSteps.far = Math.max(nextSteps.far ?? 0, targets.far);
+          }
+          if (session === 'isha') {
+            nextSteps.nearLink = Math.max(nextSteps.nearLink ?? 0, targets.nearLink);
+          }
+        }
+
+        return {
+          ...p,
+          days: {
+            ...p.days,
+            [day]: {
+              ...current,
+              completed: { ...current.completed, [session]: nextDone },
+              steps: { ...current.steps, [session]: nextSteps },
+            },
+          },
+        };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const updateStepCount = useCallback(
+    (
+      day: number,
+      session: SessionKey,
+      field: keyof SessionSteps,
+      value: number,
+      max: number
+    ) => {
+      const clamped = Math.max(0, Math.min(max, value));
+      updateActivePlan((p) => {
+        const targets = p.settings.targets;
+        const current = p.days[day] ?? createEmptyDayProgress(day, targets);
+        const nextSteps: SessionSteps = { ...current.steps[session], [field]: clamped };
+
+        const isNewDone =
+          nextSteps.listen >= targets.listen &&
+          nextSteps.tafsir >= targets.tafsir &&
+          nextSteps.record >= targets.record &&
+          nextSteps.repeat >= targets.repeat;
+        const isExtraDone =
+          session === 'fajr'
+            ? day === 1 || (nextSteps.yesterday ?? 0) >= targets.yesterday
+            : session === 'dhuhr'
+              ? (nextSteps.far ?? 0) >= targets.far
+              : (nextSteps.nearLink ?? 0) >= targets.nearLink;
+
+        return {
+          ...p,
+          days: {
+            ...p.days,
+            [day]: {
+              ...current,
+              completed: {
+                ...current.completed,
+                [session]: isNewDone && isExtraDone ? true : current.completed[session],
+              },
+              steps: { ...current.steps, [session]: nextSteps },
+            },
+          },
+        };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const resetSessionSteps = useCallback(
+    (day: number, session: SessionKey) => {
+      updateActivePlan((p) => {
+        const current = p.days[day] ?? createEmptyDayProgress(day, p.settings.targets);
+        return {
+          ...p,
+          days: {
+            ...p.days,
+            [day]: {
+              ...current,
+              completed: { ...current.completed, [session]: false },
+              steps: {
+                ...current.steps,
+                [session]: createEmptySteps(session, day, p.settings.targets),
+              },
+            },
+          },
+        };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const updateDayNote = useCallback(
+    (day: number, note: string) => {
+      updateActivePlan((p) => {
+        const current = p.days[day] ?? createEmptyDayProgress(day, p.settings.targets);
+        return { ...p, days: { ...p.days, [day]: { ...current, note } } };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const toggleMutashabih = useCallback(
+    (id: string) => {
+      updateActivePlan((p) => ({
+        ...p,
+        mutashabihatMastered: {
+          ...p.mutashabihatMastered,
+          [id]: !p.mutashabihatMastered[id],
+        },
+      }));
+    },
+    [updateActivePlan]
+  );
+
+  const addCustomMutashabih = useCallback(
+    (item: Omit<MutashabihItem, 'id' | 'isCustom'>) => {
+      const newItem: MutashabihItem = {
+        ...item,
+        id: `custom_${Date.now()}`,
+        isCustom: true,
+      };
+      updateActivePlan((p) => ({
+        ...p,
+        customMutashabihat: [newItem, ...p.customMutashabihat],
+      }));
+    },
+    [updateActivePlan]
+  );
+
+  const removeCustomMutashabih = useCallback(
+    (id: string) => {
+      updateActivePlan((p) => {
+        const nextMastered = { ...p.mutashabihatMastered };
+        delete nextMastered[id];
+        return {
+          ...p,
+          customMutashabihat: p.customMutashabihat.filter((m) => m.id !== id),
+          mutashabihatMastered: nextMastered,
+        };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const toggleKhatmahDay = useCallback(
+    (day: number) => {
+      updateActivePlan((p) => {
+        const current = p.khatmahDays[day] ?? createEmptyKhatmahProgress();
+        const nextDone = !current.done;
+        return {
+          ...p,
+          khatmahDays: {
+            ...p.khatmahDays,
+            [day]: {
+              ...current,
+              done: nextDone,
+              slots: nextDone
+                ? { fajr: true, asr: true, isha: true }
+                : { fajr: false, asr: false, isha: false },
+            },
+          },
+        };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const toggleKhatmahSlot = useCallback(
+    (day: number, slot: 'fajr' | 'asr' | 'isha') => {
+      updateActivePlan((p) => {
+        const current = p.khatmahDays[day] ?? createEmptyKhatmahProgress();
+        const nextSlots = { ...current.slots, [slot]: !current.slots[slot] };
+        return {
+          ...p,
+          khatmahDays: {
+            ...p.khatmahDays,
+            [day]: {
+              ...current,
+              slots: nextSlots,
+              done: nextSlots.fajr && nextSlots.asr && nextSlots.isha,
+            },
+          },
+        };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const updateKhatmahNote = useCallback(
+    (day: number, note: string) => {
+      updateActivePlan((p) => {
+        const current = p.khatmahDays[day] ?? createEmptyKhatmahProgress();
+        return { ...p, khatmahDays: { ...p.khatmahDays, [day]: { ...current, note } } };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const addExamRecord = useCallback(
+    (record: Omit<AppState['examHistory'][number], 'id' | 'timestamp'>) => {
+      updateActivePlan((p) => ({
+        ...p,
+        examHistory: [
+          {
+            ...record,
+            id: `exam_${Date.now()}`,
+            timestamp: new Date().toISOString(),
+          },
+          ...p.examHistory.slice(0, 29),
+        ],
+      }));
+    },
+    [updateActivePlan]
+  );
+
+  const markExamResult = useCallback(
+    (id: string, passed: boolean) => {
+      updateActivePlan((p) => ({
+        ...p,
+        examHistory: p.examHistory.map((item) =>
+          item.id === id ? { ...item, passed } : item
+        ),
+      }));
+    },
+    [updateActivePlan]
+  );
+
+  const clearExamHistory = useCallback(() => {
+    updateActivePlan((p) => ({ ...p, examHistory: [] }));
+  }, [updateActivePlan]);
+
+  const setStartDate = useCallback(
+    (startDate: string) => {
+      updateActivePlan((p) => ({ ...p, startDate }));
+    },
+    [updateActivePlan]
+  );
+
+  const importState = useCallback((rawJson: string): boolean => {
+    const parsed = parseAnyStore(rawJson, readPreferredMode());
+    if (!parsed) return false;
+    setStore(parsed);
+    return true;
+  }, []);
+
+  const resetProgressOnly = useCallback(() => {
+    updateActivePlan((p) => ({
+      ...p,
+      days: createDefaultDays(
+        p.settings.scope.mode === 'default'
+          ? PLAN_DAYS.length
+          : resolveScopeSummary(p.settings.scope).estimatedDays,
+        p.settings.targets
+      ),
+      mutashabihatMastered: {},
+      khatmahDays: createDefaultKhatmahDays(),
+      examHistory: [],
+    }));
+  }, [updateActivePlan]);
+
+  const resetAll = useCallback(() => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY_V2);
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
+      window.localStorage.removeItem(MODE_PREF_KEY);
+      window.sessionStorage.removeItem(STORAGE_KEY_V2);
+      window.sessionStorage.removeItem(LEGACY_STORAGE_KEY_V1);
+    } catch {
+      // ignore
+    }
+    setStore(createInitialStore('local'));
+    setStorageBytes(0);
+  }, []);
+
+  // Expose active plan shaped like AppState for compatibility
+  const state: AppState = useMemo(
+    () => ({
+      startDate: activePlan.startDate,
+      settings: {
+        ...activePlan.settings,
+        storageMode: store.storageMode,
+      },
+      dayOverrides: activePlan.dayOverrides,
+      days: activePlan.days,
+      mutashabihatMastered: activePlan.mutashabihatMastered,
+      customMutashabihat: activePlan.customMutashabihat,
+      khatmahDays: activePlan.khatmahDays,
+      examHistory: activePlan.examHistory,
+    }),
+    [activePlan, store.storageMode]
+  );
+
+  const plansSummaries = useMemo(
+    () => store.plans.map(computePlanSummaryQuick),
+    [store.plans]
+  );
+
+  const scopeSummary = useMemo(
+    () => resolveScopeSummary(activePlan.settings.scope),
+    [activePlan.settings.scope]
+  );
+
+  const effectivePlanDays: DayPlan[] = useMemo(() => {
+    const baseList =
+      activePlan.settings.scope.mode === 'default'
+        ? PLAN_DAYS
+        : buildCustomPlanDays(activePlan.settings.scope);
+    return baseList.map((baseDay) => {
+      const ov = activePlan.dayOverrides[baseDay.day];
+      if (!ov) return baseDay;
+      return {
+        ...baseDay,
+        pageRange: ov.pageRange ?? baseDay.pageRange,
+        sessions: {
+          fajr: { ...baseDay.sessions.fajr, ...(ov.sessions?.fajr ?? {}) },
+          dhuhr: { ...baseDay.sessions.dhuhr, ...(ov.sessions?.dhuhr ?? {}) },
+          isha: { ...baseDay.sessions.isha, ...(ov.sessions?.isha ?? {}) },
+        },
+      };
+    });
+  }, [activePlan.settings.scope, activePlan.dayOverrides]);
+
+  const activeSessionKeys = useMemo(
+    () => computeActiveSessionKeys(activePlan.settings),
+    [activePlan.settings]
+  );
+
+  const allMutashabihat = useMemo(
+    () => [...activePlan.customMutashabihat, ...MUTASHABIHAT_DATA],
+    [activePlan.customMutashabihat]
+  );
+
+  const stats = useMemo(() => {
+    let completedDays = 0;
+    let completedSessions = 0;
+    let firstIncompleteDay = 1;
+    let foundIncomplete = false;
+    const perDayTarget = activeSessionKeys.length;
+    const totalSessions = effectivePlanDays.length * perDayTarget;
+
+    for (const d of effectivePlanDays) {
+      const p = activePlan.days[d.day];
+      const count = activeSessionKeys.reduce(
+        (acc, key) => acc + (p?.completed[key] ? 1 : 0),
+        0
+      );
+      completedSessions += count;
+      if (count === perDayTarget) {
+        completedDays += 1;
+      } else if (!foundIncomplete) {
+        firstIncompleteDay = d.day;
+        foundIncomplete = true;
+      }
+    }
+
+    if (!foundIncomplete) firstIncompleteDay = effectivePlanDays.length;
+
+    const masteredMutashabihat = allMutashabihat.filter((m) =>
+      Boolean(activePlan.mutashabihatMastered[m.id])
+    ).length;
+
+    const completedKhatmahDays = KHATMAH_DAYS.filter((k) =>
+      Boolean(activePlan.khatmahDays[k.day]?.done)
+    ).length;
+
+    const fp = activePlan.settings.sessions.fajr.khatmahPages;
+    const ap = activePlan.settings.sessions.dhuhr.khatmahPages;
+    const ip = activePlan.settings.sessions.isha.khatmahPages;
+    const dailyKhatmahSum = fp + ap + ip || 46;
+
+    const completedReadingPages = KHATMAH_DAYS.reduce((acc, k) => {
+      if (k.kind !== 'reading') return acc;
+      const p = activePlan.khatmahDays[k.day];
+      if (!p) return acc;
+      if (p.done) return acc + dailyKhatmahSum;
+      return (
+        acc +
+        (p.slots.fajr ? fp : 0) +
+        (p.slots.asr ? ap : 0) +
+        (p.slots.isha ? ip : 0)
+      );
+    }, 0);
+
+    const totalScopePages = scopeSummary.totalPages;
+    const memorizedPages = Math.round(
+      (completedSessions / Math.max(1, totalSessions)) * totalScopePages
+    );
+    const notesWithContent = effectivePlanDays
+      .filter((d) => (activePlan.days[d.day]?.note ?? '').trim().length > 0)
+      .map((d) => ({
+        day: d.day,
+        pageRange: d.pageRange,
+        note: activePlan.days[d.day].note.trim(),
+      }));
+
+    return {
+      completedDays,
+      totalDays: effectivePlanDays.length,
+      completedSessions,
+      totalSessions,
+      perDayTarget,
+      memorizedPages,
+      totalPages: totalScopePages,
+      scopeLabel: scopeSummary.label,
+      firstIncompleteDay,
+      masteredMutashabihat,
+      totalMutashabihat: allMutashabihat.length,
+      completedKhatmahDays,
+      totalKhatmahDays: KHATMAH_DAYS.length,
+      completedReadingPages,
+      dailyKhatmahSum,
+      planPercent: totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0,
+      notesWithContent,
+    };
+  }, [activePlan, effectivePlanDays, activeSessionKeys, allMutashabihat, scopeSummary]);
+
+  return {
+    store,
+    activePlan,
+    activePlanId: activePlan.id,
+    plansSummaries,
+    state,
+    effectivePlanDays,
+    scopeSummary,
+    activeSessionKeys,
+    allMutashabihat,
+    stats,
+    lastSavedAt,
+    storageBytes,
+    selectPlan,
+    addPlan,
+    updatePlan,
+    duplicatePlan,
+    deletePlan,
+    manualSaveNow,
+    setStorageMode,
+    updateOwnerInfo,
+    applyPlanScope,
+    updateTargets,
+    resetTargetsToDefault,
+    updateSessionConfig,
+    resetSessionsToDefault,
+    updateDayOverride,
+    resetDayOverride,
+    resetAllDayOverrides,
+    toggleSession,
+    updateStepCount,
+    resetSessionSteps,
+    updateDayNote,
+    toggleMutashabih,
+    addCustomMutashabih,
+    removeCustomMutashabih,
+    toggleKhatmahDay,
+    toggleKhatmahSlot,
+    updateKhatmahNote,
+    addExamRecord,
+    markExamResult,
+    clearExamHistory,
+    setStartDate,
+    importState,
+    resetProgressOnly,
+    resetAll,
+  };
+}

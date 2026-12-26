@@ -1,0 +1,6 @@
+{
+  "name": "خطة تثبيت وإتقان القرآن الكريم",
+  "description": "تطبيق تفاعلي لخطة تثبيت وإتقان القرآن الكريم من سورة غافر إلى سورة الناس (23 يوماً، المتشابهات اللفظية، وجدول ختم الأسبوعين).",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
