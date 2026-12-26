@@ -1694,17 +1694,17 @@ export function RecitationTestView({
       {/* ================================================================= */}
       {phase === 'setup' && (
         <>
-          <section className="bg-gradient-to-l from-[#5a3825] via-[#68412a] to-[#432819] app-frame-hero rounded-2xl p-6 sm:p-7 text-[#fcf7e8] space-y-5">
+          <section className="bg-gradient-to-l from-[#5b6b54] via-[#66765e] to-[#4a5844] app-frame-hero rounded-2xl p-6 sm:p-7 text-[#faf8f1] space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
-                <p className="text-xs font-semibold text-[#e4c493] inline-flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-[#dccaa5] inline-flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>اختبار التسميع · السرد بتقنية المحاذاة اللحظية</span>
                 </p>
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                   اسرد حفظك بمحاذاة لحظية وتقييم دقيق للأخطاء
                 </h1>
-                <p className="text-xs sm:text-sm text-[#e8d8c6] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#e0ddd1] leading-relaxed">
                   يتابع التطبيق تلاوتك كلمة بكلمة من نطاق خطتك المفعّلة ({planTitle.trim() || scopeLabel})،
                   مع تصنيف الأخطاء والتقييم الرقمي الموزون وتسجيل صوتي ثابت النبرة في الذاكرة العشوائية فقط.
                 </p>
@@ -1715,8 +1715,8 @@ export function RecitationTestView({
                 onClick={() => setTemporarySession((v) => !v)}
                 className={`h-10 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                   temporarySession
-                    ? 'bg-[#b8844c] border-[#e4c493] text-[#2b1c12]'
-                    : 'bg-white/10 border-white/20 text-[#fcf7e8] hover:bg-white/15'
+                    ? 'bg-[#a88c62] border-[#dccaa5] text-[#2b2e26]'
+                    : 'bg-white/10 border-white/20 text-[#faf8f1] hover:bg-white/15'
                 }`}
               >
                 <Hourglass className="w-4 h-4" />
@@ -1729,7 +1729,7 @@ export function RecitationTestView({
                 type="button"
                 disabled={buildingSession}
                 onClick={() => void startTestSession()}
-                className="h-12 px-7 rounded-xl bg-[#b8844c] hover:bg-[#c39256] text-[#2b1c12] text-sm font-bold inline-flex items-center justify-center gap-2.5 shadow-md transition-colors cursor-pointer disabled:opacity-60"
+                className="h-12 px-7 rounded-xl bg-[#a88c62] hover:bg-[#b5996e] text-[#2b2e26] text-sm font-bold inline-flex items-center justify-center gap-2.5 shadow-md transition-colors cursor-pointer disabled:opacity-60"
               >
                 {buildingSession ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
@@ -1743,7 +1743,7 @@ export function RecitationTestView({
                 </span>
               </button>
 
-              <span className="text-xs text-[#e8d8c6] tabular-nums">
+              <span className="text-xs text-[#e0ddd1] tabular-nums">
                 النطاق: {planPages.length} صفحة · المحاذاة اللحظية:{' '}
                 {speechSupported && liveAlignEnabled ? 'جاهزة' : 'يدوية'}
               </span>
@@ -1758,25 +1758,25 @@ export function RecitationTestView({
 
           {/* Source Selection Cards */}
           <section className="space-y-3">
-            <h2 className="text-sm font-bold text-[#2b1e16]">مصدر أسئلة الاختبار</h2>
+            <h2 className="text-sm font-bold text-[#30332b]">مصدر أسئلة الاختبار</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <button
                 type="button"
                 onClick={() => setSource('plan_random')}
                 className={`text-right rounded-xl p-4 space-y-1.5 transition-all cursor-pointer app-frame-interactive ${
-                  source === 'plan_random' ? 'bg-[#ede6d9] app-frame' : 'bg-[#fffbf4] app-frame-subtle'
+                  source === 'plan_random' ? 'bg-[#e7e6dc] app-frame' : 'bg-[#fffdf8] app-frame-subtle'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-lg bg-[#5a3825] text-[#f0d7a8] flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-[#5b6b54] text-[#e7d9ba] flex items-center justify-center">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   {source === 'plan_random' && (
-                    <span className="text-[11px] font-bold text-[#5a3825]">مختار</span>
+                    <span className="text-[11px] font-bold text-[#5b6b54]">مختار</span>
                   )}
                 </div>
-                <p className="text-sm font-bold text-[#2b1e16]">كامل الخطة</p>
-                <p className="text-[11px] text-[#634f40] tabular-nums">{planPages.length} صفحة</p>
+                <p className="text-sm font-bold text-[#30332b]">كامل الخطة</p>
+                <p className="text-[11px] text-[#5c5b4f] tabular-nums">{planPages.length} صفحة</p>
               </button>
 
               <button
@@ -1786,7 +1786,7 @@ export function RecitationTestView({
                 className={`text-right rounded-xl p-4 space-y-1.5 transition-all cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
                   source === 'weak_links'
                     ? 'bg-[#faeded] app-frame-accent-burgundy'
-                    : 'bg-[#fffbf4] app-frame-subtle app-frame-interactive'
+                    : 'bg-[#fffdf8] app-frame-subtle app-frame-interactive'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -1797,27 +1797,27 @@ export function RecitationTestView({
                     {weakPages.length > 0 ? `${weakPages.length}` : '0'}
                   </span>
                 </div>
-                <p className="text-sm font-bold text-[#2b1e16]">أضعف الحلقات</p>
-                <p className="text-[11px] text-[#634f40]">مواضع التردد السابقة</p>
+                <p className="text-sm font-bold text-[#30332b]">أضعف الحلقات</p>
+                <p className="text-[11px] text-[#5c5b4f]">مواضع التردد السابقة</p>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSource('today')}
                 className={`text-right rounded-xl p-4 space-y-1.5 transition-all cursor-pointer app-frame-interactive ${
-                  source === 'today' ? 'bg-[#f9f0e1] app-frame-gold' : 'bg-[#fffbf4] app-frame-subtle'
+                  source === 'today' ? 'bg-[#f4f1e9] app-frame-gold' : 'bg-[#fffdf8] app-frame-subtle'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-lg bg-[#b8844c] text-[#2b1c12] flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-[#a88c62] text-[#2b2e26] flex items-center justify-center">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   {source === 'today' && (
-                    <span className="text-[11px] font-bold text-[#744b22]">مختار</span>
+                    <span className="text-[11px] font-bold text-[#69563a]">مختار</span>
                   )}
                 </div>
-                <p className="text-sm font-bold text-[#2b1e16]">ورد اليوم</p>
-                <p className="text-[11px] text-[#634f40] tabular-nums">ص {currentDayPlan.pageRange}</p>
+                <p className="text-sm font-bold text-[#30332b]">ورد اليوم</p>
+                <p className="text-[11px] text-[#5c5b4f] tabular-nums">ص {currentDayPlan.pageRange}</p>
               </button>
 
               <button
@@ -1826,7 +1826,7 @@ export function RecitationTestView({
                 className={`text-right rounded-xl p-4 space-y-1.5 transition-all cursor-pointer app-frame-interactive ${
                   source === 'pick_day'
                     ? 'bg-[#eef2f3] app-frame-accent-blue'
-                    : 'bg-[#fffbf4] app-frame-subtle'
+                    : 'bg-[#fffdf8] app-frame-subtle'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -1837,40 +1837,40 @@ export function RecitationTestView({
                     <span className="text-[11px] font-bold text-[#3f5d6b]">مختار</span>
                   )}
                 </div>
-                <p className="text-sm font-bold text-[#2b1e16]">يوم محدد</p>
-                <p className="text-[11px] text-[#634f40]">اختيار يوم معين</p>
+                <p className="text-sm font-bold text-[#30332b]">يوم محدد</p>
+                <p className="text-[11px] text-[#5c5b4f]">اختيار يوم معين</p>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSource('custom_range')}
                 className={`text-right rounded-xl p-4 space-y-1.5 transition-all cursor-pointer app-frame-interactive ${
-                  source === 'custom_range' ? 'bg-[#ede6d9] app-frame' : 'bg-[#fffbf4] app-frame-subtle'
+                  source === 'custom_range' ? 'bg-[#e7e6dc] app-frame' : 'bg-[#fffdf8] app-frame-subtle'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-lg bg-[#4c3b2d] text-[#f0d7a8] flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-[#4c3b2d] text-[#e7d9ba] flex items-center justify-center">
                     <SlidersHorizontal className="w-4 h-4" />
                   </div>
                   {source === 'custom_range' && (
-                    <span className="text-[11px] font-bold text-[#5a3825]">مختار</span>
+                    <span className="text-[11px] font-bold text-[#5b6b54]">مختار</span>
                   )}
                 </div>
-                <p className="text-sm font-bold text-[#2b1e16]">نطاق مخصص</p>
-                <p className="text-[11px] text-[#634f40] tabular-nums">
+                <p className="text-sm font-bold text-[#30332b]">نطاق مخصص</p>
+                <p className="text-[11px] text-[#5c5b4f] tabular-nums">
                   ص {customStartPage}–{customEndPage}
                 </p>
               </button>
             </div>
 
             {source === 'pick_day' && (
-              <div className="bg-[#fffbf4] app-frame-subtle rounded-xl p-4 max-w-sm">
+              <div className="bg-[#fffdf8] app-frame-subtle rounded-xl p-4 max-w-sm">
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-semibold text-[#423025]">اختر اليوم من الخطة</span>
+                  <span className="text-xs font-semibold text-[#3f4238]">اختر اليوم من الخطة</span>
                   <select
                     value={pickedDay}
                     onChange={(e) => setPickedDay(Number(e.target.value))}
-                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                   >
                     {planDays.map((d) => (
                       <option key={d.day} value={d.day}>
@@ -1883,9 +1883,9 @@ export function RecitationTestView({
             )}
 
             {source === 'custom_range' && (
-              <div className="bg-[#fffbf4] app-frame-subtle rounded-xl p-4 grid grid-cols-2 sm:max-w-sm gap-3">
+              <div className="bg-[#fffdf8] app-frame-subtle rounded-xl p-4 grid grid-cols-2 sm:max-w-sm gap-3">
                 <label className="space-y-1">
-                  <span className="text-xs font-semibold text-[#423025]">من صفحة</span>
+                  <span className="text-xs font-semibold text-[#3f4238]">من صفحة</span>
                   <input
                     type="number"
                     min={1}
@@ -1896,11 +1896,11 @@ export function RecitationTestView({
                     onChange={(e) =>
                       setCustomStartPage(Math.max(1, Math.min(604, Number(e.target.value) || 1)))
                     }
-                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-xs font-semibold text-[#423025]">إلى صفحة</span>
+                  <span className="text-xs font-semibold text-[#3f4238]">إلى صفحة</span>
                   <input
                     type="number"
                     min={1}
@@ -1911,7 +1911,7 @@ export function RecitationTestView({
                     onChange={(e) =>
                       setCustomEndPage(Math.max(1, Math.min(604, Number(e.target.value) || 1)))
                     }
-                    className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                    className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                   />
                 </label>
               </div>
@@ -1921,16 +1921,16 @@ export function RecitationTestView({
           {/* Interactive Settings Grid (Session + Live Alignment + Studio Audio) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Session & Live Alignment Controls */}
-            <section className="bg-[#fffbf4] app-frame rounded-xl p-5 space-y-4">
-              <h2 className="text-sm font-bold text-[#2b1e16] pb-2.5 border-b border-[#ece0ce]">
+            <section className="bg-[#fffdf8] app-frame rounded-xl p-5 space-y-4">
+              <h2 className="text-sm font-bold text-[#30332b] pb-2.5 border-b border-[#e5e2d6]">
                 إعدادات الاختبار والمحاذاة اللحظية
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-[#423025] block">عدد الأسئلة</span>
+                  <span className="text-xs font-semibold text-[#3f4238] block">عدد الأسئلة</span>
                   <div className="flex items-center gap-1.5">
-                    <div className="grid grid-cols-3 flex-1 p-1 bg-[#e5d5bf] rounded-lg gap-1">
+                    <div className="grid grid-cols-3 flex-1 p-1 bg-[#dcd9cc] rounded-lg gap-1">
                       {QUESTION_COUNTS.map((cnt) => (
                         <button
                           key={cnt}
@@ -1938,8 +1938,8 @@ export function RecitationTestView({
                           onClick={() => setQuestionCount(cnt)}
                           className={`h-8 rounded-md text-xs font-bold tabular-nums cursor-pointer ${
                             questionCount === cnt
-                              ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
-                              : 'text-[#624e3f]'
+                              ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
+                              : 'text-[#5a5a4e]'
                           }`}
                         >
                           {cnt}
@@ -1957,14 +1957,14 @@ export function RecitationTestView({
                       onChange={(e) =>
                         setQuestionCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))
                       }
-                      className="w-14 h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] text-center text-xs font-bold tabular-nums focus:border-[#5a3825] focus:outline-none"
+                      className="w-14 h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] text-center text-xs font-bold tabular-nums focus:border-[#5b6b54] focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-[#423025] block">طول كل سؤال</span>
-                  <div className="grid grid-cols-4 p-1 bg-[#e5d5bf] rounded-lg gap-1">
+                  <span className="text-xs font-semibold text-[#3f4238] block">طول كل سؤال</span>
+                  <div className="grid grid-cols-4 p-1 bg-[#dcd9cc] rounded-lg gap-1">
                     {(
                       [
                         { id: 2, label: 'آيتين' },
@@ -1979,8 +1979,8 @@ export function RecitationTestView({
                         onClick={() => setQuestionLen(opt.id)}
                         className={`h-8 rounded-md text-xs font-semibold cursor-pointer ${
                           questionLen === opt.id
-                            ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
-                            : 'text-[#624e3f]'
+                            ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
+                            : 'text-[#5a5a4e]'
                         }`}
                       >
                         {opt.label}
@@ -1990,8 +1990,8 @@ export function RecitationTestView({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-[#423025] block">تلميح البداية</span>
-                  <div className="grid grid-cols-3 p-1 bg-[#e5d5bf] rounded-lg gap-1">
+                  <span className="text-xs font-semibold text-[#3f4238] block">تلميح البداية</span>
+                  <div className="grid grid-cols-3 p-1 bg-[#dcd9cc] rounded-lg gap-1">
                     {(
                       [
                         { id: 'first_two', label: 'كلمتان' },
@@ -2005,8 +2005,8 @@ export function RecitationTestView({
                         onClick={() => setHintMode(opt.id)}
                         className={`h-8 rounded-md text-xs font-semibold cursor-pointer ${
                           hintMode === opt.id
-                            ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
-                            : 'text-[#624e3f]'
+                            ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
+                            : 'text-[#5a5a4e]'
                         }`}
                       >
                         {opt.label}
@@ -2016,8 +2016,8 @@ export function RecitationTestView({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-[#423025] block">دقة مطابقة السرد</span>
-                  <div className="grid grid-cols-3 p-1 bg-[#e5d5bf] rounded-lg gap-1">
+                  <span className="text-xs font-semibold text-[#3f4238] block">دقة مطابقة السرد</span>
+                  <div className="grid grid-cols-3 p-1 bg-[#dcd9cc] rounded-lg gap-1">
                     {(
                       [
                         { id: 'strict', label: 'صارم' },
@@ -2031,8 +2031,8 @@ export function RecitationTestView({
                         onClick={() => setSensitivity(opt.id)}
                         className={`h-8 rounded-md text-xs font-semibold cursor-pointer ${
                           sensitivity === opt.id
-                            ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
-                            : 'text-[#624e3f]'
+                            ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
+                            : 'text-[#5a5a4e]'
                         }`}
                       >
                         {opt.label}
@@ -2042,18 +2042,18 @@ export function RecitationTestView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[#ece0ce]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[#e5e2d6]">
                 <button
                   type="button"
                   role="switch"
                   aria-checked={extendToAyahEnd}
                   onClick={() => setExtendToAyahEnd((v) => !v)}
-                  className="text-right rounded-lg bg-[#f9f1e5] hover:bg-[#efe1ce] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="text-xs font-semibold text-[#2b1e16]">إكمال لنهاية الآية</span>
+                  <span className="text-xs font-semibold text-[#30332b]">إكمال لنهاية الآية</span>
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                      extendToAyahEnd ? 'bg-[#5a3825] text-white' : 'bg-[#decbb3] text-[#624e3f]'
+                      extendToAyahEnd ? 'bg-[#5b6b54] text-white' : 'bg-[#d4cfbf] text-[#5a5a4e]'
                     }`}
                   >
                     {extendToAyahEnd ? 'مفعّل' : 'معطّل'}
@@ -2065,12 +2065,12 @@ export function RecitationTestView({
                   role="switch"
                   aria-checked={autoAdvanceOnComplete}
                   onClick={() => setAutoAdvanceOnComplete((v) => !v)}
-                  className="text-right rounded-lg bg-[#f9f1e5] hover:bg-[#efe1ce] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="text-xs font-semibold text-[#2b1e16]">انتقال تلقائي بالسرد</span>
+                  <span className="text-xs font-semibold text-[#30332b]">انتقال تلقائي بالسرد</span>
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                      autoAdvanceOnComplete ? 'bg-[#5a3825] text-white' : 'bg-[#decbb3] text-[#624e3f]'
+                      autoAdvanceOnComplete ? 'bg-[#5b6b54] text-white' : 'bg-[#d4cfbf] text-[#5a5a4e]'
                     }`}
                   >
                     {autoAdvanceOnComplete ? 'مفعّل' : 'معطّل'}
@@ -2083,26 +2083,26 @@ export function RecitationTestView({
                   aria-checked={liveAlignEnabled}
                   disabled={!speechSupported}
                   onClick={() => setLiveAlignEnabled((v) => !v)}
-                  className="text-right rounded-lg bg-[#f9f1e5] hover:bg-[#efe1ce] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer disabled:opacity-55"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer disabled:opacity-55"
                 >
-                  <span className="text-xs font-semibold text-[#2b1e16]">المحاذاة اللحظية</span>
+                  <span className="text-xs font-semibold text-[#30332b]">المحاذاة اللحظية</span>
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                       speechSupported && liveAlignEnabled
-                        ? 'bg-[#5a3825] text-white'
-                        : 'bg-[#decbb3] text-[#624e3f]'
+                        ? 'bg-[#5b6b54] text-white'
+                        : 'bg-[#d4cfbf] text-[#5a5a4e]'
                     }`}
                   >
                     {speechSupported ? (liveAlignEnabled ? 'مفعّلة' : 'معطّلة') : 'غير مدعومة'}
                   </span>
                 </button>
 
-                <label className="rounded-lg bg-[#f9f1e5] px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-[#2b1e16]">
+                <label className="rounded-lg bg-[#f5f2eb] px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-[#30332b]">
                   <span>مدى الاستباق</span>
                   <select
                     value={lookahead}
                     onChange={(e) => setLookahead(Number(e.target.value))}
-                    className="h-7 rounded border border-[#d1ba9a] bg-[#fffbf4] px-2 text-xs tabular-nums"
+                    className="h-7 rounded border border-[#c5c0ae] bg-[#fffdf8] px-2 text-xs tabular-nums"
                   >
                     <option value={2}>كلمتان</option>
                     <option value={4}>4 كلمات</option>
@@ -2113,31 +2113,31 @@ export function RecitationTestView({
             </section>
 
             {/* Studio Audio Stabilization Panel */}
-            <section className="bg-[#fffbf4] app-frame rounded-xl p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#ece0ce]">
-                <h2 className="text-sm font-bold text-[#2b1e16] inline-flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-[#5a3825]" />
+            <section className="bg-[#fffdf8] app-frame rounded-xl p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#e5e2d6]">
+                <h2 className="text-sm font-bold text-[#30332b] inline-flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-[#5b6b54]" />
                   <span>هندسة وثبات صوت التسجيل</span>
                 </h2>
                 <button
                   type="button"
                   onClick={() => setStudioSettings(DEFAULT_STUDIO_AUDIO_SETTINGS)}
-                  className="text-[11px] font-semibold text-[#5a3825] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#5b6b54] hover:underline cursor-pointer"
                 >
                   الإعداد المثالي
                 </button>
               </div>
 
-              <p className="text-xs text-[#634f40] leading-relaxed">
+              <p className="text-xs text-[#5c5b4f] leading-relaxed">
                 يتم تعطيل التضخيم التلقائي للمتصفح (المسبب لارتفاع وانخفاض الصوت) وتمرير التلاوة عبر
                 موازن استوديو ناعم ومحدد قمم، مع الحفظ في الذاكرة العشوائية فقط والحذف التلقائي بعد الاستماع.
               </p>
 
               {/* Gain Slider */}
-              <div className="space-y-1.5 bg-[#f9f1e5] rounded-xl p-3.5">
+              <div className="space-y-1.5 bg-[#f5f2eb] rounded-xl p-3.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#2b1e16]">حساسية وكسب الميكروفون الثابت</span>
-                  <span className="font-mono font-bold text-[#5a3825] tabular-nums">
+                  <span className="font-bold text-[#30332b]">حساسية وكسب الميكروفون الثابت</span>
+                  <span className="font-mono font-bold text-[#5b6b54] tabular-nums">
                     {studioSettings.gain.toFixed(2)}×
                   </span>
                 </div>
@@ -2150,9 +2150,9 @@ export function RecitationTestView({
                   onChange={(e) =>
                     setStudioSettings((prev) => ({ ...prev, gain: Number(e.target.value) }))
                   }
-                  className="w-full accent-[#5a3825] cursor-pointer"
+                  className="w-full accent-[#5b6b54] cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-[#715e4e]">
+                <div className="flex justify-between text-[10px] text-[#69665a]">
                   <span>هادئ (0.5×)</span>
                   <span>متوازن (1.25×)</span>
                   <span>مرتفع (2.5×)</span>
@@ -2167,14 +2167,14 @@ export function RecitationTestView({
                   onClick={() =>
                     setStudioSettings((prev) => ({ ...prev, stabilizer: !prev.stabilizer }))
                   }
-                  className="text-right rounded-lg bg-[#f9f1e5] hover:bg-[#efe1ce] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="text-xs font-semibold text-[#2b1e16]">موازن ثبات الصوت</span>
+                  <span className="text-xs font-semibold text-[#30332b]">موازن ثبات الصوت</span>
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                       studioSettings.stabilizer
-                        ? 'bg-[#5a3825] text-white'
-                        : 'bg-[#decbb3] text-[#624e3f]'
+                        ? 'bg-[#5b6b54] text-white'
+                        : 'bg-[#d4cfbf] text-[#5a5a4e]'
                     }`}
                   >
                     {studioSettings.stabilizer ? 'مفعّل' : 'معطّل'}
@@ -2191,14 +2191,14 @@ export function RecitationTestView({
                       highpassFilter: !prev.highpassFilter,
                     }))
                   }
-                  className="text-right rounded-lg bg-[#f9f1e5] hover:bg-[#efe1ce] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="text-xs font-semibold text-[#2b1e16]">عزل الهمهمة والهواء</span>
+                  <span className="text-xs font-semibold text-[#30332b]">عزل الهمهمة والهواء</span>
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                       studioSettings.highpassFilter
-                        ? 'bg-[#5a3825] text-white'
-                        : 'bg-[#decbb3] text-[#624e3f]'
+                        ? 'bg-[#5b6b54] text-white'
+                        : 'bg-[#d4cfbf] text-[#5a5a4e]'
                     }`}
                   >
                     {studioSettings.highpassFilter ? 'مفعّل' : 'معطّل'}
@@ -2215,14 +2215,14 @@ export function RecitationTestView({
                       echoCancellation: !prev.echoCancellation,
                     }))
                   }
-                  className="text-right rounded-lg bg-[#f9f1e5] hover:bg-[#efe1ce] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="text-xs font-semibold text-[#2b1e16]">إلغاء صدى السماعات</span>
+                  <span className="text-xs font-semibold text-[#30332b]">إلغاء صدى السماعات</span>
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                       studioSettings.echoCancellation
-                        ? 'bg-[#5a3825] text-white'
-                        : 'bg-[#decbb3] text-[#624e3f]'
+                        ? 'bg-[#5b6b54] text-white'
+                        : 'bg-[#d4cfbf] text-[#5a5a4e]'
                     }`}
                   >
                     {studioSettings.echoCancellation ? 'مفعّل' : 'معطّل'}
@@ -2234,12 +2234,12 @@ export function RecitationTestView({
                   role="switch"
                   aria-checked={alsoRecordWithLive}
                   onClick={() => setAlsoRecordWithLive((v) => !v)}
-                  className="text-right rounded-lg bg-[#f9f1e5] hover:bg-[#efe1ce] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="text-xs font-semibold text-[#2b1e16]">تسجيل مع السرد الحي</span>
+                  <span className="text-xs font-semibold text-[#30332b]">تسجيل مع السرد الحي</span>
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                      alsoRecordWithLive ? 'bg-[#5a3825] text-white' : 'bg-[#decbb3] text-[#624e3f]'
+                      alsoRecordWithLive ? 'bg-[#5b6b54] text-white' : 'bg-[#d4cfbf] text-[#5a5a4e]'
                     }`}
                   >
                     {alsoRecordWithLive ? 'مفعّل' : 'معطّل'}
@@ -2250,14 +2250,14 @@ export function RecitationTestView({
           </div>
 
           {/* Past History Summary with Flexible Filters */}
-          <section className="bg-[#fffbf4] app-frame-subtle rounded-xl p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#ece0ce]">
-              <h2 className="text-sm font-bold text-[#2b1e16] tabular-nums">
+          <section className="bg-[#fffdf8] app-frame-subtle rounded-xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#e5e2d6]">
+              <h2 className="text-sm font-bold text-[#30332b] tabular-nums">
                 سجل الاختبارات السابقة ({examHistory.length})
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 {examHistory.length > 0 && (
-                  <div className="flex items-center gap-1 p-0.5 bg-[#ece0ce] rounded-lg text-[11px] font-semibold">
+                  <div className="flex items-center gap-1 p-0.5 bg-[#e5e2d6] rounded-lg text-[11px] font-semibold">
                     {(
                       [
                         { id: 'all', label: 'الكل' },
@@ -2270,7 +2270,7 @@ export function RecitationTestView({
                         type="button"
                         onClick={() => setHistoryFilter(tab.id)}
                         className={`px-2.5 py-1 rounded-md cursor-pointer ${
-                          historyFilter === tab.id ? 'bg-[#fffbf4] text-[#5a3825] shadow-xs' : 'text-[#634f40]'
+                          historyFilter === tab.id ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs' : 'text-[#5c5b4f]'
                         }`}
                       >
                         {tab.label}
@@ -2292,21 +2292,21 @@ export function RecitationTestView({
             </div>
 
             {filteredHistory.length === 0 ? (
-              <p className="text-xs text-[#715e4e]">
+              <p className="text-xs text-[#69665a]">
                 {examHistory.length === 0
                   ? 'لم تُسجَّل اختبارات بعد. اضغط «ابدأ الاختبار» لبدء أول جلسة سرد.'
                   : 'لا توجد نتائج مطابقة لهذا التصنيف.'}
               </p>
             ) : (
-              <ul className="divide-y divide-[#ece0ce] text-xs">
+              <ul className="divide-y divide-[#e5e2d6] text-xs">
                 {filteredHistory.slice(0, 10).map((item) => (
                   <li
                     key={item.id}
                     className="py-2.5 flex flex-wrap items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <span className="font-bold text-[#2b1e16]">سورة {item.surahName}</span>
-                      <span className="text-[#634f40] tabular-nums">
+                      <span className="font-bold text-[#30332b]">سورة {item.surahName}</span>
+                      <span className="text-[#5c5b4f] tabular-nums">
                         {' '}
                         · آية {item.ayahFrom}–{item.ayahTo} (ص {item.startPage})
                       </span>
@@ -2317,8 +2317,8 @@ export function RecitationTestView({
                         onClick={() => onMarkExamResult(item.id, true)}
                         className={`h-7 px-2.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
                           item.passed === true
-                            ? 'bg-[#5a3825] text-white'
-                            : 'bg-[#f1e5d6] text-[#624e3f] hover:bg-[#ede6d9]'
+                            ? 'bg-[#5b6b54] text-white'
+                            : 'bg-[#ebe7dd] text-[#5a5a4e] hover:bg-[#e7e6dc]'
                         }`}
                       >
                         <Check className="w-3 h-3" />
@@ -2330,7 +2330,7 @@ export function RecitationTestView({
                         className={`h-7 px-2.5 rounded-md text-[11px] font-semibold cursor-pointer ${
                           item.passed === false
                             ? 'bg-[#9c2f2f] text-white'
-                            : 'bg-[#f1e5d6] text-[#624e3f] hover:bg-[#faeded]'
+                            : 'bg-[#ebe7dd] text-[#5a5a4e] hover:bg-[#faeded]'
                         }`}
                       >
                         مراجعة
@@ -2348,12 +2348,12 @@ export function RecitationTestView({
       {/* PHASE 2: 3-2-1 COUNTDOWN                                          */}
       {/* ================================================================= */}
       {phase === 'countdown' && (
-        <section className="bg-gradient-to-b from-[#5a3825] to-[#2f1c12] app-frame-hero rounded-2xl p-10 sm:p-16 text-center text-[#fcf7e8] space-y-6">
-          <p className="text-xs font-semibold text-[#e4c493]">
+        <section className="bg-gradient-to-b from-[#5b6b54] to-[#424e3d] app-frame-hero rounded-2xl p-10 sm:p-16 text-center text-[#faf8f1] space-y-6">
+          <p className="text-xs font-semibold text-[#dccaa5]">
             {questions.length} أسئلة · استعد للسرد غيباً
           </p>
-          <div className="w-28 h-28 mx-auto rounded-full border-4 border-[#d8b279]/75 bg-white/10 flex items-center justify-center shadow-lg">
-            <span className="text-5xl font-bold tabular-nums text-[#f0d7a8]">
+          <div className="w-28 h-28 mx-auto rounded-full border-4 border-[#cbb589]/75 bg-white/10 flex items-center justify-center shadow-lg">
+            <span className="text-5xl font-bold tabular-nums text-[#e7d9ba]">
               {countdownVal > 0 ? countdownVal : 'ابدأ'}
             </span>
           </div>
@@ -2361,14 +2361,14 @@ export function RecitationTestView({
             <button
               type="button"
               onClick={() => setPhase('active')}
-              className="h-9 px-4 rounded-lg bg-[#b8844c] text-[#2b1c12] text-xs font-bold cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-[#a88c62] text-[#2b2e26] text-xs font-bold cursor-pointer"
             >
               ابدأ فوراً
             </button>
             <button
               type="button"
               onClick={() => setPhase('setup')}
-              className="h-9 px-4 rounded-lg bg-white/10 text-[#e8d8c6] text-xs font-medium cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-white/10 text-[#e0ddd1] text-xs font-medium cursor-pointer"
             >
               إلغاء
             </button>
@@ -2382,24 +2382,24 @@ export function RecitationTestView({
       {phase === 'active' && currentQuestion && (
         <div className="space-y-4">
           {/* Top Progress Strip */}
-          <div className="bg-[#fffbf4] app-frame-subtle rounded-xl p-4 space-y-3">
+          <div className="bg-[#fffdf8] app-frame-subtle rounded-xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-1 rounded-md bg-[#5a3825] text-[#f0d7a8] text-xs font-bold tabular-nums">
+                <span className="px-2.5 py-1 rounded-md bg-[#5b6b54] text-[#e7d9ba] text-xs font-bold tabular-nums">
                   السؤال {currentIdx + 1} من {questions.length}
                 </span>
-                <span className="text-xs font-semibold text-[#634f40] inline-flex items-center gap-1 tabular-nums">
-                  <Clock className="w-3.5 h-3.5 text-[#5a3825]" />
+                <span className="text-xs font-semibold text-[#5c5b4f] inline-flex items-center gap-1 tabular-nums">
+                  <Clock className="w-3.5 h-3.5 text-[#5b6b54]" />
                   {formatDuration(elapsedSeconds)}
                 </span>
                 {isLiveListening && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#ede6d9] text-[#5a3825] text-[11px] font-bold inline-flex items-center gap-1.5">
+                  <span className="px-2 py-0.5 rounded-md bg-[#e7e6dc] text-[#5b6b54] text-[11px] font-bold inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[#4f6e48] animate-pulse" />
                     محاذاة حية
                   </span>
                 )}
                 {temporarySession && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#f9f0e1] text-[#744b22] text-[11px] font-bold inline-flex items-center gap-1">
+                  <span className="px-2 py-0.5 rounded-md bg-[#f4f1e9] text-[#69563a] text-[11px] font-bold inline-flex items-center gap-1">
                     <Hourglass className="w-3 h-3" />
                     مؤقتة
                   </span>
@@ -2411,7 +2411,7 @@ export function RecitationTestView({
                   </span>
                 )}
                 {currentLiveGrade && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#f1e5d6] text-[#2b1e16] text-[11px] font-bold tabular-nums">
+                  <span className="px-2 py-0.5 rounded-md bg-[#ebe7dd] text-[#30332b] text-[11px] font-bold tabular-nums">
                     التقدير: {currentLiveGrade.score}%
                   </span>
                 )}
@@ -2425,7 +2425,7 @@ export function RecitationTestView({
                     if (next) stopLiveAndRecording();
                     setIsPaused(next);
                   }}
-                  className="h-8 px-3 rounded-lg bg-[#f1e5d6] text-[#5a3825] text-xs font-semibold inline-flex items-center gap-1 hover:bg-[#e1d0b6] cursor-pointer"
+                  className="h-8 px-3 rounded-lg bg-[#ebe7dd] text-[#5b6b54] text-xs font-semibold inline-flex items-center gap-1 hover:bg-[#d7d3c5] cursor-pointer"
                 >
                   {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
                   <span>{isPaused ? 'استئناف' : 'إيقاف مؤقت'}</span>
@@ -2440,9 +2440,9 @@ export function RecitationTestView({
               </div>
             </div>
 
-            <div className="h-1.5 w-full bg-[#e5d5bf] rounded-full overflow-hidden">
+            <div className="h-1.5 w-full bg-[#dcd9cc] rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-l from-[#b8844c] to-[#5a3825] rounded-full transition-all duration-300"
+                className="h-full bg-gradient-to-l from-[#a88c62] to-[#5b6b54] rounded-full transition-all duration-300"
                 style={{
                   width: `${Math.round(((currentIdx + 1) / questions.length) * 100)}%`,
                 }}
@@ -2451,16 +2451,16 @@ export function RecitationTestView({
           </div>
 
           {isPaused ? (
-            <section className="bg-[#fffbf4] app-frame rounded-2xl p-10 text-center space-y-4">
-              <Pause className="w-10 h-10 text-[#8a5e2c] mx-auto" />
-              <h2 className="text-lg font-bold text-[#2b1e16]">تم إيقاف الاختبار مؤقتاً</h2>
-              <p className="text-xs text-[#634f40]">
+            <section className="bg-[#fffdf8] app-frame rounded-2xl p-10 text-center space-y-4">
+              <Pause className="w-10 h-10 text-[#7a6544] mx-auto" />
+              <h2 className="text-lg font-bold text-[#30332b]">تم إيقاف الاختبار مؤقتاً</h2>
+              <p className="text-xs text-[#5c5b4f]">
                 المؤقت والمحاذاة متوقفة الآن. اضغط «استئناف» للمتابعة من حيث توقفت.
               </p>
               <button
                 type="button"
                 onClick={() => setIsPaused(false)}
-                className="h-10 px-6 rounded-lg bg-[#5a3825] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                className="h-10 px-6 rounded-lg bg-[#5b6b54] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>استئناف الاختبار</span>
@@ -2469,17 +2469,17 @@ export function RecitationTestView({
           ) : (
             <>
               {/* Unified Live Alignment & Studio Recording Bar */}
-              <section className="bg-[#fffbf4] app-frame-subtle rounded-xl p-4 space-y-3">
+              <section className="bg-[#fffdf8] app-frame-subtle rounded-xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <ShieldCheck className="w-4 h-4 text-[#5a3825] shrink-0" />
-                    <span className="font-bold text-[#2b1e16]">
+                    <ShieldCheck className="w-4 h-4 text-[#5b6b54] shrink-0" />
+                    <span className="font-bold text-[#30332b]">
                       السرد اللحظي والتسجيل الثابت
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowAudioPanel((v) => !v)}
-                      className="h-7 px-2.5 rounded-md bg-[#f1e5d6] text-[#423025] text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-[#e1d0b6] cursor-pointer"
+                      className="h-7 px-2.5 rounded-md bg-[#ebe7dd] text-[#3f4238] text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-[#d7d3c5] cursor-pointer"
                     >
                       <SlidersHorizontal className="w-3 h-3" />
                       <span>ضبط الصوت</span>
@@ -2493,9 +2493,9 @@ export function RecitationTestView({
                           <button
                             type="button"
                             onClick={() => void startLiveAlignment()}
-                            className="h-9 px-3.5 rounded-lg bg-[#5a3825] hover:bg-[#432819] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                            className="h-9 px-3.5 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            <Sparkles className="w-3.5 h-3.5 text-[#f0d7a8]" />
+                            <Sparkles className="w-3.5 h-3.5 text-[#e7d9ba]" />
                             <span>ابدأ السرد اللحظي</span>
                           </button>
                         )}
@@ -2524,7 +2524,7 @@ export function RecitationTestView({
                       <button
                         type="button"
                         onClick={stopLiveAndRecording}
-                        className="h-9 px-4 rounded-lg bg-[#2b1e16] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="h-9 px-4 rounded-lg bg-[#30332b] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <Square className="w-3.5 h-3.5 fill-current" />
                         <span>إيقاف {isRecording ? `(${formatDuration(recordSeconds)})` : ''}</span>
@@ -2537,7 +2537,7 @@ export function RecitationTestView({
                         type="button"
                         disabled={isDetectingAi}
                         onClick={() => void handleDetectMistakesWithAi()}
-                        className="h-9 px-3.5 rounded-lg bg-[#b8844c] hover:bg-[#c39256] text-[#2b1c12] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-65 cursor-pointer whitespace-nowrap"
+                        className="h-9 px-3.5 rounded-lg bg-[#a88c62] hover:bg-[#b5996e] text-[#2b2e26] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-65 cursor-pointer whitespace-nowrap"
                         title="تحليل التلاوة المسجلة أو المسموعة تلقائياً بالذكاء الاصطناعي لرصد الأخطاء بدقة"
                       >
                         {isDetectingAi ? (
@@ -2558,11 +2558,11 @@ export function RecitationTestView({
 
                 {/* Inline Studio Gain / Stabilizer Drawer */}
                 {showAudioPanel && (
-                  <div className="pt-2.5 border-t border-[#ece0ce] grid grid-cols-1 sm:grid-cols-3 gap-3 items-center text-xs">
+                  <div className="pt-2.5 border-t border-[#e5e2d6] grid grid-cols-1 sm:grid-cols-3 gap-3 items-center text-xs">
                     <div className="space-y-1">
                       <div className="flex justify-between">
-                        <span className="font-semibold text-[#423025]">كسب الميكروفون</span>
-                        <span className="font-mono font-bold text-[#5a3825]">
+                        <span className="font-semibold text-[#3f4238]">كسب الميكروفون</span>
+                        <span className="font-mono font-bold text-[#5b6b54]">
                           {studioSettings.gain.toFixed(2)}×
                         </span>
                       </div>
@@ -2578,7 +2578,7 @@ export function RecitationTestView({
                             gain: Number(e.target.value),
                           }))
                         }
-                        className="w-full accent-[#5a3825] cursor-pointer"
+                        className="w-full accent-[#5b6b54] cursor-pointer"
                       />
                     </div>
 
@@ -2589,20 +2589,20 @@ export function RecitationTestView({
                       }
                       className={`h-9 px-3 rounded-lg font-semibold flex items-center justify-between cursor-pointer ${
                         studioSettings.stabilizer
-                          ? 'bg-[#ede6d9] text-[#5a3825]'
-                          : 'bg-[#f1e5d6] text-[#624e3f]'
+                          ? 'bg-[#e7e6dc] text-[#5b6b54]'
+                          : 'bg-[#ebe7dd] text-[#5a5a4e]'
                       }`}
                     >
                       <span>تثبيت مستوى الصوت</span>
                       <span>{studioSettings.stabilizer ? 'مفعّل' : 'معطّل'}</span>
                     </button>
 
-                    <label className="flex items-center justify-between gap-2 bg-[#f9f1e5] h-9 px-3 rounded-lg font-semibold text-[#423025]">
+                    <label className="flex items-center justify-between gap-2 bg-[#f5f2eb] h-9 px-3 rounded-lg font-semibold text-[#3f4238]">
                       <span>دقة المحاذاة</span>
                       <select
                         value={sensitivity}
                         onChange={(e) => setSensitivity(e.target.value as AlignmentSensitivity)}
-                        className="bg-transparent text-xs font-bold text-[#5a3825] focus:outline-none"
+                        className="bg-transparent text-xs font-bold text-[#5b6b54] focus:outline-none"
                       >
                         <option value="strict">صارم</option>
                         <option value="balanced">متوازن</option>
@@ -2625,13 +2625,13 @@ export function RecitationTestView({
                           micLevel > 85
                             ? 'bg-[#9c2f2f]'
                             : micLevel > 50
-                              ? 'bg-[#b8844c]'
-                              : 'bg-[#5a3825]'
+                              ? 'bg-[#a88c62]'
+                              : 'bg-[#5b6b54]'
                         }`}
                         style={{ width: `${Math.max(4, micLevel)}%` }}
                       />
                     </div>
-                    <span className="text-[11px] font-mono text-[#634f40] tabular-nums w-9 text-left">
+                    <span className="text-[11px] font-mono text-[#5c5b4f] tabular-nums w-9 text-left">
                       {micLevel}%
                     </span>
                   </div>
@@ -2642,10 +2642,10 @@ export function RecitationTestView({
                   <div
                     className={`rounded-lg px-3.5 py-2.5 text-xs flex flex-wrap items-center gap-2 ${
                       lastMatchedFeedback === 'ok'
-                        ? 'bg-[#ede6d9] text-[#5a3825]'
+                        ? 'bg-[#e7e6dc] text-[#5b6b54]'
                         : lastMatchedFeedback === 'miss'
-                          ? 'bg-[#f9f0e1] text-[#744b22]'
-                          : 'bg-[#f1e5d6] text-[#423025]'
+                          ? 'bg-[#f4f1e9] text-[#69563a]'
+                          : 'bg-[#ebe7dd] text-[#3f4238]'
                     }`}
                   >
                     <span className="font-bold shrink-0">المسموع الآن:</span>
@@ -2659,7 +2659,7 @@ export function RecitationTestView({
                 )}
 
                 {liveAlignStatus && (
-                  <p className="rounded-lg bg-[#f9f0e1] text-[#744b22] px-3 py-2 text-xs font-medium">
+                  <p className="rounded-lg bg-[#f4f1e9] text-[#69563a] px-3 py-2 text-xs font-medium">
                     {liveAlignStatus}
                   </p>
                 )}
@@ -2671,7 +2671,7 @@ export function RecitationTestView({
                 )}
 
                 {autoDeletedNotice && (
-                  <p className="rounded-lg bg-[#ede6d9] text-[#5a3825] px-3 py-2 text-xs font-medium flex items-center gap-1.5">
+                  <p className="rounded-lg bg-[#e7e6dc] text-[#5b6b54] px-3 py-2 text-xs font-medium flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span>{autoDeletedNotice}</span>
                   </p>
@@ -2686,50 +2686,50 @@ export function RecitationTestView({
 
                 {/* AI Mistake Detection Report Card */}
                 {aiReport && (
-                  <div className="rounded-xl bg-[#f9f1e5] border-t-2 border-t-[#b8844c] p-4 space-y-3 text-xs">
+                  <div className="rounded-xl bg-[#f5f2eb] border-t-2 border-t-[#a88c62] p-4 space-y-3 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-[#8a5e2c] shrink-0" />
-                        <span className="font-bold text-[#2b1e16]">
+                        <Sparkles className="w-4 h-4 text-[#7a6544] shrink-0" />
+                        <span className="font-bold text-[#30332b]">
                           تقرير رصد الأخطاء بالذكاء الاصطناعي
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-[#5a3825] text-[#f0d7a8] font-bold tabular-nums">
+                        <span className="px-2 py-0.5 rounded bg-[#5b6b54] text-[#e7d9ba] font-bold tabular-nums">
                           {aiReport.score}%
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setAiReport(null)}
-                        className="text-[11px] font-semibold text-[#634f40] hover:text-[#2b1e16] cursor-pointer"
+                        className="text-[11px] font-semibold text-[#5c5b4f] hover:text-[#30332b] cursor-pointer"
                       >
                         إخفاء التقرير
                       </button>
                     </div>
 
                     {aiReport.summary && (
-                      <p className="text-[#33241b] leading-relaxed font-medium">
+                      <p className="text-[#32352c] leading-relaxed font-medium">
                         {aiReport.summary}
                       </p>
                     )}
 
                     {aiReport.transcript && (
-                      <div className="bg-[#fffbf4] rounded-lg px-3 py-2">
-                        <span className="font-bold text-[#634f40] block mb-1">
+                      <div className="bg-[#fffdf8] rounded-lg px-3 py-2">
+                        <span className="font-bold text-[#5c5b4f] block mb-1">
                           ما سُمع من التلاوة:
                         </span>
-                        <p className="font-quran text-base text-[#2b1e16] leading-relaxed">
+                        <p className="font-quran text-base text-[#30332b] leading-relaxed">
                           {aiReport.transcript}
                         </p>
                       </div>
                     )}
 
                     {aiReport.mistakes.length === 0 ? (
-                      <p className="text-[#5a3825] font-bold inline-flex items-center gap-1.5">
+                      <p className="text-[#5b6b54] font-bold inline-flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4" />
                         <span>ما شاء الله! لم يُرصد أي خطأ في هذا المقطع.</span>
                       </p>
                     ) : (
-                      <ul className="divide-y divide-[#e3d3bb] bg-[#fffbf4] rounded-lg overflow-hidden">
+                      <ul className="divide-y divide-[#e3d3bb] bg-[#fffdf8] rounded-lg overflow-hidden">
                         {aiReport.mistakes.map((m, idx) => (
                           <li
                             key={`${m.wordIndex}-${idx}`}
@@ -2737,7 +2737,7 @@ export function RecitationTestView({
                           >
                             <div className="space-y-0.5 min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-quran text-base font-bold text-[#5a3825]">
+                                <span className="font-quran text-base font-bold text-[#5b6b54]">
                                   {m.expectedWord}
                                 </span>
                                 <span className="text-[#8b2626]">←</span>
@@ -2746,7 +2746,7 @@ export function RecitationTestView({
                                 </span>
                               </div>
                               {m.note && (
-                                <p className="text-[11px] text-[#634f40]">{m.note}</p>
+                                <p className="text-[11px] text-[#5c5b4f]">{m.note}</p>
                               )}
                             </div>
                             <span className="px-2 py-0.5 rounded bg-[#faeded] text-[#8b2626] text-[10px] font-bold shrink-0">
@@ -2761,19 +2761,19 @@ export function RecitationTestView({
 
                 {/* RAM-Only Recorded Playback Bar */}
                 {!isRecording && ramAudioUrl && (
-                  <div className="bg-[#f1e5d6] rounded-lg p-3 space-y-2.5">
+                  <div className="bg-[#ebe7dd] rounded-lg p-3 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-[#5a3825] inline-flex items-center gap-1.5">
+                      <span className="font-bold text-[#5b6b54] inline-flex items-center gap-1.5">
                         <Headphones className="w-4 h-4" />
                         تسجيلك جاهز ({formatDuration(ramAudioDuration)})
                       </span>
-                      <span className="text-[11px] text-[#744b22] font-medium">
+                      <span className="text-[11px] text-[#69563a] font-medium">
                         يُحذف تلقائياً فور انتهاء الاستماع
                       </span>
                     </div>
-                    <div className="h-1.5 w-full bg-[#d7c2a7] rounded-full overflow-hidden">
+                    <div className="h-1.5 w-full bg-[#cbc6b4] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#5a3825] rounded-full transition-all duration-150"
+                        className="h-full bg-[#5b6b54] rounded-full transition-all duration-150"
                         style={{
                           width: `${
                             ramAudioDuration > 0
@@ -2788,7 +2788,7 @@ export function RecitationTestView({
                         <button
                           type="button"
                           onClick={() => void toggleUserAudioPlayback()}
-                          className="h-8 px-3 rounded-lg bg-[#5a3825] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="h-8 px-3 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           {ramAudioPlaying ? (
                             <Pause className="w-3.5 h-3.5" />
@@ -2801,7 +2801,7 @@ export function RecitationTestView({
                           <button
                             type="button"
                             onClick={() => void handleRevealAndPlayRecording()}
-                            className="h-8 px-3 rounded-lg bg-[#ede6d9] text-[#5a3825] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                            className="h-8 px-3 rounded-lg bg-[#e7e6dc] text-[#5b6b54] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>كشف وتشغيل</span>
@@ -2824,13 +2824,13 @@ export function RecitationTestView({
               </section>
 
               {/* Main Quran Prompt Card with Live Word Alignment */}
-              <section className="bg-[#fffbf4] app-frame rounded-2xl overflow-hidden">
-                <div className="bg-gradient-to-l from-[#5a3825] via-[#68412a] to-[#432819] text-[#fcf7e8] px-5 py-4 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b8844c]">
+              <section className="bg-[#fffdf8] app-frame rounded-2xl overflow-hidden">
+                <div className="bg-gradient-to-l from-[#5b6b54] via-[#66765e] to-[#4a5844] text-[#faf8f1] px-5 py-4 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#a88c62]">
                   <div>
                     <h2 className="text-lg font-bold font-quran leading-tight">
                       {currentQuestion.surahName}
                     </h2>
-                    <p className="text-xs text-[#e8d8c6] tabular-nums">
+                    <p className="text-xs text-[#e0ddd1] tabular-nums">
                       صفحة {currentQuestion.page} · الآيات {currentQuestion.ayahFrom} –{' '}
                       {currentQuestion.ayahTo}
                     </p>
@@ -2842,16 +2842,16 @@ export function RecitationTestView({
                     <span className="px-2 py-1 rounded bg-white/15 text-[#ffd1d1]">
                       ! {wordStats.errors}
                     </span>
-                    <span className="px-2 py-1 rounded bg-white/12 text-[#f0d7a8]">
+                    <span className="px-2 py-1 rounded bg-white/12 text-[#e7d9ba]">
                       {wordStats.revealed}/{wordStats.total}
                     </span>
                   </div>
                 </div>
 
                 {/* Click Tool Switcher */}
-                <div className="px-4 py-2.5 bg-[#f5ebdc] border-b border-[#ece0ce] flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-[#634f40] font-medium">أداة النقر على الكلمات:</span>
-                  <div className="flex items-center gap-1 p-0.5 bg-[#e5d5bf] rounded-lg">
+                <div className="px-4 py-2.5 bg-[#f5ebdc] border-b border-[#e5e2d6] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-[#5c5b4f] font-medium">أداة النقر على الكلمات:</span>
+                  <div className="flex items-center gap-1 p-0.5 bg-[#dcd9cc] rounded-lg">
                     {(
                       [
                         { id: 'reveal', label: 'كشف / إخفاء' },
@@ -2868,9 +2868,9 @@ export function RecitationTestView({
                             ? tool.id === 'error'
                               ? 'bg-[#9c2f2f] text-white'
                               : tool.id === 'correct'
-                                ? 'bg-[#5a3825] text-white'
-                                : 'bg-[#fffbf4] text-[#2b1e16] shadow-xs'
-                            : 'text-[#624e3f]'
+                                ? 'bg-[#5b6b54] text-white'
+                                : 'bg-[#fffdf8] text-[#30332b] shadow-xs'
+                            : 'text-[#5a5a4e]'
                         }`}
                       >
                         {tool.label}
@@ -2881,7 +2881,7 @@ export function RecitationTestView({
 
                 {/* Quran Text with Word-by-Word Alignment Highlights */}
                 <div
-                  className="p-5 sm:p-8 bg-[#fdf8ef] min-h-[210px] flex items-center justify-center font-quran text-2xl sm:text-[28px] leading-[2.45] text-[#2b1e16] text-center"
+                  className="p-5 sm:p-8 bg-[#fdf8ef] min-h-[210px] flex items-center justify-center font-quran text-2xl sm:text-[28px] leading-[2.45] text-[#30332b] text-center"
                   dir="rtl"
                 >
                   <div>
@@ -2894,7 +2894,7 @@ export function RecitationTestView({
                           <span
                             key={`${ayah.surahNumber}-${ayah.numberInSurah}`}
                             className={`inline rounded-lg transition-colors ${
-                              isRefPlaying ? 'bg-[#ede6d9] px-1' : ''
+                              isRefPlaying ? 'bg-[#e7e6dc] px-1' : ''
                             }`}
                           >
                             {words.map((word, wIdx) => {
@@ -2906,13 +2906,13 @@ export function RecitationTestView({
 
                               const chipCls =
                                 mark === 'correct'
-                                  ? 'text-[#485b42] bg-[#e1e9d8] ring-1 ring-[#5a3825]/20'
+                                  ? 'text-[#485b42] bg-[#e1e9d8] ring-1 ring-[#5b6b54]/20'
                                   : mark === 'error'
                                     ? 'text-[#8b2626] bg-[#fce3e3] underline decoration-wavy decoration-[#b91c1c] decoration-2'
                                     : mark === 'hinted'
-                                      ? 'text-[#68431e] bg-[#f6e8ce]'
+                                      ? 'text-[#5a4a33] bg-[#ede5d2]'
                                       : mark === 'revealed'
-                                        ? 'text-[#2b1e16] hover:bg-[#ece0ce]/70'
+                                        ? 'text-[#30332b] hover:bg-[#e5e2d6]/70'
                                         : 'text-transparent bg-[#e3d3bb]/75 hover:bg-[#d8c3a6]';
 
                               return (
@@ -2922,7 +2922,7 @@ export function RecitationTestView({
                                   onClick={() => handleWordClick(aIdx, wIdx, word)}
                                   aria-label={mark === 'hidden' ? 'كلمة مخفية' : word}
                                   className={`inline-block mx-[3px] my-[2px] px-1.5 rounded-md transition-all duration-150 cursor-pointer select-none ${chipCls} ${
-                                    isCursor ? 'border-b-[3px] border-[#b8844c] scale-[1.03]' : ''
+                                    isCursor ? 'border-b-[3px] border-[#a88c62] scale-[1.03]' : ''
                                   }`}
                                 >
                                   <span
@@ -2937,7 +2937,7 @@ export function RecitationTestView({
                                 </button>
                               );
                             })}
-                            <span className="inline-flex items-center justify-center mx-1.5 text-base font-bold text-[#8a5e2c] tabular-nums select-none">
+                            <span className="inline-flex items-center justify-center mx-1.5 text-base font-bold text-[#7a6544] tabular-nums select-none">
                               ﴿{ayah.numberInSurah}﴾
                             </span>{' '}
                           </span>
@@ -2948,14 +2948,14 @@ export function RecitationTestView({
                 </div>
 
                 {/* Controls Footer: Hints, Categorized Mistakes, Notes, Qari, Grading */}
-                <div className="px-4 sm:px-6 py-4 bg-[#fffbf4] border-t border-[#ece0ce] space-y-4">
+                <div className="px-4 sm:px-6 py-4 bg-[#fffdf8] border-t border-[#e5e2d6] space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={wordStats.allRevealed}
                         onClick={revealNextWord}
-                        className="h-9 px-3 rounded-lg bg-[#ede6d9] text-[#5a3825] text-xs font-semibold hover:bg-[#e4dacf] disabled:opacity-40 cursor-pointer"
+                        className="h-9 px-3 rounded-lg bg-[#e7e6dc] text-[#5b6b54] text-xs font-semibold hover:bg-[#e4dacf] disabled:opacity-40 cursor-pointer"
                       >
                         تلميح كلمة
                       </button>
@@ -2963,14 +2963,14 @@ export function RecitationTestView({
                         type="button"
                         disabled={wordStats.allRevealed}
                         onClick={revealNextAyah}
-                        className="h-9 px-3 rounded-lg bg-[#f6ecd9] text-[#634121] text-xs font-semibold hover:bg-[#ecd7b3] disabled:opacity-40 cursor-pointer"
+                        className="h-9 px-3 rounded-lg bg-[#f0ede2] text-[#634121] text-xs font-semibold hover:bg-[#ecd7b3] disabled:opacity-40 cursor-pointer"
                       >
                         كشف آية
                       </button>
                       <button
                         type="button"
                         onClick={wordStats.allRevealed ? resetCurrentHiding : revealAllAyahs}
-                        className="h-9 px-3 rounded-lg bg-[#f1e5d6] text-[#2b1e16] text-xs font-semibold inline-flex items-center gap-1 hover:bg-[#e1d0b6] cursor-pointer"
+                        className="h-9 px-3 rounded-lg bg-[#ebe7dd] text-[#30332b] text-xs font-semibold inline-flex items-center gap-1 hover:bg-[#d7d3c5] cursor-pointer"
                       >
                         {wordStats.allRevealed ? (
                           <>
@@ -2994,7 +2994,7 @@ export function RecitationTestView({
                           setRefReciter(e.target.value as ReciterId);
                         }}
                         aria-label="اختيار القارئ"
-                        className="h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-2 text-xs text-[#423025]"
+                        className="h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2 text-xs text-[#3f4238]"
                       >
                         <option value="husary_muallim">{RECITERS.husary_muallim.label}</option>
                         <option value="hudhaify">{RECITERS.hudhaify.label}</option>
@@ -3002,7 +3002,7 @@ export function RecitationTestView({
                       <button
                         type="button"
                         onClick={handleToggleRefAudio}
-                        className="h-9 px-3 rounded-lg bg-[#f1e5d6] text-[#5a3825] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#e1d0b6] cursor-pointer whitespace-nowrap"
+                        className="h-9 px-3 rounded-lg bg-[#ebe7dd] text-[#5b6b54] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#d7d3c5] cursor-pointer whitespace-nowrap"
                       >
                         {playingRefIdx !== null ? (
                           <>
@@ -3020,9 +3020,9 @@ export function RecitationTestView({
                   </div>
 
                   {/* Categorized Mistake Correction Strip */}
-                  <div className="bg-[#f9f1e5] rounded-xl p-3 space-y-2.5">
+                  <div className="bg-[#f5f2eb] rounded-xl p-3 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#423025]">
+                      <span className="text-xs font-bold text-[#3f4238]">
                         تصنيف وتسجيل الأخطاء السريع:
                       </span>
                       {currentQuestion.mistakes > 0 && (
@@ -3042,7 +3042,7 @@ export function RecitationTestView({
                           key={cat}
                           type="button"
                           onClick={() => logCategorizedMistake(cat)}
-                          className="h-8 px-2.5 rounded-lg bg-[#fffbf4] border border-[#deccaf] text-[#8b2626] text-[11px] font-semibold hover:bg-[#faeded] cursor-pointer"
+                          className="h-8 px-2.5 rounded-lg bg-[#fffdf8] border border-[#deccaf] text-[#8b2626] text-[11px] font-semibold hover:bg-[#faeded] cursor-pointer"
                         >
                           + {MISTAKE_CATEGORY_LABELS[cat]}
                         </button>
@@ -3055,16 +3055,16 @@ export function RecitationTestView({
                         updateCurrentQuestion((q) => ({ ...q, note: e.target.value }))
                       }
                       placeholder="أضف ملاحظة سريعة على هذا الموضع (مثل: متشابه مع سورة أخرى أو موضع وقف)..."
-                      className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-xs text-[#2b1e16] focus:border-[#5a3825] focus:outline-none"
+                      className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-3 text-xs text-[#30332b] focus:border-[#5b6b54] focus:outline-none"
                     />
                   </div>
 
                   {/* Grade & Next */}
-                  <div className="pt-2 border-t border-[#ece0ce] grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="pt-2 border-t border-[#e5e2d6] grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => gradeAndAdvance('pass')}
-                      className="h-11 px-4 rounded-xl bg-[#5a3825] hover:bg-[#432819] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                      className="h-11 px-4 rounded-xl bg-[#5b6b54] hover:bg-[#4a5844] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>
@@ -3087,7 +3087,7 @@ export function RecitationTestView({
                     <button
                       type="button"
                       onClick={() => gradeAndAdvance('skipped')}
-                      className="h-11 px-4 rounded-xl bg-[#f1e5d6] hover:bg-[#e1d0b6] text-[#624e3f] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                      className="h-11 px-4 rounded-xl bg-[#ebe7dd] hover:bg-[#d7d3c5] text-[#5a5a4e] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <SkipForward className="w-4 h-4" />
                       <span>تخطي السؤال</span>
@@ -3105,15 +3105,15 @@ export function RecitationTestView({
       {/* ================================================================= */}
       {phase === 'results' && (
         <div className="space-y-6">
-          <section className="bg-gradient-to-l from-[#5a3825] via-[#68412a] to-[#432819] app-frame-hero rounded-2xl p-6 sm:p-8 text-[#fcf7e8] space-y-5">
+          <section className="bg-gradient-to-l from-[#5b6b54] via-[#66765e] to-[#4a5844] app-frame-hero rounded-2xl p-6 sm:p-8 text-[#faf8f1] space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-xs font-semibold text-[#e4c493] inline-flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-[#dccaa5] inline-flex items-center gap-1.5">
                   <Award className="w-4 h-4" />
                   <span>ملخص التقييم التفصيلي</span>
                 </p>
                 <h1 className="text-2xl sm:text-3xl font-bold">{resultsSummary.overallLabel}</h1>
-                <p className="text-xs text-[#e8d8c6]">
+                <p className="text-xs text-[#e0ddd1]">
                   {temporarySession
                     ? 'جلسة مؤقتة — لم تُحفظ النتائج في سجلك الشخصي.'
                     : 'يمكنك تعديل تقييم أي سؤال أو أخطائه وملاحظاته بالأسفل وسيُحدَّث المعدل فوراً.'}
@@ -3121,33 +3121,33 @@ export function RecitationTestView({
               </div>
 
               <div className="text-center bg-white/10 rounded-2xl px-6 py-4 shrink-0">
-                <p className="text-4xl font-bold tabular-nums text-[#f0d7a8]">
+                <p className="text-4xl font-bold tabular-nums text-[#e7d9ba]">
                   {resultsSummary.accuracy}%
                 </p>
-                <p className="text-xs text-[#e8d8c6] mt-1">المعدل الموزون</p>
+                <p className="text-xs text-[#e0ddd1] mt-1">المعدل الموزون</p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="bg-white/10 rounded-xl p-3 text-center">
                 <p className="text-2xl font-bold tabular-nums">{resultsSummary.passed}</p>
-                <p className="text-[11px] text-[#e8d8c6]">متقنة</p>
+                <p className="text-[11px] text-[#e0ddd1]">متقنة</p>
               </div>
               <div className="bg-white/10 rounded-xl p-3 text-center">
                 <p className="text-2xl font-bold tabular-nums text-[#f4dfba]">
                   {resultsSummary.review}
                 </p>
-                <p className="text-[11px] text-[#e8d8c6]">تحتاج مراجعة</p>
+                <p className="text-[11px] text-[#e0ddd1]">تحتاج مراجعة</p>
               </div>
               <div className="bg-white/10 rounded-xl p-3 text-center">
                 <p className="text-2xl font-bold tabular-nums text-[#ffd1d1]">
                   {resultsSummary.totalMistakes}
                 </p>
-                <p className="text-[11px] text-[#e8d8c6]">إجمالي الأخطاء</p>
+                <p className="text-[11px] text-[#e0ddd1]">إجمالي الأخطاء</p>
               </div>
               <div className="bg-white/10 rounded-xl p-3 text-center">
                 <p className="text-2xl font-bold tabular-nums">{formatDuration(elapsedSeconds)}</p>
-                <p className="text-[11px] text-[#e8d8c6]">المدة الكلية</p>
+                <p className="text-[11px] text-[#e0ddd1]">المدة الكلية</p>
               </div>
             </div>
 
@@ -3157,7 +3157,7 @@ export function RecitationTestView({
                 {(Object.keys(MISTAKE_CATEGORY_LABELS) as MistakeCategory[]).map((cat) => (
                   <span
                     key={cat}
-                    className="px-2.5 py-1 rounded-lg bg-white/10 text-[#fcf7e8] tabular-nums"
+                    className="px-2.5 py-1 rounded-lg bg-white/10 text-[#faf8f1] tabular-nums"
                   >
                     {MISTAKE_CATEGORY_LABELS[cat]}: {resultsSummary.categoryCounts[cat]}
                   </span>
@@ -3170,7 +3170,7 @@ export function RecitationTestView({
                 <button
                   type="button"
                   onClick={() => void startTestSession(undefined, resultsSummary.weakList)}
-                  className="h-10 px-5 rounded-xl bg-[#b8844c] text-[#2b1c12] text-xs font-bold inline-flex items-center gap-2 hover:bg-[#c39256] cursor-pointer"
+                  className="h-10 px-5 rounded-xl bg-[#a88c62] text-[#2b2e26] text-xs font-bold inline-flex items-center gap-2 hover:bg-[#b5996e] cursor-pointer"
                 >
                   <Target className="w-4 h-4" />
                   <span>إعادة اختبار مواضع التردد ({resultsSummary.weakList.length})</span>
@@ -3179,7 +3179,7 @@ export function RecitationTestView({
               <button
                 type="button"
                 onClick={() => setPhase('setup')}
-                className="h-10 px-5 rounded-xl bg-[#fffbf4] text-[#5a3825] text-xs font-bold inline-flex items-center gap-2 hover:bg-[#f1e5d6] cursor-pointer"
+                className="h-10 px-5 rounded-xl bg-[#fffdf8] text-[#5b6b54] text-xs font-bold inline-flex items-center gap-2 hover:bg-[#ebe7dd] cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
                 <span>اختبار جديد</span>
@@ -3188,10 +3188,10 @@ export function RecitationTestView({
           </section>
 
           {/* Filterable & Editable Review List */}
-          <section className="bg-[#fffbf4] app-frame rounded-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#ece0ce] flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-[#2b1e16]">مراجعة وتعديل تقييم الأسئلة</h2>
-              <div className="flex items-center gap-1 p-0.5 bg-[#ece0ce] rounded-lg text-[11px] font-semibold">
+          <section className="bg-[#fffdf8] app-frame rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#e5e2d6] flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#30332b]">مراجعة وتعديل تقييم الأسئلة</h2>
+              <div className="flex items-center gap-1 p-0.5 bg-[#e5e2d6] rounded-lg text-[11px] font-semibold">
                 {(
                   [
                     { id: 'all', label: `الكل (${questions.length})` },
@@ -3205,7 +3205,7 @@ export function RecitationTestView({
                     type="button"
                     onClick={() => setResultsFilter(f.id)}
                     className={`px-2.5 py-1 rounded-md cursor-pointer tabular-nums ${
-                      resultsFilter === f.id ? 'bg-[#fffbf4] text-[#5a3825] shadow-xs' : 'text-[#634f40]'
+                      resultsFilter === f.id ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs' : 'text-[#5c5b4f]'
                     }`}
                   >
                     {f.label}
@@ -3215,11 +3215,11 @@ export function RecitationTestView({
             </div>
 
             {filteredResults.length === 0 ? (
-              <p className="p-6 text-xs text-[#715e4e] text-center">
+              <p className="p-6 text-xs text-[#69665a] text-center">
                 لا توجد أسئلة ضمن هذا التصنيف.
               </p>
             ) : (
-              <ul className="divide-y divide-[#ece0ce]">
+              <ul className="divide-y divide-[#e5e2d6]">
                 {filteredResults.map((q) => {
                   const qIdx = questions.findIndex((item) => item.index === q.index);
                   const isExpanded = expandedReviewIdx === qIdx;
@@ -3237,10 +3237,10 @@ export function RecitationTestView({
 
                   const badgeCls =
                     q.status === 'pass'
-                      ? 'bg-[#ede6d9] text-[#5a3825]'
+                      ? 'bg-[#e7e6dc] text-[#5b6b54]'
                       : q.status === 'review'
                         ? 'bg-[#faeded] text-[#8b2626]'
-                        : 'bg-[#f1e5d6] text-[#634f40]';
+                        : 'bg-[#ebe7dd] text-[#5c5b4f]';
 
                   return (
                     <li key={`${q.page}-${q.index}`} className="p-4 space-y-3">
@@ -3250,19 +3250,19 @@ export function RecitationTestView({
                         className="w-full flex flex-wrap items-center justify-between gap-2 text-right cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-xs font-bold text-[#634f40] tabular-nums">
+                          <span className="text-xs font-bold text-[#5c5b4f] tabular-nums">
                             #{q.index}
                           </span>
-                          <span className="text-sm font-bold text-[#2b1e16] truncate">
+                          <span className="text-sm font-bold text-[#30332b] truncate">
                             {q.surahName}
                           </span>
-                          <span className="text-xs text-[#634f40] tabular-nums whitespace-nowrap">
+                          <span className="text-xs text-[#5c5b4f] tabular-nums whitespace-nowrap">
                             آية {q.ayahFrom}–{q.ayahTo} (ص {q.page})
                           </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0 text-[11px] tabular-nums">
                           {q.status !== 'skipped' && (
-                            <span className="font-bold text-[#423025]">{grade.score}%</span>
+                            <span className="font-bold text-[#3f4238]">{grade.score}%</span>
                           )}
                           {q.mistakes > 0 && (
                             <span className="text-[#8b2626] font-semibold">{q.mistakes} خطأ</span>
@@ -3277,7 +3277,7 @@ export function RecitationTestView({
                         <div className="space-y-3 pt-1">
                           {/* Color-coded Quran review text */}
                           <div
-                            className="bg-[#fdf8ef] rounded-xl p-4 font-quran text-xl leading-[2.3] text-[#2b1e16] text-center"
+                            className="bg-[#fdf8ef] rounded-xl p-4 font-quran text-xl leading-[2.3] text-[#30332b] text-center"
                             dir="rtl"
                           >
                             {q.ayahs.map((a, aIdx) => (
@@ -3290,7 +3290,7 @@ export function RecitationTestView({
                                       : m === 'error'
                                         ? 'text-[#8b2626] bg-[#fce3e3] rounded px-1 underline decoration-wavy'
                                         : m === 'hinted'
-                                          ? 'text-[#68431e] bg-[#f6e8ce] rounded px-1'
+                                          ? 'text-[#5a4a33] bg-[#ede5d2] rounded px-1'
                                           : '';
                                   return (
                                     <span key={`${aIdx}-${wIdx}`} className={`mx-0.5 ${cls}`}>
@@ -3298,7 +3298,7 @@ export function RecitationTestView({
                                     </span>
                                   );
                                 })}{' '}
-                                <span className="text-sm font-bold text-[#8a5e2c] tabular-nums">
+                                <span className="text-sm font-bold text-[#7a6544] tabular-nums">
                                   ﴿{a.numberInSurah}﴾
                                 </span>{' '}
                               </span>
@@ -3306,10 +3306,10 @@ export function RecitationTestView({
                           </div>
 
                           {/* Flexible inline editor */}
-                          <div className="bg-[#f9f1e5] rounded-xl p-3 space-y-2.5 text-xs">
+                          <div className="bg-[#f5f2eb] rounded-xl p-3 space-y-2.5 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-[#423025]">تعديل التقييم:</span>
+                                <span className="font-semibold text-[#3f4238]">تعديل التقييم:</span>
                                 {(['pass', 'review', 'skipped'] as const).map((st) => (
                                   <button
                                     key={st}
@@ -3323,11 +3323,11 @@ export function RecitationTestView({
                                     className={`h-7 px-2.5 rounded-md font-bold cursor-pointer ${
                                       q.status === st
                                         ? st === 'pass'
-                                          ? 'bg-[#5a3825] text-white'
+                                          ? 'bg-[#5b6b54] text-white'
                                           : st === 'review'
                                             ? 'bg-[#9c2f2f] text-white'
-                                            : 'bg-[#624e3f] text-white'
-                                        : 'bg-[#fffbf4] text-[#624e3f]'
+                                            : 'bg-[#5a5a4e] text-white'
+                                        : 'bg-[#fffdf8] text-[#5a5a4e]'
                                     }`}
                                   >
                                     {st === 'pass' ? 'متقن' : st === 'review' ? 'مراجعة' : 'متخطى'}
@@ -3336,7 +3336,7 @@ export function RecitationTestView({
                               </div>
 
                               <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-[#423025]">الأخطاء:</span>
+                                <span className="font-semibold text-[#3f4238]">الأخطاء:</span>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -3345,7 +3345,7 @@ export function RecitationTestView({
                                       mistakes: Math.max(0, item.mistakes - 1),
                                     }))
                                   }
-                                  className="w-7 h-7 rounded-md bg-[#fffbf4] border border-[#d1ba9a] font-bold cursor-pointer"
+                                  className="w-7 h-7 rounded-md bg-[#fffdf8] border border-[#c5c0ae] font-bold cursor-pointer"
                                 >
                                   −
                                 </button>
@@ -3360,7 +3360,7 @@ export function RecitationTestView({
                                       mistakes: item.mistakes + 1,
                                     }))
                                   }
-                                  className="w-7 h-7 rounded-md bg-[#fffbf4] border border-[#d1ba9a] font-bold cursor-pointer"
+                                  className="w-7 h-7 rounded-md bg-[#fffdf8] border border-[#c5c0ae] font-bold cursor-pointer"
                                 >
                                   +
                                 </button>
@@ -3377,7 +3377,7 @@ export function RecitationTestView({
                                 }))
                               }
                               placeholder="ملاحظة للمراجعة على هذا الموضع..."
-                              className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fffbf4] px-3 text-xs focus:border-[#5a3825] focus:outline-none"
+                              className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-3 text-xs focus:border-[#5b6b54] focus:outline-none"
                             />
                           </div>
                         </div>

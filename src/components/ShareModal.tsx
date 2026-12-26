@@ -120,7 +120,7 @@ export function ShareModal({
     {
       name: 'إكس (تويتر)',
       href: `https://twitter.com/intent/tweet?text=${encodedText}`,
-      bg: 'bg-[#2b1e16] hover:bg-[#1f1510] text-white',
+      bg: 'bg-[#30332b] hover:bg-[#1f1510] text-white',
     },
     {
       name: 'فيسبوك',
@@ -171,8 +171,8 @@ export function ShareModal({
 
     // Background gradient
     const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
-    bgGrad.addColorStop(0, '#5a3825');
-    bgGrad.addColorStop(1, '#2a1910');
+    bgGrad.addColorStop(0, '#5b6b54');
+    bgGrad.addColorStop(1, '#404c3b');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 1080, 1080);
 
@@ -183,7 +183,7 @@ export function ShareModal({
     ctx.stroke();
 
     // Inner clean card
-    ctx.fillStyle = '#fffbf4';
+    ctx.fillStyle = '#fffdf8';
     drawRoundRect(ctx, 84, 84, 912, 912, 28);
     ctx.fill();
 
@@ -192,28 +192,28 @@ export function ShareModal({
     ctx.textAlign = 'center';
 
     // Top kicker
-    ctx.fillStyle = '#5a3825';
+    ctx.fillStyle = '#5b6b54';
     ctx.font = '600 28px "IBM Plex Sans Arabic", sans-serif';
     ctx.fillText(stats.scopeLabel || 'المصحف كاملاً (الفاتحة ← الناس)', 540, 190);
 
     // Main title
-    ctx.fillStyle = '#2b1e16';
+    ctx.fillStyle = '#30332b';
     ctx.font = '700 48px "IBM Plex Sans Arabic", sans-serif';
     ctx.fillText(displayTitle.slice(0, 36), 540, 275);
 
     // Owner name
     if (ownerLine) {
-      ctx.fillStyle = '#a37039';
+      ctx.fillStyle = '#8d7550';
       ctx.font = '600 34px "IBM Plex Sans Arabic", sans-serif';
       ctx.fillText(ownerLine, 540, 345);
     }
 
     // Percentage focal metric
-    ctx.fillStyle = '#5a3825';
+    ctx.fillStyle = '#5b6b54';
     ctx.font = '700 132px "IBM Plex Sans Arabic", sans-serif';
     ctx.fillText(`${stats.planPercent}%`, 540, 520);
 
-    ctx.fillStyle = '#624e3f';
+    ctx.fillStyle = '#5a5a4e';
     ctx.font = '500 28px "IBM Plex Sans Arabic", sans-serif';
     ctx.fillText('نسبة الإنجاز في خطة التثبيت والإتقان', 540, 575);
 
@@ -227,7 +227,7 @@ export function ShareModal({
     ctx.fill();
 
     const fillW = Math.max(26, Math.round((stats.planPercent / 100) * barW));
-    ctx.fillStyle = '#5a3825';
+    ctx.fillStyle = '#5b6b54';
     drawRoundRect(ctx, barX + (barW - fillW), barY, fillW, barH, 13);
     ctx.fill();
 
@@ -248,15 +248,15 @@ export function ShareModal({
       const startX = (1080 - totalW) / 2;
       const x = startX + (2 - idx) * (boxW + gap);
 
-      ctx.fillStyle = '#f1e5d6';
+      ctx.fillStyle = '#ebe7dd';
       drawRoundRect(ctx, x, boxY, boxW, 150, 18);
       ctx.fill();
 
-      ctx.fillStyle = '#2b1e16';
+      ctx.fillStyle = '#30332b';
       ctx.font = '700 40px "IBM Plex Sans Arabic", sans-serif';
       ctx.fillText(b.value, x + boxW / 2, boxY + 72);
 
-      ctx.fillStyle = '#634f40';
+      ctx.fillStyle = '#5c5b4f';
       ctx.font = '500 22px "IBM Plex Sans Arabic", sans-serif';
       ctx.fillText(b.label, x + boxW / 2, boxY + 118);
     });
@@ -311,13 +311,13 @@ export function ShareModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg bg-[#fffbf4] app-frame-gold rounded-2xl overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="px-6 py-4 flex items-center justify-between border-b border-[#ece0ce] shrink-0">
+      <div className="w-full max-w-lg bg-[#fffdf8] app-frame-gold rounded-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-6 py-4 flex items-center justify-between border-b border-[#e5e2d6] shrink-0">
           <div>
-            <h2 id="share-modal-title" className="text-base font-bold text-[#2b1e16]">
+            <h2 id="share-modal-title" className="text-base font-bold text-[#30332b]">
               مشاركة الخطة والإنجاز
             </h2>
-            <p className="text-xs text-[#634f40] mt-0.5">
+            <p className="text-xs text-[#5c5b4f] mt-0.5">
               انشر تقدمك أو نزّل بطاقة مصوّرة لمشاركتها على المنصات الاجتماعية.
             </p>
           </div>
@@ -325,7 +325,7 @@ export function ShareModal({
             type="button"
             onClick={onClose}
             aria-label="إغلاق"
-            className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[#624e3f] hover:bg-[#ecddcb] transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[#5a5a4e] hover:bg-[#ecddcb] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -333,7 +333,7 @@ export function ShareModal({
 
         <div className="p-6 space-y-5 overflow-y-auto">
           {/* Scope Selector */}
-          <div className="inline-flex w-full items-center p-1 bg-[#ebdeca] rounded-lg">
+          <div className="inline-flex w-full items-center p-1 bg-[#e3dfd3] rounded-lg">
             {(
               [
                 { id: 'overall', label: 'التقدم الكلي' },
@@ -347,8 +347,8 @@ export function ShareModal({
                 onClick={() => setScope(opt.id)}
                 className={`flex-1 py-2 px-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   scope === opt.id
-                    ? 'bg-[#fffbf4] text-[#5a3825] shadow-sm'
-                    : 'text-[#624e3f] hover:text-[#2b1e16]'
+                    ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
+                    : 'text-[#5a5a4e] hover:text-[#30332b]'
                 }`}
               >
                 {opt.label}
@@ -358,15 +358,15 @@ export function ShareModal({
 
           {/* Preview Box */}
           <div className="space-y-1.5">
-            <span className="text-xs font-semibold text-[#423025]">معاينة نص المشاركة</span>
-            <pre className="whitespace-pre-wrap font-sans text-xs leading-6 text-[#392920] bg-[#faf3e8] border border-[#d7c2a7] rounded-xl p-4">
+            <span className="text-xs font-semibold text-[#3f4238]">معاينة نص المشاركة</span>
+            <pre className="whitespace-pre-wrap font-sans text-xs leading-6 text-[#373a30] bg-[#faf3e8] border border-[#cbc6b4] rounded-xl p-4">
               {shareText}
             </pre>
           </div>
 
           {/* Social Buttons */}
           <div className="space-y-2.5">
-            <span className="text-xs font-semibold text-[#423025]">مشاركة مباشرة على</span>
+            <span className="text-xs font-semibold text-[#3f4238]">مشاركة مباشرة على</span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {socialLinks.map((social) => (
                 <a
@@ -383,12 +383,12 @@ export function ShareModal({
           </div>
 
           {/* PDF Plan Export & Share */}
-          <div className="bg-[#f1e5d6] rounded-xl p-3.5 space-y-2.5">
+          <div className="bg-[#ebe7dd] rounded-xl p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#5a3825]">
+              <span className="text-xs font-bold text-[#5b6b54]">
                 مشاركة وتصدير الخطة بصيغة PDF
               </span>
-              <span className="text-[11px] text-[#634f40] tabular-nums">
+              <span className="text-[11px] text-[#5c5b4f] tabular-nums">
                 {stats.totalDays} يوماً · {stats.totalPages} ص
               </span>
             </div>
@@ -397,7 +397,7 @@ export function ShareModal({
                 type="button"
                 disabled={pdfBusy !== 'idle'}
                 onClick={() => handlePlanPdf('share')}
-                className="h-10 px-3 rounded-lg bg-[#5a3825] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#432819] disabled:opacity-60 transition-colors cursor-pointer"
+                className="h-10 px-3 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#4a5844] disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {pdfBusy === 'share' ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -413,7 +413,7 @@ export function ShareModal({
                 type="button"
                 disabled={pdfBusy !== 'idle'}
                 onClick={() => handlePlanPdf('download')}
-                className="h-10 px-3 rounded-lg bg-[#fffbf4] text-[#5a3825] border border-[#5a3825]/25 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#ede6d9] disabled:opacity-60 transition-colors cursor-pointer"
+                className="h-10 px-3 rounded-lg bg-[#fffdf8] text-[#5b6b54] border border-[#5b6b54]/25 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#e7e6dc] disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {pdfBusy === 'download' ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -428,20 +428,20 @@ export function ShareModal({
           </div>
 
           {/* Copy, Native Share, PNG Card Download */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#ece0ce]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#e5e2d6]">
             <button
               type="button"
               onClick={handleCopy}
-              className="h-10 px-3 rounded-lg bg-[#f3e9da] text-[#2b1e16] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#dcc9b0] transition-colors cursor-pointer"
+              className="h-10 px-3 rounded-lg bg-[#edeae0] text-[#30332b] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#d1ccbc] transition-colors cursor-pointer"
             >
-              {copied ? <Check className="w-4 h-4 text-[#5a3825]" /> : <Copy className="w-4 h-4" />}
+              {copied ? <Check className="w-4 h-4 text-[#5b6b54]" /> : <Copy className="w-4 h-4" />}
               <span>{copied ? 'تم النسخ' : 'نسخ النص'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleNativeShare}
-              className="h-10 px-3 rounded-lg bg-[#f3e9da] text-[#2b1e16] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#dcc9b0] transition-colors cursor-pointer"
+              className="h-10 px-3 rounded-lg bg-[#edeae0] text-[#30332b] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#d1ccbc] transition-colors cursor-pointer"
             >
               <Share2 className="w-4 h-4" />
               <span>مشاركة سريعة</span>
@@ -450,7 +450,7 @@ export function ShareModal({
             <button
               type="button"
               onClick={handleDownloadCard}
-              className="h-10 px-3 rounded-lg bg-[#b8844c] text-[#2b1c12] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#9a6935] transition-colors cursor-pointer"
+              className="h-10 px-3 rounded-lg bg-[#a88c62] text-[#2b2e26] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#9a6935] transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>بطاقة صورة</span>
@@ -458,7 +458,7 @@ export function ShareModal({
           </div>
 
           {cardNotice && (
-            <div className="rounded-lg px-3.5 py-2.5 text-xs font-medium bg-[#ede6d9] text-[#5a3825] flex items-center gap-2">
+            <div className="rounded-lg px-3.5 py-2.5 text-xs font-medium bg-[#e7e6dc] text-[#5b6b54] flex items-center gap-2">
               <Check className="w-3.5 h-3.5 shrink-0" />
               <span>{cardNotice}</span>
             </div>

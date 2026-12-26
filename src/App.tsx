@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { AboutView } from './components/AboutView';
 import { ControlPanelView } from './components/ControlPanelView';
+import { FontSizeControl } from './components/FontSizeControl';
 import { InstallAppButton } from './components/InstallAppButton';
 import { KhatmahView } from './components/KhatmahView';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -214,7 +215,7 @@ export default function App() {
   const isMushafTab = activeTab === 'mushaf';
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip flex text-[#2b1e16]">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex text-[#30332b]">
       <SplashScreen />
       {/* Right-Hand RTL Sidebar (persistent on desktop, drawer on mobile) */}
       <Sidebar
@@ -236,21 +237,21 @@ export default function App() {
       {/* Main Column */}
       <div className="flex-1 min-w-0 w-full max-w-full flex flex-col">
         {/* Clean Alabaster Top Bar */}
-        <header className="sticky top-0 z-20 h-14 sm:h-16 w-full max-w-full bg-gradient-to-l from-[#fffbf4]/95 via-[#faf3e7]/95 to-[#fffbf4]/95 backdrop-blur-sm border-t-[3px] border-t-[#b8844c] shadow-[0_2px_12px_-4px_rgba(67,40,25,0.12)] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <header className="sticky top-0 z-20 h-12 sm:h-14 w-full max-w-full bg-gradient-to-l from-[#fffdf8]/95 via-[#f5f3ec]/95 to-[#fffdf8]/95 backdrop-blur-sm border-t-[3px] border-t-[#a88c62] shadow-[0_2px_12px_-4px_rgba(78,92,72,0.08)] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="فتح القائمة الجانبية"
-              className="lg:hidden w-9 h-9 rounded-lg inline-flex items-center justify-center bg-[#f2e6d6] border border-[#ddcab1] text-[#5a3825] hover:bg-[#e5d5bf] transition-colors shrink-0 cursor-pointer"
+              className="lg:hidden w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#ece8de] border border-[#d2cdbd] text-[#5b6b54] hover:bg-[#dcd9cc] transition-colors shrink-0 cursor-pointer"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={() => handleNavClick('today')}
               aria-label={APP_INFO.name}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden border border-[#d1b387] bg-[#5e3a24] shadow-xs shrink-0 cursor-pointer hover:brightness-105 transition"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg overflow-hidden border border-[#c7b899] bg-[#64745d] shadow-xs shrink-0 cursor-pointer hover:brightness-105 transition"
             >
               <img
                 src="/logo.png"
@@ -259,16 +260,17 @@ export default function App() {
               />
             </button>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-[#2b1e16] truncate leading-tight">
+              <h2 className="text-sm font-bold text-[#30332b] truncate leading-tight">
                 {currentMeta.title}
               </h2>
-              <p className="hidden sm:block text-xs text-[#634f40] truncate">
+              <p className="hidden sm:block text-[11px] text-[#5c5b4f] truncate">
                 {currentMeta.subtitle}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <FontSizeControl />
             <InstallAppButton variant="header" label="تثبيت" />
           </div>
         </header>
@@ -459,8 +461,8 @@ export default function App() {
 
         {/* Quiet Footer (hidden on Mushaf tab so reader fills screen height) */}
         {!isMushafTab && (
-          <footer className="border-t border-[#ddcab1] bg-[#fffbf4] w-full max-w-full mb-16 lg:mb-0">
-            <div className="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#624e3f]">
+          <footer className="border-t border-[#d2cdbd] bg-[#fffdf8] w-full max-w-full mb-16 lg:mb-0">
+            <div className="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#5a5a4e]">
               <span>
                 {state.settings.customPlanTitle.trim() || stats.scopeLabel}
                 {state.settings.ownerName.trim() ? ` · ${state.settings.ownerName.trim()}` : ''}
@@ -469,7 +471,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavClick('about')}
-                  className="text-[#5a3825] font-medium hover:underline cursor-pointer tabular-nums"
+                  className="text-[#5b6b54] font-medium hover:underline cursor-pointer tabular-nums"
                 >
                   الإصدار {APP_INFO.version}
                 </button>
@@ -504,7 +506,7 @@ export default function App() {
       />
 
       {appToast && (
-        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2.5 rounded-xl bg-[#5a3825] text-[#fcf7e8] text-xs font-semibold shadow-lg border-t-2 border-t-[#d8b279] text-center">
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2.5 rounded-xl bg-[#5b6b54] text-[#faf8f1] text-xs font-semibold shadow-lg border-t-2 border-t-[#cbb589] text-center">
           {appToast}
         </div>
       )}

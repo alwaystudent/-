@@ -234,24 +234,24 @@ function RepeatCountRow({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-[#e8d8c6]">{label}</span>
+        <span className="text-[11px] font-semibold text-[#e0ddd1]">{label}</span>
         <div className="inline-flex items-center gap-1">
           <button
             type="button"
             aria-label={`إنقاص ${label}`}
             onClick={() => onChange(value === 0 ? 10 : Math.max(1, value - 1))}
-            className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#fcf7e8] cursor-pointer"
+            className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#faf8f1] cursor-pointer"
           >
             <Minus className="w-3 h-3" />
           </button>
-          <span className="min-w-[34px] text-center text-xs font-bold text-[#f0d7a8] tabular-nums">
+          <span className="min-w-[34px] text-center text-xs font-bold text-[#e7d9ba] tabular-nums">
             {value === 0 ? '∞' : `×${value}`}
           </span>
           <button
             type="button"
             aria-label={`زيادة ${label}`}
             onClick={() => onChange(value === 0 ? 1 : Math.min(50, value + 1))}
-            className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#fcf7e8] cursor-pointer"
+            className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#faf8f1] cursor-pointer"
           >
             <Plus className="w-3 h-3" />
           </button>
@@ -267,8 +267,8 @@ function RepeatCountRow({
               onClick={() => onChange(p.value)}
               className={`h-7 min-w-[30px] px-2 rounded-md text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${
                 active
-                  ? 'bg-[#e4c493] text-[#2b1c12]'
-                  : 'bg-black/25 text-[#e8d8c6] hover:bg-white/15 border border-white/10'
+                  ? 'bg-[#dccaa5] text-[#2b2e26]'
+                  : 'bg-black/25 text-[#e0ddd1] hover:bg-white/15 border border-white/10'
               }`}
             >
               {p.label}
@@ -1095,14 +1095,14 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
 
       {/* Minimal Top Mushaf Control Strip */}
       <div
-        className={`bg-[#fffbf4] px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 w-full max-w-full ${
+        className={`bg-[#fffdf8] px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 w-full max-w-full ${
           isFullscreen
-            ? 'rounded-none border-b-[3px] border-b-[#5a3825]'
+            ? 'rounded-none border-b-[3px] border-b-[#5b6b54]'
             : 'rounded-xl app-frame-subtle'
         }`}
       >
         {/* Source Switcher (King Fahd & Interactive Text only) */}
-        <div className="flex items-center gap-1 p-0.5 bg-[#ece0ce] rounded-lg">
+        <div className="flex items-center gap-1 p-0.5 bg-[#e5e2d6] rounded-lg">
           {(
             [
               { id: 'kfgqpc', label: 'مجمع الملك فهد' },
@@ -1115,8 +1115,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               onClick={() => setPrefs((p) => ({ ...p, source: src.id }))}
               className={`h-8 px-2.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 prefs.source === src.id
-                  ? 'bg-[#5a3825] text-white shadow-xs'
-                  : 'text-[#453327] hover:bg-[#dfd0b8]'
+                  ? 'bg-[#5b6b54] text-white shadow-xs'
+                  : 'text-[#43453b] hover:bg-[#dfd0b8]'
               }`}
             >
               {src.label}
@@ -1133,7 +1133,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               const s = ALL_SURAHS.find((x) => x.number === Number(e.target.value));
               if (s) handleJumpPage(s.startPage);
             }}
-            className="h-8 px-2 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] text-xs font-semibold text-[#2b1e16] focus:border-[#5a3825] focus:outline-none max-w-[130px]"
+            className="h-8 px-2 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] text-xs font-semibold text-[#30332b] focus:border-[#5b6b54] focus:outline-none max-w-[130px]"
           >
             {ALL_SURAHS.map((s) => (
               <option key={s.number} value={s.number}>
@@ -1165,15 +1165,15 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                   setPageInput(String(currentPage));
                 }
               }}
-              className="w-14 h-8 px-1.5 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] text-xs font-bold text-center tabular-nums text-[#5a3825] focus:border-[#5a3825] focus:outline-none"
+              className="w-14 h-8 px-1.5 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] text-xs font-bold text-center tabular-nums text-[#5b6b54] focus:border-[#5b6b54] focus:outline-none"
             />
-            <span className="text-[11px] text-[#6d5a4b] tabular-nums">/604</span>
+            <span className="text-[11px] text-[#656357] tabular-nums">/604</span>
           </form>
 
           <button
             type="button"
             onClick={() => handleJumpPage(todayStartPage)}
-            className="h-8 px-2.5 rounded-lg bg-[#f8efdf] border border-[#dec194] text-[#6b441f] text-[11px] font-bold hover:bg-[#ecd7b3] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-8 px-2.5 rounded-lg bg-[#f1ede1] border border-[#dec194] text-[#5f4e35] text-[11px] font-bold hover:bg-[#ecd7b3] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             ورد اليوم {todayDayNumber}
           </button>
@@ -1189,8 +1189,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               }
               className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold cursor-pointer ${
                 prefs.showTafsir
-                  ? 'bg-[#5a3825] text-white'
-                  : 'bg-[#f2e6d6] text-[#392920] hover:bg-[#dfd0b8]'
+                  ? 'bg-[#5b6b54] text-white'
+                  : 'bg-[#ece8de] text-[#373a30] hover:bg-[#dfd0b8]'
               }`}
             >
               التفسير
@@ -1202,7 +1202,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
             onClick={() => void toggleFullscreen()}
             aria-label={isFullscreen ? 'إنهاء ملء الشاشة' : 'ملء الشاشة'}
             title={isFullscreen ? 'إنهاء ملء الشاشة' : 'ملء الشاشة'}
-            className="h-8 px-2.5 rounded-lg bg-[#b8844c] text-[#2b1c12] hover:bg-[#ca9c60] inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-8 px-2.5 rounded-lg bg-[#a88c62] text-[#2b2e26] hover:bg-[#ca9c60] inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
           >
             {isFullscreen ? (
               <Minimize2 className="w-3.5 h-3.5" />
@@ -1230,7 +1230,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           onClick={() => handleJumpPage(currentPage - 1)}
           disabled={currentPage <= 1}
           aria-label="الصفحة السابقة"
-          className="hidden sm:inline-flex sticky right-2 z-10 w-10 h-16 rounded-xl bg-[#fffbf4]/90 hover:bg-[#fffbf4] border border-[#d1ba9a] text-[#5a3825] shadow-sm items-center justify-center disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+          className="hidden sm:inline-flex sticky right-2 z-10 w-10 h-16 rounded-xl bg-[#fffdf8]/90 hover:bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] shadow-sm items-center justify-center disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
@@ -1239,24 +1239,24 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
         <div className="flex-1 min-w-0 h-full flex items-center justify-center p-1.5 sm:p-2.5 overflow-auto">
           {prefs.source !== 'text' ? (
             imgFailed[currentPage] ? (
-              <div className="max-w-sm bg-[#fffbf4] border border-[#ddcab1] rounded-xl p-6 text-center space-y-3">
-                <BookOpen className="w-8 h-8 text-[#8a5e2c] mx-auto" />
-                <p className="text-sm font-bold text-[#2b1e16]">
+              <div className="max-w-sm bg-[#fffdf8] border border-[#d2cdbd] rounded-xl p-6 text-center space-y-3">
+                <BookOpen className="w-8 h-8 text-[#7a6544] mx-auto" />
+                <p className="text-sm font-bold text-[#30332b]">
                   تعذر تحميل صورة الصفحة {currentPage}
                 </p>
-                <p className="text-xs text-[#634f40]">
+                <p className="text-xs text-[#5c5b4f]">
                   يمكنك التحويل إلى «نص تفاعلي» لقراءة الصفحة وتلاوتها مباشرة.
                 </p>
                 <button
                   type="button"
                   onClick={() => setPrefs((p) => ({ ...p, source: 'text' }))}
-                  className="h-9 px-4 rounded-lg bg-[#5a3825] text-white text-xs font-semibold cursor-pointer"
+                  className="h-9 px-4 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold cursor-pointer"
                 >
                   عرض النص التفاعلي
                 </button>
               </div>
             ) : (
-              <div className="h-full max-h-full bg-[#fffbf4] app-frame rounded-lg overflow-hidden flex items-center justify-center p-0.5 sm:p-1">
+              <div className="h-full max-h-full bg-[#fffdf8] app-frame rounded-lg overflow-hidden flex items-center justify-center p-0.5 sm:p-1">
                 <img
                   src={imgSrcMap[currentPage] ?? getPrimaryImageUrl(currentPage)}
                   alt={`المصحف الشريف - صفحة ${currentPage}`}
@@ -1268,8 +1268,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
             )
           ) : (
             /* Interactive Ayah-by-Ayah Quranic Text View */
-            <div className="w-full max-w-3xl h-full overflow-y-auto bg-[#fffbf4] border border-[#d2b992] rounded-xl shadow-xs p-5 sm:p-8 space-y-5">
-              <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#e4d4bc] text-xs text-[#6b441f]">
+            <div className="w-full max-w-3xl h-full overflow-y-auto bg-[#fffdf8] border border-[#d2b992] rounded-xl shadow-xs p-5 sm:p-8 space-y-5">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#e4d4bc] text-xs text-[#5f4e35]">
                 <span className="font-bold">
                   {pageSurahs.map((s) => `سورة ${s.name}`).join(' · ')}
                 </span>
@@ -1279,8 +1279,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               </div>
 
               {loadingPageData && pageAyahs.length === 0 && (
-                <div className="py-16 flex flex-col items-center gap-2 text-[#634f40]">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#5a3825]" />
+                <div className="py-16 flex flex-col items-center gap-2 text-[#5c5b4f]">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#5b6b54]" />
                   <p className="text-sm">جاري تحميل آيات الصفحة {currentPage}...</p>
                 </div>
               )}
@@ -1291,7 +1291,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                   <button
                     type="button"
                     onClick={() => void fetchPageAyahs(currentPage, prefs.showTafsir)}
-                    className="h-9 px-4 rounded-lg bg-[#5a3825] text-white text-xs font-semibold cursor-pointer"
+                    className="h-9 px-4 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold cursor-pointer"
                   >
                     إعادة المحاولة
                   </button>
@@ -1299,7 +1299,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               )}
 
               {pageAyahs.length > 0 && !prefs.showTafsir && (
-                <div className="font-quran text-2xl sm:text-[28px] leading-[2.3] text-[#2b1e16] text-justify">
+                <div className="font-quran text-2xl sm:text-[28px] leading-[2.3] text-[#30332b] text-justify">
                   {pageAyahs.map((ayah, idx) => {
                     const isActive = idx === activeAyahIdx && isPlaying;
                     const inCumulativeBlock =
@@ -1315,7 +1315,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                     return (
                       <React.Fragment key={`${ayah.surahNumber}-${ayah.numberInSurah}`}>
                         {showSurahBanner && (
-                          <div className="my-4 py-2 px-4 rounded-xl bg-[#f8efdf] border border-[#dec194] text-center font-sans text-sm font-bold text-[#5a3825]">
+                          <div className="my-4 py-2 px-4 rounded-xl bg-[#f1ede1] border border-[#dec194] text-center font-sans text-sm font-bold text-[#5b6b54]">
                             {ayah.surahName}
                           </div>
                         )}
@@ -1324,14 +1324,14 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                           onClick={() => handleSelectAyahAndPlay(idx)}
                           className={`inline text-right rounded-lg px-1 transition-colors cursor-pointer ${
                             isActive
-                              ? 'bg-[#e3e7db] text-[#5a3825]'
+                              ? 'bg-[#e3e7db] text-[#5b6b54]'
                               : inCumulativeBlock || inRangeSelection
-                                ? 'bg-[#f8efdf]/85'
-                                : 'hover:bg-[#f0e3cb]/60'
+                                ? 'bg-[#f1ede1]/85'
+                                : 'hover:bg-[#eae3d2]/60'
                           }`}
                         >
                           {ayah.text}{' '}
-                          <span className="inline-block text-sm text-[#8a5e2c] font-sans font-bold tabular-nums px-1">
+                          <span className="inline-block text-sm text-[#7a6544] font-sans font-bold tabular-nums px-1">
                             ﴿{ayah.numberInSurah}﴾
                           </span>{' '}
                         </button>
@@ -1342,7 +1342,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               )}
 
               {pageAyahs.length > 0 && prefs.showTafsir && (
-                <div className="divide-y divide-[#ece0ce]">
+                <div className="divide-y divide-[#e5e2d6]">
                   {pageAyahs.map((ayah, idx) => {
                     const isActive = idx === activeAyahIdx && isPlaying;
                     const inCumulativeBlock =
@@ -1356,20 +1356,20 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                         onClick={() => handleSelectAyahAndPlay(idx)}
                         className={`py-4 space-y-2 cursor-pointer rounded-lg px-2 transition-colors ${
                           isActive
-                            ? 'bg-[#e7eadd]/80'
+                            ? 'bg-[#e8eee3]/80'
                             : inCumulativeBlock
-                              ? 'bg-[#f8efdf]/60'
-                              : 'hover:bg-[#f9f1e5]'
+                              ? 'bg-[#f1ede1]/60'
+                              : 'hover:bg-[#f5f2eb]'
                         }`}
                       >
-                        <p className="font-quran text-xl sm:text-2xl leading-[2.1] text-[#2b1e16]">
+                        <p className="font-quran text-xl sm:text-2xl leading-[2.1] text-[#30332b]">
                           {ayah.text}{' '}
-                          <span className="text-sm text-[#8a5e2c] font-sans font-bold tabular-nums">
+                          <span className="text-sm text-[#7a6544] font-sans font-bold tabular-nums">
                             ﴿{ayah.numberInSurah}﴾
                           </span>
                         </p>
                         {ayah.tafsir && (
-                          <p className="text-xs text-[#5f4c3d] leading-relaxed bg-[#f9f1e5] border border-[#ebe3d0] rounded-lg px-3 py-2">
+                          <p className="text-xs text-[#5f4c3d] leading-relaxed bg-[#f5f2eb] border border-[#ebe3d0] rounded-lg px-3 py-2">
                             {ayah.tafsir}
                           </p>
                         )}
@@ -1388,7 +1388,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           onClick={() => handleJumpPage(currentPage + 1)}
           disabled={currentPage >= 604}
           aria-label="الصفحة التالية"
-          className="hidden sm:inline-flex sticky left-2 z-10 w-10 h-16 rounded-xl bg-[#fffbf4]/90 hover:bg-[#fffbf4] border border-[#d1ba9a] text-[#5a3825] shadow-sm items-center justify-center disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+          className="hidden sm:inline-flex sticky left-2 z-10 w-10 h-16 rounded-xl bg-[#fffdf8]/90 hover:bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] shadow-sm items-center justify-center disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
@@ -1400,19 +1400,19 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           type="button"
           onClick={() => handleJumpPage(currentPage - 1)}
           disabled={currentPage <= 1}
-          className="h-9 px-3 rounded-lg bg-[#fffbf4] border border-[#d1ba9a] text-xs font-semibold text-[#5a3825] inline-flex items-center gap-1 disabled:opacity-35"
+          className="h-9 px-3 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-xs font-semibold text-[#5b6b54] inline-flex items-center gap-1 disabled:opacity-35"
         >
           <ChevronRight className="w-4 h-4" />
           <span>السابقة</span>
         </button>
-        <span className="text-xs font-bold text-[#2b1e16] tabular-nums">
+        <span className="text-xs font-bold text-[#30332b] tabular-nums">
           {currentSurah.name} · ص {currentPage}
         </span>
         <button
           type="button"
           onClick={() => handleJumpPage(currentPage + 1)}
           disabled={currentPage >= 604}
-          className="h-9 px-3 rounded-lg bg-[#fffbf4] border border-[#d1ba9a] text-xs font-semibold text-[#5a3825] inline-flex items-center gap-1 disabled:opacity-35"
+          className="h-9 px-3 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-xs font-semibold text-[#5b6b54] inline-flex items-center gap-1 disabled:opacity-35"
         >
           <span>التالية</span>
           <ChevronLeft className="w-4 h-4" />
@@ -1421,9 +1421,9 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
 
       {/* Recitation Audio Bar + Collapsible Detailed / Cumulative Repetition Panel */}
       <div
-        className={`bg-gradient-to-l from-[#5a3825] via-[#52321f] to-[#382215] text-[#fcf7e8] flex flex-col w-full max-w-full overflow-hidden ${
+        className={`bg-gradient-to-l from-[#5b6b54] via-[#53624d] to-[#44503e] text-[#faf8f1] flex flex-col w-full max-w-full overflow-hidden ${
           isFullscreen
-            ? 'rounded-none border-t-[3px] border-t-[#d8b279]'
+            ? 'rounded-none border-t-[3px] border-t-[#cbb589]'
             : 'rounded-xl app-frame-hero'
         }`}
       >
@@ -1432,8 +1432,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           <div className="border-b border-white/15 bg-black/20 px-3 sm:px-4 py-3 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Repeat className="w-4 h-4 text-[#e4c493]" />
-                <span className="text-xs sm:text-sm font-bold text-[#fcf7e8]">
+                <Repeat className="w-4 h-4 text-[#dccaa5]" />
+                <span className="text-xs sm:text-sm font-bold text-[#faf8f1]">
                   إعدادات التكرار والتكرار التراكمي
                 </span>
               </div>
@@ -1469,14 +1469,14 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                     }}
                     className={`rounded-lg px-2.5 py-2 text-right transition-colors cursor-pointer border ${
                       active
-                        ? 'bg-[#e4c493] text-[#2b1c12] border-[#f0d7a8]'
-                        : 'bg-black/20 text-[#e8d8c6] border-white/10 hover:bg-white/10'
+                        ? 'bg-[#dccaa5] text-[#2b2e26] border-[#e7d9ba]'
+                        : 'bg-black/20 text-[#e0ddd1] border-white/10 hover:bg-white/10'
                     }`}
                   >
                     <div className="text-xs font-bold">{m.label}</div>
                     <div
                       className={`text-[10px] leading-snug ${
-                        active ? 'text-[#3b281c]' : 'text-[#d2bea8]'
+                        active ? 'text-[#3b281c]' : 'text-[#c9c5b6]'
                       }`}
                     >
                       {m.hint}
@@ -1488,32 +1488,32 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
 
             {/* Quick Presets */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[#d2bea8] font-medium">قوالب سريعة:</span>
+              <span className="text-[11px] text-[#c9c5b6] font-medium">قوالب سريعة:</span>
               <button
                 type="button"
                 onClick={() => applyRepeatPreset('light')}
-                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#f5e2bd] cursor-pointer"
+                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#ece1c8] cursor-pointer"
               >
                 حفظ خفيف (3 + ربط 2)
               </button>
               <button
                 type="button"
                 onClick={() => applyRepeatPreset('deep')}
-                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#f5e2bd] cursor-pointer"
+                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#ece1c8] cursor-pointer"
               >
                 إتقان عميق (5 + ربط 3)
               </button>
               <button
                 type="button"
                 onClick={() => applyRepeatPreset('range')}
-                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#e8d8c6] cursor-pointer"
+                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#e0ddd1] cursor-pointer"
               >
                 مراجعة مقطع (×3)
               </button>
               <button
                 type="button"
                 onClick={() => applyRepeatPreset('continuous')}
-                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#e8d8c6] cursor-pointer"
+                className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#e0ddd1] cursor-pointer"
               >
                 تلاوة متصلة
               </button>
@@ -1523,10 +1523,10 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
             {(prefs.repeatMode === 'range' || prefs.repeatMode === 'cumulative') &&
               pageAyahs.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 bg-black/20 rounded-lg px-3 py-2 border border-white/10">
-                  <span className="text-[11px] font-semibold text-[#e8d8c6]">
+                  <span className="text-[11px] font-semibold text-[#e0ddd1]">
                     نطاق الآيات:
                   </span>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#d2bea8]">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#c9c5b6]">
                     <span>من</span>
                     <select
                       aria-label="من آية"
@@ -1537,7 +1537,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                         if (nextStart > rangeEndIdx) setRangeEndIdx(nextStart);
                         resetCounters(nextStart);
                       }}
-                      className="h-7 px-1.5 rounded-md bg-[#382215] border border-white/20 text-[#f0d7a8] text-[11px] font-bold"
+                      className="h-7 px-1.5 rounded-md bg-[#44503e] border border-white/20 text-[#e7d9ba] text-[11px] font-bold"
                     >
                       {pageAyahs.map((a, idx) => (
                         <option key={`${a.surahNumber}-${a.numberInSurah}-s`} value={idx}>
@@ -1546,7 +1546,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                       ))}
                     </select>
                   </label>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#d2bea8]">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#c9c5b6]">
                     <span>إلى</span>
                     <select
                       aria-label="إلى آية"
@@ -1557,7 +1557,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                         if (nextEnd < rangeStartIdx) setRangeStartIdx(nextEnd);
                         resetCounters(Math.min(rangeStartIdx, nextEnd));
                       }}
-                      className="h-7 px-1.5 rounded-md bg-[#382215] border border-white/20 text-[#f0d7a8] text-[11px] font-bold"
+                      className="h-7 px-1.5 rounded-md bg-[#44503e] border border-white/20 text-[#e7d9ba] text-[11px] font-bold"
                     >
                       {pageAyahs.map((a, idx) => (
                         <option
@@ -1577,7 +1577,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                       setRangeEndIdx(pageAyahs.length - 1);
                       resetCounters(0);
                     }}
-                    className="h-7 px-2 rounded-md bg-white/10 hover:bg-white/20 text-[11px] text-[#e8d8c6] cursor-pointer"
+                    className="h-7 px-2 rounded-md bg-white/10 hover:bg-white/20 text-[11px] text-[#e0ddd1] cursor-pointer"
                   >
                     كامل الصفحة
                   </button>
@@ -1637,7 +1637,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               {prefs.repeatMode === 'cumulative' && (
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-[#e8d8c6]">
+                  <span className="text-[11px] font-semibold text-[#e0ddd1]">
                     نطاق الربط عند التجميع
                   </span>
                   <div className="flex flex-wrap gap-1">
@@ -1650,8 +1650,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                         }
                         className={`h-7 px-2.5 rounded-md text-[11px] font-semibold cursor-pointer ${
                           prefs.cumulativeWindow === opt.value
-                            ? 'bg-[#e4c493] text-[#2b1c12]'
-                            : 'bg-black/25 text-[#e8d8c6] hover:bg-white/15 border border-white/10'
+                            ? 'bg-[#dccaa5] text-[#2b2e26]'
+                            : 'bg-black/25 text-[#e0ddd1] hover:bg-white/15 border border-white/10'
                         }`}
                       >
                         {opt.label}
@@ -1662,7 +1662,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               )}
 
               <div className="space-y-1.5">
-                <span className="text-[11px] font-semibold text-[#e8d8c6]">
+                <span className="text-[11px] font-semibold text-[#e0ddd1]">
                   مهلة صمت بين التكرارات (للترديد)
                 </span>
                 <div className="flex flex-wrap gap-1">
@@ -1675,8 +1675,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                       }
                       className={`h-7 px-2.5 rounded-md text-[11px] font-semibold tabular-nums cursor-pointer ${
                         prefs.repeatPauseMs === opt.value
-                          ? 'bg-[#e4c493] text-[#2b1c12]'
-                          : 'bg-black/25 text-[#e8d8c6] hover:bg-white/15 border border-white/10'
+                          ? 'bg-[#dccaa5] text-[#2b2e26]'
+                          : 'bg-black/25 text-[#e0ddd1] hover:bg-white/15 border border-white/10'
                       }`}
                     >
                       {opt.label}
@@ -1688,7 +1688,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
 
             {/* Summary & Utility Actions */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px]">
-              <p className="text-[#e8d8c6] leading-relaxed">{sequenceSummaryText}</p>
+              <p className="text-[#e0ddd1] leading-relaxed">{sequenceSummaryText}</p>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
@@ -1697,8 +1697,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                   }
                   className={`h-7 px-2.5 rounded-md font-semibold border cursor-pointer ${
                     prefs.autoNextPage
-                      ? 'bg-[#e4c493]/20 border-[#e4c493]/50 text-[#f5e2bd]'
-                      : 'bg-black/20 border-white/15 text-[#d2bea8]'
+                      ? 'bg-[#dccaa5]/20 border-[#dccaa5]/50 text-[#ece1c8]'
+                      : 'bg-black/20 border-white/15 text-[#c9c5b6]'
                   }`}
                 >
                   انتقال تلقائي: {prefs.autoNextPage ? 'مفعل' : 'متوقف'}
@@ -1710,7 +1710,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                     resetCounters(effectiveRange.start);
                     setActiveAyahIdx(effectiveRange.start);
                   }}
-                  className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[#fcf7e8] inline-flex items-center gap-1 cursor-pointer"
+                  className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[#faf8f1] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>تصفير العداد</span>
@@ -1732,8 +1732,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                   onClick={() => handleChangeReciter(id)}
                   className={`h-8 px-2.5 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
                     prefs.reciter === id
-                      ? 'bg-[#b8844c] text-[#2b1c12]'
-                      : 'text-[#e8d8c6] hover:bg-white/10'
+                      ? 'bg-[#a88c62] text-[#2b2e26]'
+                      : 'text-[#e0ddd1] hover:bg-white/10'
                   }`}
                 >
                   {RECITERS[id].short}
@@ -1754,7 +1754,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                 type="button"
                 onClick={() => void handleTogglePlay()}
                 aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}
-                className="h-9 px-3.5 rounded-lg bg-[#e4c493] text-[#2b1c12] hover:bg-[#ebd0a3] inline-flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap"
+                className="h-9 px-3.5 rounded-lg bg-[#dccaa5] text-[#2b2e26] hover:bg-[#ebd0a3] inline-flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 {audioLoading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1788,9 +1788,9 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
 
           {/* Center: Progress bar & current ayah */}
           <div className="flex-1 min-w-0 flex items-center gap-2">
-            <Volume2 className="w-3.5 h-3.5 text-[#e4c493] shrink-0 hidden sm:block" />
+            <Volume2 className="w-3.5 h-3.5 text-[#dccaa5] shrink-0 hidden sm:block" />
             <div className="flex-1 min-w-0 space-y-0.5">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-[#e8d8c6]">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#e0ddd1]">
                 <span className="truncate font-medium">
                   {audioError
                     ? audioError
@@ -1798,7 +1798,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                       ? `${activeAyah.surahName} · آية ${activeAyah.numberInSurah}`
                       : `صفحة ${currentPage} · ${currentSurah.name}`}
                 </span>
-                <span className="tabular-nums text-[#f0d7a8] shrink-0">
+                <span className="tabular-nums text-[#e7d9ba] shrink-0">
                   {formatTime(currentTime)} / {formatTime(duration)}
                 </span>
               </div>
@@ -1816,24 +1816,24 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                     setCurrentTime(v);
                   }
                 }}
-                className="w-full h-1.5 accent-[#e4c493] cursor-pointer"
+                className="w-full h-1.5 accent-[#dccaa5] cursor-pointer"
               />
             </div>
           </div>
 
           {/* Speed + Single Clean Repetition Settings Trigger */}
           <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-            <label className="inline-flex items-center gap-1 text-[11px] text-[#e8d8c6]">
+            <label className="inline-flex items-center gap-1 text-[11px] text-[#e0ddd1]">
               <select
                 aria-label="سرعة التلاوة"
                 value={prefs.speed}
                 onChange={(e) =>
                   setPrefs((p) => ({ ...p, speed: Number(e.target.value) }))
                 }
-                className="h-8 px-2 rounded-md bg-black/25 border border-white/20 text-[#f0d7a8] text-xs font-bold tabular-nums focus:outline-none cursor-pointer"
+                className="h-8 px-2 rounded-md bg-black/25 border border-white/20 text-[#e7d9ba] text-xs font-bold tabular-nums focus:outline-none cursor-pointer"
               >
                 {SPEED_OPTIONS.map((s) => (
-                  <option key={s} value={s} className="bg-[#5a3825] text-white">
+                  <option key={s} value={s} className="bg-[#5b6b54] text-white">
                     {s}×
                   </option>
                 ))}
@@ -1841,7 +1841,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
             </label>
 
             {liveRepeatBadge && (
-              <span className="px-2 py-1 rounded-md bg-[#b8844c]/25 border border-[#e4c493]/40 text-[11px] font-bold text-[#f5e2bd] tabular-nums whitespace-nowrap">
+              <span className="px-2 py-1 rounded-md bg-[#a88c62]/25 border border-[#dccaa5]/40 text-[11px] font-bold text-[#ece1c8] tabular-nums whitespace-nowrap">
                 {liveRepeatBadge}
               </span>
             )}
@@ -1851,11 +1851,11 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               onClick={() => setRepeatPanelOpen((v) => !v)}
               className={`h-8 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[11px] font-bold border whitespace-nowrap cursor-pointer transition-colors ${
                 repeatPanelOpen || isRepeatActive
-                  ? 'bg-[#e4c493]/20 border-[#e4c493]/60 text-[#f5e2bd]'
-                  : 'bg-black/25 border-white/20 text-[#e8d8c6] hover:bg-white/10'
+                  ? 'bg-[#dccaa5]/20 border-[#dccaa5]/60 text-[#ece1c8]'
+                  : 'bg-black/25 border-white/20 text-[#e0ddd1] hover:bg-white/10'
               }`}
             >
-              <Repeat className="w-3.5 h-3.5 text-[#e4c493]" />
+              <Repeat className="w-3.5 h-3.5 text-[#dccaa5]" />
               <span>{repeatButtonLabel}</span>
             </button>
           </div>

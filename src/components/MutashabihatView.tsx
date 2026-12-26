@@ -119,25 +119,25 @@ export function MutashabihatView({
       {/* Header & Progress */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-[#5a3825]">ملحق (1)</p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#2b1e16]">
+          <p className="text-xs font-medium text-[#5b6b54]">ملحق (1)</p>
+          <h1 className="text-2xl font-bold tracking-tight text-[#30332b]">
             أهم المتشابهات اللفظية وضوابطها
           </h1>
-          <p className="text-sm text-[#624e3f] tabular-nums">
+          <p className="text-sm text-[#5a5a4e] tabular-nums">
             من سورة غافر إلى سورة الناس · أُتقن {masteredCount} من {items.length} موضعاً
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Study / Quiz Segmented Switch */}
-          <div className="inline-flex items-center p-1 bg-[#e5d5bf] rounded-lg">
+          <div className="inline-flex items-center p-1 bg-[#dcd9cc] rounded-lg">
             <button
               type="button"
               onClick={() => handleSwitchMode('study')}
               className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 mode === 'study'
-                  ? 'bg-[#fffbf4] text-[#2b1e16] shadow-sm'
-                  : 'text-[#624e3f] hover:text-[#2b1e16]'
+                  ? 'bg-[#fffdf8] text-[#30332b] shadow-sm'
+                  : 'text-[#5a5a4e] hover:text-[#30332b]'
               }`}
             >
               عرض المراجعة
@@ -147,8 +147,8 @@ export function MutashabihatView({
               onClick={() => handleSwitchMode('quiz')}
               className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 mode === 'quiz'
-                  ? 'bg-[#fffbf4] text-[#2b1e16] shadow-sm'
-                  : 'text-[#624e3f] hover:text-[#2b1e16]'
+                  ? 'bg-[#fffdf8] text-[#30332b] shadow-sm'
+                  : 'text-[#5a5a4e] hover:text-[#30332b]'
               }`}
             >
               وضع الاختبار الذاتي
@@ -158,7 +158,7 @@ export function MutashabihatView({
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}
-            className="h-9 px-3.5 rounded-lg bg-[#5a3825] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#432819] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-9 px-3.5 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#4a5844] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {showAddForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
             <span>{showAddForm ? 'إلغاء الإضافة' : 'إضافة متشابه خاص'}</span>
@@ -170,83 +170,83 @@ export function MutashabihatView({
       {showAddForm && (
         <form
           onSubmit={handleSubmitCustom}
-          className="bg-[#fffbf4] app-frame-gold rounded-xl p-5 space-y-4"
+          className="bg-[#fffdf8] app-frame-gold rounded-xl p-5 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#2b1e16]">إضافة موضع متشابه جديد</h2>
+            <h2 className="text-base font-bold text-[#30332b]">إضافة موضع متشابه جديد</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#453327]">عنوان التشابه *</span>
+              <span className="text-xs font-medium text-[#43453b]">عنوان التشابه *</span>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="مثال: فواتح السور أو خاتمة آية"
-                className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#453327]">السور / النطاق</span>
+              <span className="text-xs font-medium text-[#43453b]">السور / النطاق</span>
               <input
                 type="text"
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
                 placeholder="مثال: الزخرف - الدخان"
-                className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#453327]">مرجع الآية الأولى</span>
+              <span className="text-xs font-medium text-[#43453b]">مرجع الآية الأولى</span>
               <input
                 type="text"
                 value={verse1Ref}
                 onChange={(e) => setVerse1Ref(e.target.value)}
                 placeholder="مثال: غافر (12)"
-                className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#453327]">مرجع الآية الثانية</span>
+              <span className="text-xs font-medium text-[#43453b]">مرجع الآية الثانية</span>
               <input
                 type="text"
                 value={verse2Ref}
                 onChange={(e) => setVerse2Ref(e.target.value)}
                 placeholder="مثال: فصلت (18)"
-                className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#453327]">نص الآية الأولى *</span>
+              <span className="text-xs font-medium text-[#43453b]">نص الآية الأولى *</span>
               <textarea
                 rows={2}
                 value={verse1Text}
                 onChange={(e) => setVerse1Text(e.target.value)}
                 placeholder="اكتب الآية الأولى..."
-                className="w-full rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 py-2 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 py-2 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#453327]">نص الآية الثانية</span>
+              <span className="text-xs font-medium text-[#43453b]">نص الآية الثانية</span>
               <textarea
                 rows={2}
                 value={verse2Text}
                 onChange={(e) => setVerse2Text(e.target.value)}
                 placeholder="اكتب الآية الثانية..."
-                className="w-full rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 py-2 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 py-2 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
           </div>
 
           <label className="block space-y-1">
-            <span className="text-xs font-medium text-[#453327]">الضابط الذهني للتمييز *</span>
+            <span className="text-xs font-medium text-[#43453b]">الضابط الذهني للتمييز *</span>
             <input
               type="text"
               value={mnemonic}
               onChange={(e) => setMnemonic(e.target.value)}
               placeholder="كيف تتذكر الفرق بين الموضعين؟"
-              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
             />
           </label>
 
@@ -256,13 +256,13 @@ export function MutashabihatView({
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="px-4 py-2 rounded-lg text-sm font-medium text-[#5f4c3d] hover:bg-[#ebdeca] cursor-pointer"
+              className="px-4 py-2 rounded-lg text-sm font-medium text-[#5f4c3d] hover:bg-[#e3dfd3] cursor-pointer"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg text-sm font-semibold bg-[#5a3825] text-white hover:bg-[#432819] cursor-pointer"
+              className="px-4 py-2 rounded-lg text-sm font-semibold bg-[#5b6b54] text-white hover:bg-[#4a5844] cursor-pointer"
             >
               حفظ المتشابه
             </button>
@@ -273,17 +273,17 @@ export function MutashabihatView({
       {/* Search & Filter Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[#715e4e] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#69665a] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="ابحث باسم السورة أو لفظ من الآية..."
-            className="w-full h-10 pr-9 pl-3 rounded-lg bg-[#fffbf4] border border-[#d1ba9a] text-sm text-[#2b1e16] placeholder:text-[#877666] focus:border-[#5a3825] focus:outline-none focus:ring-2 focus:ring-[#5a3825]/15"
+            className="w-full h-10 pr-9 pl-3 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-sm text-[#30332b] placeholder:text-[#7d7a6e] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
           />
         </div>
 
-        <div className="inline-flex items-center p-1 bg-[#e5d5bf] rounded-lg self-start">
+        <div className="inline-flex items-center p-1 bg-[#dcd9cc] rounded-lg self-start">
           {(
             [
               { id: 'all', label: `الكل (${items.length})` },
@@ -297,8 +297,8 @@ export function MutashabihatView({
               onClick={() => setFilter(tab.id)}
               className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
                 filter === tab.id
-                  ? 'bg-[#fffbf4] text-[#2b1e16] shadow-sm'
-                  : 'text-[#624e3f] hover:text-[#2b1e16]'
+                  ? 'bg-[#fffdf8] text-[#30332b] shadow-sm'
+                  : 'text-[#5a5a4e] hover:text-[#30332b]'
               }`}
             >
               {tab.label}
@@ -309,8 +309,8 @@ export function MutashabihatView({
 
       {/* Cards Grid */}
       {filtered.length === 0 ? (
-        <div className="bg-[#fffbf4] app-frame rounded-xl p-10 text-center space-y-3">
-          <p className="text-sm font-medium text-[#3f2e23]">
+        <div className="bg-[#fffdf8] app-frame rounded-xl p-10 text-center space-y-3">
+          <p className="text-sm font-medium text-[#3d4036]">
             لا توجد مواضع متشابهة مطابقة لخيار البحث الحالي.
           </p>
           <button
@@ -319,7 +319,7 @@ export function MutashabihatView({
               setQuery('');
               setFilter('all');
             }}
-            className="px-4 py-2 text-sm font-medium text-[#5a3825] bg-[#ece4d7] rounded-lg hover:bg-[#ddd0bf] cursor-pointer"
+            className="px-4 py-2 text-sm font-medium text-[#5b6b54] bg-[#ece4d7] rounded-lg hover:bg-[#ddd0bf] cursor-pointer"
           >
             إظهار الكل
           </button>
@@ -333,23 +333,23 @@ export function MutashabihatView({
             return (
               <article
                 key={item.id}
-                className={`bg-[#fffbf4] rounded-xl p-5 flex flex-col justify-between gap-5 transition-all ${
+                className={`bg-[#fffdf8] rounded-xl p-5 flex flex-col justify-between gap-5 transition-all ${
                   isMastered ? 'app-frame-done' : 'app-frame'
                 }`}
               >
                 <div className="space-y-4">
                   {/* Card Top */}
-                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#ece0ce]">
+                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-base font-bold text-[#2b1e16]">{item.title}</h2>
+                        <h2 className="text-base font-bold text-[#30332b]">{item.title}</h2>
                         {item.isCustom && (
                           <span className="text-[11px] font-medium text-[#704820]">
                             · إضافة شخصية
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-[#634f40]">{item.scope}</p>
+                      <p className="text-xs text-[#5c5b4f]">{item.scope}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -368,8 +368,8 @@ export function MutashabihatView({
                         onClick={() => onToggleMastered(item.id)}
                         className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                           isMastered
-                            ? 'bg-[#5a3825] text-white'
-                            : 'bg-[#ece0ce] text-[#3a2a20] border border-[#d1ba9a] hover:bg-[#dcc9b0]'
+                            ? 'bg-[#5b6b54] text-white'
+                            : 'bg-[#e5e2d6] text-[#383b31] border border-[#c5c0ae] hover:bg-[#d1ccbc]'
                         }`}
                       >
                         <Check className="w-3.5 h-3.5" />
@@ -383,13 +383,13 @@ export function MutashabihatView({
                     {item.verses.map((verse, idx) => (
                       <div key={idx} className="space-y-1">
                         <p className="text-xs font-semibold text-[#1f3b6e]">{verse.reference}</p>
-                        <p className="font-quran text-xl text-[#2b1e16] bg-[#f8f0e4] rounded-lg px-4 py-2.5">
+                        <p className="font-quran text-xl text-[#30332b] bg-[#f3f0e8] rounded-lg px-4 py-2.5">
                           {verse.segments.map((seg, sIdx) => {
                             if (seg.highlight && !isRevealed) {
                               return (
                                 <span
                                   key={sIdx}
-                                  className="inline-block mx-1 px-3 py-0.5 rounded bg-[#decbb3] text-[#695647] text-sm font-sans align-middle"
+                                  className="inline-block mx-1 px-3 py-0.5 rounded bg-[#d4cfbf] text-[#695647] text-sm font-sans align-middle"
                                 >
                                   [ موضع التمييز ]
                                 </span>
@@ -415,25 +415,25 @@ export function MutashabihatView({
                 </div>
 
                 {/* Mnemonic / Quiz Reveal */}
-                <div className="pt-3 border-t border-[#ece0ce]">
+                <div className="pt-3 border-t border-[#e5e2d6]">
                   {isRevealed ? (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#5a3825]">
+                        <span className="text-xs font-bold text-[#5b6b54]">
                           الضابط الذهني للتمييز
                         </span>
                         {mode === 'quiz' && (
                           <button
                             type="button"
                             onClick={() => handleToggleReveal(item.id)}
-                            className="inline-flex items-center gap-1 text-xs text-[#634f40] hover:text-[#2b1e16] cursor-pointer"
+                            className="inline-flex items-center gap-1 text-xs text-[#5c5b4f] hover:text-[#30332b] cursor-pointer"
                           >
                             <EyeOff className="w-3.5 h-3.5" />
                             <span>إخفاء</span>
                           </button>
                         )}
                       </div>
-                      <p className="text-sm text-[#3f2e23] leading-relaxed">{item.mnemonic}</p>
+                      <p className="text-sm text-[#3d4036] leading-relaxed">{item.mnemonic}</p>
                     </div>
                   ) : (
                     <button

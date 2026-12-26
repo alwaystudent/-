@@ -217,11 +217,11 @@ export function ControlPanelView({
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="pb-4 border-b border-[#ddcab1] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="pb-4 border-b border-[#d2cdbd] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <p className="text-xs font-bold text-[#8a5e2c]">إعدادات الخطة والتخصيص الكامل</p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#2b1e16]">لوحة التحكم</h1>
-          <p className="text-sm text-[#624e3f]">
+          <p className="text-xs font-bold text-[#7a6544]">إعدادات الخطة والتخصيص الكامل</p>
+          <h1 className="text-2xl font-bold tracking-tight text-[#30332b]">لوحة التحكم</h1>
+          <p className="text-sm text-[#5a5a4e]">
             أضف خططاً متعددة، سمِّ الخطة باسمك، عدّل المقدار المحفوظ والتكرارات والمواعيد اليومية، وتحكّم في الذاكرة.
           </p>
         </div>
@@ -243,7 +243,7 @@ export function ControlPanelView({
                 setIsExportingPdf(false);
               }
             }}
-            className="h-10 px-4 rounded-lg bg-[#f1e5d6] text-[#5a3825] text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#e1d0b6] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-10 px-4 rounded-lg bg-[#ebe7dd] text-[#5b6b54] text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#d7d3c5] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {isExportingPdf ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -256,7 +256,7 @@ export function ControlPanelView({
           <button
             type="button"
             onClick={onOpenShare}
-            className="h-10 px-4 rounded-lg bg-[#5a3825] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#432819] shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-10 px-4 rounded-lg bg-[#5b6b54] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#4a5844] shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Share2 className="w-4 h-4" />
             <span>مشاركة الخطة والإنجاز</span>
@@ -268,7 +268,7 @@ export function ControlPanelView({
         <div
           className={`rounded-xl px-4 py-3 text-sm font-medium flex items-center gap-2 border ${
             notice.type === 'ok'
-              ? 'bg-[#ede6d9] border-[#bfa88f] text-[#5a3825]'
+              ? 'bg-[#e7e6dc] border-[#bfa88f] text-[#5b6b54]'
               : 'bg-[#fbf1f1] border-[#e7c5c5] text-[#9c2f2f]'
           }`}
         >
@@ -296,17 +296,17 @@ export function ControlPanelView({
       {managerFormMode !== 'create' && (
         <>
           {/* 1. Plan Owner Identity & Start Date */}
-          <section className="bg-[#fffbf4] app-frame rounded-xl p-6 space-y-5">
-        <div className="pb-3 border-b border-[#ece0ce]">
-          <h2 className="text-base font-bold text-[#2b1e16]">1. تسمية الخطة باسم صاحبها</h2>
-          <p className="text-xs text-[#634f40] mt-0.5">
+          <section className="bg-[#fffdf8] app-frame rounded-xl p-6 space-y-5">
+        <div className="pb-3 border-b border-[#e5e2d6]">
+          <h2 className="text-base font-bold text-[#30332b]">1. تسمية الخطة باسم صاحبها</h2>
+          <p className="text-xs text-[#5c5b4f] mt-0.5">
             يظهر الاسم والعنوان في الصفحة الرئيسية وفي بطاقة المشاركة على المنصات الاجتماعية.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#423025]">اسم صاحب الخطة</span>
+            <span className="text-xs font-semibold text-[#3f4238]">اسم صاحب الخطة</span>
             <input
               type="text"
               value={state.settings.ownerName}
@@ -314,12 +314,12 @@ export function ControlPanelView({
                 onUpdateOwnerInfo(e.target.value, state.settings.customPlanTitle)
               }
               placeholder="مثال: عبدالله محمد"
-              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm text-[#2b1e16] focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none focus:ring-2 focus:ring-[#5a3825]/15"
+              className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm text-[#30332b] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
             />
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#423025]">عنوان مخصص للخطة (اختياري)</span>
+            <span className="text-xs font-semibold text-[#3f4238]">عنوان مخصص للخطة (اختياري)</span>
             <input
               type="text"
               value={state.settings.customPlanTitle}
@@ -327,7 +327,7 @@ export function ControlPanelView({
                 onUpdateOwnerInfo(state.settings.ownerName, e.target.value)
               }
               placeholder="خطة تثبيت وإتقان القرآن الكريم"
-              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm text-[#2b1e16] focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none focus:ring-2 focus:ring-[#5a3825]/15"
+              className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm text-[#30332b] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
             />
           </label>
 
@@ -335,16 +335,16 @@ export function ControlPanelView({
             <div className="flex items-center justify-between">
               <label
                 htmlFor="cp-start-date"
-                className="text-xs font-semibold text-[#423025] inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[#3f4238] inline-flex items-center gap-1"
               >
-                <Calendar className="w-3.5 h-3.5 text-[#5a3825]" />
+                <Calendar className="w-3.5 h-3.5 text-[#5b6b54]" />
                 <span>تاريخ بداية الخطة</span>
               </label>
               {state.startDate && (
                 <button
                   type="button"
                   onClick={() => onSetStartDate('')}
-                  className="text-[11px] text-[#685546] hover:text-[#2b1e16] cursor-pointer"
+                  className="text-[11px] text-[#616054] hover:text-[#30332b] cursor-pointer"
                 >
                   إزالة
                 </button>
@@ -356,12 +356,12 @@ export function ControlPanelView({
                 type="date"
                 value={state.startDate}
                 onChange={(e) => onSetStartDate(e.target.value)}
-                className="flex-1 h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="flex-1 h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => onSetStartDate(getTodayISO())}
-                className="h-10 px-3 rounded-lg bg-[#ede6d9] text-[#5a3825] text-xs font-semibold whitespace-nowrap hover:bg-[#dfd3c1] cursor-pointer"
+                className="h-10 px-3 rounded-lg bg-[#e7e6dc] text-[#5b6b54] text-xs font-semibold whitespace-nowrap hover:bg-[#dfd3c1] cursor-pointer"
               >
                 اليوم
               </button>
@@ -380,11 +380,11 @@ export function ControlPanelView({
       {/* 2. Daily Sessions & Repetition Targets */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Daily Sessions */}
-        <section className="lg:col-span-6 bg-[#fffbf4] app-frame rounded-xl p-6 space-y-5">
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#ece0ce]">
+        <section className="lg:col-span-6 bg-[#fffdf8] app-frame rounded-xl p-6 space-y-5">
+          <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
             <div>
-              <h2 className="text-base font-bold text-[#2b1e16]">2. تعديل المواعيد اليومية</h2>
-              <p className="text-xs text-[#634f40] mt-0.5">
+              <h2 className="text-base font-bold text-[#30332b]">2. تعديل المواعيد اليومية</h2>
+              <p className="text-xs text-[#5c5b4f] mt-0.5">
                 فعّل أو عطّل أي موعد (يبقى موعد واحد على الأقل) وعدّل الأسماء والأوقات.
               </p>
             </div>
@@ -394,7 +394,7 @@ export function ControlPanelView({
                 onResetSessions();
                 showNotice('تمت استعادة المواعيد اليومية الافتراضية.');
               }}
-              className="text-xs font-medium text-[#634f40] hover:text-[#5a3825] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-xs font-medium text-[#5c5b4f] hover:text-[#5b6b54] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
               <span>استعادة الأصل</span>
@@ -409,12 +409,12 @@ export function ControlPanelView({
               return (
                 <div
                   key={key}
-                  className={`pb-4 border-b border-[#ece0ce] last:border-b-0 last:pb-0 space-y-3 ${
+                  className={`pb-4 border-b border-[#e5e2d6] last:border-b-0 last:pb-0 space-y-3 ${
                     cfg.enabled ? '' : 'opacity-65'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-bold text-[#2b1e16]">{cfg.title}</span>
+                    <span className="text-sm font-bold text-[#30332b]">{cfg.title}</span>
                     <button
                       type="button"
                       disabled={isOnlyEnabled}
@@ -423,7 +423,7 @@ export function ControlPanelView({
                       }
                       className={`h-8 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                         cfg.enabled
-                          ? 'bg-[#e7eadd] text-[#5a3825] hover:bg-[#ddd1bf]'
+                          ? 'bg-[#e8eee3] text-[#5b6b54] hover:bg-[#ddd1bf]'
                           : 'bg-[#ecddcb] text-[#695647] hover:bg-[#eae5dc]'
                       }`}
                     >
@@ -433,29 +433,29 @@ export function ControlPanelView({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <label className="block space-y-1">
-                      <span className="text-[11px] text-[#634f40]">اسم الموعد</span>
+                      <span className="text-[11px] text-[#5c5b4f]">اسم الموعد</span>
                       <input
                         type="text"
                         value={cfg.title}
                         onChange={(e) =>
                           onUpdateSessionConfig(key, { title: e.target.value })
                         }
-                        className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-2.5 text-xs focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                        className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                       />
                     </label>
                     <label className="block space-y-1">
-                      <span className="text-[11px] text-[#634f40]">الوقت المقترح</span>
+                      <span className="text-[11px] text-[#5c5b4f]">الوقت المقترح</span>
                       <input
                         type="text"
                         value={cfg.subtitle}
                         onChange={(e) =>
                           onUpdateSessionConfig(key, { subtitle: e.target.value })
                         }
-                        className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-2.5 text-xs focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                        className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                       />
                     </label>
                     <label className="block space-y-1">
-                      <span className="text-[11px] text-[#634f40]">صفحات الختم</span>
+                      <span className="text-[11px] text-[#5c5b4f]">صفحات الختم</span>
                       <input
                         type="number"
                         min={0}
@@ -469,7 +469,7 @@ export function ControlPanelView({
                             ),
                           })
                         }
-                        className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-2.5 text-xs tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                        className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                       />
                     </label>
                   </div>
@@ -480,11 +480,11 @@ export function ControlPanelView({
         </section>
 
         {/* Repetition Targets */}
-        <section className="lg:col-span-6 bg-[#fffbf4] app-frame rounded-xl p-6 space-y-5">
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#ece0ce]">
+        <section className="lg:col-span-6 bg-[#fffdf8] app-frame rounded-xl p-6 space-y-5">
+          <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
             <div>
-              <h2 className="text-base font-bold text-[#2b1e16]">3. تعديل عدد التكرارات</h2>
-              <p className="text-xs text-[#634f40] mt-0.5">
+              <h2 className="text-base font-bold text-[#30332b]">3. تعديل عدد التكرارات</h2>
+              <p className="text-xs text-[#5c5b4f] mt-0.5">
                 تتحدث عدادات جميع الأيام فوراً بناءً على الأعداد التي تحددها هنا.
               </p>
             </div>
@@ -494,22 +494,22 @@ export function ControlPanelView({
                 onResetTargets();
                 showNotice('تمت استعادة أعداد التكرار الافتراضية.');
               }}
-              className="text-xs font-medium text-[#634f40] hover:text-[#5a3825] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-xs font-medium text-[#5c5b4f] hover:text-[#5b6b54] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
               <span>استعادة الأصل</span>
             </button>
           </div>
 
-          <div className="divide-y divide-[#ece0ce]">
+          <div className="divide-y divide-[#e5e2d6]">
             {TARGET_FIELDS.map((field) => (
               <div
                 key={field.key}
                 className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-[#2b1e16]">{field.label}</p>
-                  <p className="text-xs text-[#685546]">{field.hint}</p>
+                  <p className="text-sm font-medium text-[#30332b]">{field.label}</p>
+                  <p className="text-xs text-[#616054]">{field.hint}</p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <input
@@ -524,9 +524,9 @@ export function ControlPanelView({
                       );
                       onUpdateTargets({ [field.key]: v });
                     }}
-                    className="w-20 h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-2.5 text-center text-sm font-semibold tabular-nums text-[#5a3825] focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                    className="w-20 h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-center text-sm font-semibold tabular-nums text-[#5b6b54] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                   />
-                  <span className="text-xs text-[#6d5a4b] w-7">مرة</span>
+                  <span className="text-xs text-[#656357] w-7">مرة</span>
                 </div>
               </div>
             ))}
@@ -535,13 +535,13 @@ export function ControlPanelView({
       </div>
 
       {/* 4. Edit Daily Memorized Portion (Verses & Pages) */}
-      <section className="bg-[#fffbf4] app-frame rounded-xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#ece0ce]">
+      <section className="bg-[#fffdf8] app-frame rounded-xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
           <div>
-            <h2 className="text-base font-bold text-[#2b1e16]">
+            <h2 className="text-base font-bold text-[#30332b]">
               4. تعديل المقدار المحفوظ اليومي (الآيات والصفحات)
             </h2>
-            <p className="text-xs text-[#634f40] mt-0.5 tabular-nums">
+            <p className="text-xs text-[#5c5b4f] mt-0.5 tabular-nums">
               اختر أي يوم لتخصيص سوره وآياته وصفحاته. عدد الأيام المعدّلة حالياً: {overriddenCount}
             </p>
           </div>
@@ -565,7 +565,7 @@ export function ControlPanelView({
                   onResetAllDayOverrides();
                   showNotice('تمت استعادة جدول الآيات الأصلي لجميع الأيام.');
                 }}
-                className="text-xs font-medium text-[#634f40] hover:text-[#9c2f2f] cursor-pointer"
+                className="text-xs font-medium text-[#5c5b4f] hover:text-[#9c2f2f] cursor-pointer"
               >
                 إرجاع الكل للأصل
               </button>
@@ -576,11 +576,11 @@ export function ControlPanelView({
         {/* Day Selector Dropdown + Quick Range Input */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <label className="block space-y-1">
-            <span className="text-xs font-semibold text-[#423025]">اختر اليوم للتعديل</span>
+            <span className="text-xs font-semibold text-[#3f4238]">اختر اليوم للتعديل</span>
             <select
               value={editingDay}
               onChange={(e) => setEditingDay(Number(e.target.value))}
-              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm font-medium focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm font-medium focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
             >
               {effectivePlanDays.map((d) => (
                 <option key={d.day} value={d.day}>
@@ -592,7 +592,7 @@ export function ControlPanelView({
           </label>
 
           <label className="block space-y-1">
-            <span className="text-xs font-semibold text-[#423025]">نطاق صفحات اليوم</span>
+            <span className="text-xs font-semibold text-[#3f4238]">نطاق صفحات اليوم</span>
             <input
               type="text"
               value={currentDayPlan.pageRange}
@@ -603,108 +603,108 @@ export function ControlPanelView({
                 })
               }
               placeholder={baseDayPlan.pageRange}
-              className="w-full h-10 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-sm tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+              className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
             />
           </label>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 pt-2">
           {/* Fajr */}
-          <div className="space-y-3 pt-3 border-t border-[#ece0ce]">
-            <h3 className="text-sm font-bold text-[#5a3825]">
+          <div className="space-y-3 pt-3 border-t border-[#e5e2d6]">
+            <h3 className="text-sm font-bold text-[#5b6b54]">
               {state.settings.sessions.fajr.title}
             </h3>
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#634f40]">المقدار الجديد</span>
+              <span className="text-[11px] font-medium text-[#5c5b4f]">المقدار الجديد</span>
               <input
                 type="text"
                 value={currentDayPlan.sessions.fajr.newText}
                 onChange={(e) =>
                   updateDaySessionField('fajr', 'newText', e.target.value)
                 }
-                className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-xs focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#634f40]">مراجعة الأمس</span>
+              <span className="text-[11px] font-medium text-[#5c5b4f]">مراجعة الأمس</span>
               <input
                 type="text"
                 value={currentDayPlan.sessions.fajr.yesterdayText ?? ''}
                 onChange={(e) =>
                   updateDaySessionField('fajr', 'yesterdayText', e.target.value)
                 }
-                className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-xs focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
           </div>
 
           {/* Dhuhr */}
-          <div className="space-y-3 pt-3 border-t border-[#ece0ce]">
-            <h3 className="text-sm font-bold text-[#5a3825]">
+          <div className="space-y-3 pt-3 border-t border-[#e5e2d6]">
+            <h3 className="text-sm font-bold text-[#5b6b54]">
               {state.settings.sessions.dhuhr.title}
             </h3>
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#634f40]">المقدار الجديد</span>
+              <span className="text-[11px] font-medium text-[#5c5b4f]">المقدار الجديد</span>
               <input
                 type="text"
                 value={currentDayPlan.sessions.dhuhr.newText}
                 onChange={(e) =>
                   updateDaySessionField('dhuhr', 'newText', e.target.value)
                 }
-                className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-xs focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <div className="grid grid-cols-3 gap-2">
               <label className="col-span-2 block space-y-1">
-                <span className="text-[11px] font-medium text-[#634f40]">المراجعة البعيدة</span>
+                <span className="text-[11px] font-medium text-[#5c5b4f]">المراجعة البعيدة</span>
                 <input
                   type="text"
                   value={currentDayPlan.sessions.dhuhr.farText ?? ''}
                   onChange={(e) =>
                     updateDaySessionField('dhuhr', 'farText', e.target.value)
                   }
-                  className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-xs focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                  className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[#634f40]">صفحاتها</span>
+                <span className="text-[11px] font-medium text-[#5c5b4f]">صفحاتها</span>
                 <input
                   type="text"
                   value={currentDayPlan.sessions.dhuhr.farPages ?? ''}
                   onChange={(e) =>
                     updateDaySessionField('dhuhr', 'farPages', e.target.value)
                   }
-                  className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-2.5 text-xs tabular-nums focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                  className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                 />
               </label>
             </div>
           </div>
 
           {/* Isha */}
-          <div className="space-y-3 pt-3 border-t border-[#ece0ce]">
-            <h3 className="text-sm font-bold text-[#5a3825]">
+          <div className="space-y-3 pt-3 border-t border-[#e5e2d6]">
+            <h3 className="text-sm font-bold text-[#5b6b54]">
               {state.settings.sessions.isha.title}
             </h3>
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#634f40]">المقدار الجديد</span>
+              <span className="text-[11px] font-medium text-[#5c5b4f]">المقدار الجديد</span>
               <input
                 type="text"
                 value={currentDayPlan.sessions.isha.newText}
                 onChange={(e) =>
                   updateDaySessionField('isha', 'newText', e.target.value)
                 }
-                className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-xs focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#634f40]">الربط القريب</span>
+              <span className="text-[11px] font-medium text-[#5c5b4f]">الربط القريب</span>
               <input
                 type="text"
                 value={currentDayPlan.sessions.isha.nearLinkText ?? ''}
                 onChange={(e) =>
                   updateDaySessionField('isha', 'nearLinkText', e.target.value)
                 }
-                className="w-full h-9 rounded-lg border border-[#d1ba9a] bg-[#fcf6ec] px-3 text-xs focus:bg-[#fffbf4] focus:border-[#5a3825] focus:outline-none"
+                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
           </div>
@@ -712,14 +712,14 @@ export function ControlPanelView({
       </section>
 
       {/* 5. Browser Memory (localStorage / sessionStorage RAM) & Backup / Delete */}
-      <section className="bg-[#fffbf4] app-frame-gold rounded-xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#ece0ce]">
+      <section className="bg-[#fffdf8] app-frame-gold rounded-xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
           <div>
-            <h2 className="text-base font-bold text-[#2b1e16] inline-flex items-center gap-2">
-              <HardDrive className="w-4 h-4 text-[#5a3825]" />
+            <h2 className="text-base font-bold text-[#30332b] inline-flex items-center gap-2">
+              <HardDrive className="w-4 h-4 text-[#5b6b54]" />
               <span>5. حفظ التقدم في الذاكرة وحذفها</span>
             </h2>
-            <p className="text-xs text-[#634f40] mt-0.5 tabular-nums">
+            <p className="text-xs text-[#5c5b4f] mt-0.5 tabular-nums">
               المساحة المستخدمة حالياً: {formatBytes(storageBytes)}
               {formattedTime ? ` · آخر حفظ الساعة ${formattedTime}` : ''}
             </p>
@@ -735,7 +735,7 @@ export function ControlPanelView({
                   : 'تم حفظ التقدم في الذاكرة المحلية الدائمة.'
               );
             }}
-            className="h-9 px-3.5 rounded-lg bg-[#ede6d9] text-[#5a3825] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#ddd0bf] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-9 px-3.5 rounded-lg bg-[#e7e6dc] text-[#5b6b54] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#ddd0bf] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             <span>حفظ التقدم الآن</span>
@@ -752,19 +752,19 @@ export function ControlPanelView({
             }}
             className={`text-right p-4 rounded-xl border transition-colors cursor-pointer space-y-1 ${
               state.settings.storageMode === 'local'
-                ? 'border-[#5a3825] bg-[#efeae0]'
-                : 'border-[#ddcab1] bg-[#fffbf4] hover:bg-[#f8f0e4]'
+                ? 'border-[#5b6b54] bg-[#efeae0]'
+                : 'border-[#d2cdbd] bg-[#fffdf8] hover:bg-[#f3f0e8]'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-bold text-[#2b1e16]">
+              <span className="text-sm font-bold text-[#30332b]">
                 الذاكرة المحلية الدائمة (موصى به)
               </span>
               {state.settings.storageMode === 'local' && (
-                <span className="text-xs font-semibold text-[#5a3825]">مفعّل</span>
+                <span className="text-xs font-semibold text-[#5b6b54]">مفعّل</span>
               )}
             </div>
-            <p className="text-xs text-[#634f40]">
+            <p className="text-xs text-[#5c5b4f]">
               يبقى تقدمك وإعداداتك محفوظة على جهازك حتى بعد إغلاق المتصفح.
             </p>
           </button>
@@ -777,19 +777,19 @@ export function ControlPanelView({
             }}
             className={`text-right p-4 rounded-xl border transition-colors cursor-pointer space-y-1 ${
               state.settings.storageMode === 'session'
-                ? 'border-[#a37039] bg-[#f9f0e1]'
-                : 'border-[#ddcab1] bg-[#fffbf4] hover:bg-[#f8f0e4]'
+                ? 'border-[#8d7550] bg-[#f4f1e9]'
+                : 'border-[#d2cdbd] bg-[#fffdf8] hover:bg-[#f3f0e8]'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-bold text-[#2b1e16]">
+              <span className="text-sm font-bold text-[#30332b]">
                 الذاكرة العشوائية المؤقتة (Session RAM)
               </span>
               {state.settings.storageMode === 'session' && (
-                <span className="text-xs font-semibold text-[#8a5e2c]">مفعّل</span>
+                <span className="text-xs font-semibold text-[#7a6544]">مفعّل</span>
               )}
             </div>
-            <p className="text-xs text-[#634f40]">
+            <p className="text-xs text-[#5c5b4f]">
               تُحفظ البيانات مؤقتاً في ذاكرة الجلسة وتُمحى تلقائياً عند إغلاق الصفحة.
             </p>
           </button>
@@ -800,7 +800,7 @@ export function ControlPanelView({
           <button
             type="button"
             onClick={handleExport}
-            className="h-10 px-4 rounded-lg bg-[#5a3825] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#432819] cursor-pointer"
+            className="h-10 px-4 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#4a5844] cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>تصدير نسخة احتياطية (JSON)</span>
@@ -809,7 +809,7 @@ export function ControlPanelView({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="h-10 px-4 rounded-lg bg-[#ece0ce] border border-[#d1ba9a] text-[#392920] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#dcc9b0] cursor-pointer"
+            className="h-10 px-4 rounded-lg bg-[#e5e2d6] border border-[#c5c0ae] text-[#373a30] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#d1ccbc] cursor-pointer"
           >
             <Upload className="w-4 h-4" />
             <span>استيراد نسخة احتياطية</span>
@@ -825,7 +825,7 @@ export function ControlPanelView({
           <button
             type="button"
             onClick={() => setConfirmMode('progress')}
-            className="h-10 px-4 rounded-lg bg-[#f6ecd9] border border-[#e2c89e] text-[#744b22] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#ecd7b3] cursor-pointer"
+            className="h-10 px-4 rounded-lg bg-[#f0ede2] border border-[#e2c89e] text-[#69563a] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#ecd7b3] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>حذف سجل التقدم فقط</span>
@@ -853,7 +853,7 @@ export function ControlPanelView({
               <button
                 type="button"
                 onClick={() => setConfirmMode('none')}
-                className="h-8 px-3 rounded-md text-xs font-medium bg-[#fffbf4] border border-[#d1ba9a] text-[#453327] cursor-pointer"
+                className="h-8 px-3 rounded-md text-xs font-medium bg-[#fffdf8] border border-[#c5c0ae] text-[#43453b] cursor-pointer"
               >
                 إلغاء
               </button>

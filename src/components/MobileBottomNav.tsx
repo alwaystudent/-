@@ -30,9 +30,9 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="التنقل السريع على الجوال"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffbf4]/98 backdrop-blur-md border-t border-[#ddcab1] shadow-[0_-2px_12px_rgba(67,40,25,0.08)] pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8]/98 backdrop-blur-md border-t border-[#d2cdbd] shadow-[0_-2px_12px_rgba(78,92,72,0.06)] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="grid grid-cols-4 h-15 w-full max-w-full">
+      <div className="grid grid-cols-4 h-13 w-full max-w-full">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -41,14 +41,14 @@ export function MobileBottomNav({
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors cursor-pointer relative ${
-                isActive ? 'text-[#5a3825] font-bold' : 'text-[#634f40] font-medium'
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors cursor-pointer relative ${
+                isActive ? 'text-[#5b6b54] font-bold' : 'text-[#5c5b4f] font-medium'
               }`}
             >
               {isActive && (
-                <span className="absolute top-0 inset-x-4 h-[2.5px] rounded-b-full bg-[#b8844c]" />
+                <span className="absolute top-0 inset-x-5 h-[2px] rounded-b-full bg-[#a88c62]" />
               )}
-              <Icon className={`w-5 h-5 ${isActive ? 'text-[#5a3825]' : 'text-[#715e4e]'}`} />
+              <Icon className={`w-4 h-4 ${isActive ? 'text-[#5b6b54]' : 'text-[#69665a]'}`} />
               <span className="whitespace-nowrap leading-none">{item.label}</span>
             </button>
           );

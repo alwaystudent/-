@@ -6,15 +6,15 @@
 }
 
 :root {
-  --app-canvas: #f3eadc;
-  --app-surface: #fffbf4;
-  --app-border: #decfae;
-  --app-primary: #5a3825;
-  --app-primary-hover: #432819;
-  --app-gold: #b8844c;
-  --app-gold-deep: #8a5e2c;
-  --app-gold-soft: #f8efdf;
-  --app-sage: #4f6349;
+  --app-canvas: #f5f3ee;
+  --app-surface: #fffdf8;
+  --app-border: #d3cebe;
+  --app-primary: #5b6b54;
+  --app-primary-hover: #4a5844;
+  --app-gold: #a88c62;
+  --app-gold-deep: #7a6544;
+  --app-gold-soft: #f1ede1;
+  --app-sage: #587051;
 }
 
 @layer base {
@@ -30,15 +30,15 @@
     width: 100%;
     max-width: 100%;
     overflow-x: clip;
-    background-color: #f3eadc;
-    color: #2b1e16;
-    /* Serene warm earthy sandstone gradient with subtle arched Islamic lattice (no stars) */
+    background-color: #f5f3ee;
+    color: #30332b;
+    /* Calm misty sage-olive and warm alabaster gradient with whisper-soft lattice (no stars) */
     background-image:
-      radial-gradient(ellipse 72% 52% at 88% 4%, rgba(184, 132, 76, 0.14) 0%, transparent 62%),
-      radial-gradient(ellipse 68% 58% at 10% 90%, rgba(90, 56, 37, 0.10) 0%, transparent 62%),
-      radial-gradient(ellipse 52% 42% at 18% 12%, rgba(79, 99, 73, 0.08) 0%, transparent 65%),
-      radial-gradient(circle at 50% 42%, rgba(255, 251, 244, 0.58) 0%, transparent 72%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke-linejoin='round'%3E%3Cpath d='M0 40 C20 16 60 16 80 40' stroke='%238a5e2c' stroke-width='0.75' opacity='0.09'/%3E%3Cpath d='M0 80 C20 56 60 56 80 80' stroke='%238a5e2c' stroke-width='0.75' opacity='0.09'/%3E%3Cpath d='M-40 60 C-20 36 20 36 40 60 C60 36 100 36 120 60' stroke='%235a3825' stroke-width='0.65' opacity='0.065'/%3E%3Cpath d='M-40 20 C-20 -4 20 -4 40 20 C60 -4 100 -4 120 20' stroke='%235a3825' stroke-width='0.65' opacity='0.065'/%3E%3Ccircle cx='40' cy='40' r='2.2' fill='%23b8844c' opacity='0.11'/%3E%3Ccircle cx='0' cy='0' r='2' fill='%23b8844c' opacity='0.09'/%3E%3Ccircle cx='80' cy='0' r='2' fill='%23b8844c' opacity='0.09'/%3E%3C/g%3E%3C/svg%3E");
+      radial-gradient(ellipse 74% 56% at 88% 4%, rgba(168, 140, 98, 0.07) 0%, transparent 65%),
+      radial-gradient(ellipse 70% 60% at 8% 92%, rgba(91, 107, 84, 0.08) 0%, transparent 65%),
+      radial-gradient(ellipse 58% 48% at 18% 14%, rgba(88, 112, 81, 0.065) 0%, transparent 68%),
+      radial-gradient(circle at 50% 42%, rgba(255, 253, 248, 0.72) 0%, transparent 74%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke-linejoin='round'%3E%3Cpath d='M0 40 C20 16 60 16 80 40' stroke='%237a6544' stroke-width='0.65' opacity='0.055'/%3E%3Cpath d='M0 80 C20 56 60 56 80 80' stroke='%237a6544' stroke-width='0.65' opacity='0.055'/%3E%3Cpath d='M-40 60 C-20 36 20 36 40 60 C60 36 100 36 120 60' stroke='%235b6b54' stroke-width='0.55' opacity='0.045'/%3E%3Cpath d='M-40 20 C-20 -4 20 -4 40 20 C60 -4 100 -4 120 20' stroke='%235b6b54' stroke-width='0.55' opacity='0.045'/%3E%3Ccircle cx='40' cy='40' r='2' fill='%23a88c62' opacity='0.075'/%3E%3Ccircle cx='0' cy='0' r='1.8' fill='%23a88c62' opacity='0.06'/%3E%3Ccircle cx='80' cy='0' r='1.8' fill='%23a88c62' opacity='0.06'/%3E%3C/g%3E%3C/svg%3E");
     background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat;
     background-attachment: fixed, fixed, fixed, fixed, scroll;
   }
@@ -67,9 +67,9 @@
   background: linear-gradient(
     to left,
     transparent,
-    rgba(184, 132, 76, 0.48),
-    rgba(90, 56, 37, 0.28),
-    rgba(184, 132, 76, 0.48),
+    rgba(168, 140, 98, 0.48),
+    rgba(91,107,84, 0.28),
+    rgba(168, 140, 98, 0.48),
     transparent
   );
 }
@@ -77,43 +77,43 @@
 /* Unified elevated frames with warm earthy gradients and soft depth */
 @layer components {
   .app-frame {
-    border: 1px solid rgba(90, 56, 37, 0.11);
-    border-top: 3px solid #5a3825;
+    border: 1px solid rgba(91, 107, 84, 0.1);
+    border-top: 2.5px solid #6e7e67;
     box-shadow:
-      0 2px 6px -1px rgba(67, 40, 25, 0.08),
-      0 12px 26px -10px rgba(67, 40, 25, 0.18);
+      0 2px 6px -1px rgba(78, 92, 72, 0.045),
+      0 10px 22px -10px rgba(78, 92, 72, 0.11);
   }
 
   .app-frame-gold {
-    border: 1px solid rgba(184, 132, 76, 0.22);
-    border-top: 3px solid #b8844c;
+    border: 1px solid rgba(168, 140, 98, 0.2);
+    border-top: 2.5px solid #b59d77;
     box-shadow:
-      0 2px 6px -1px rgba(138, 94, 44, 0.09),
-      0 12px 26px -10px rgba(67, 40, 25, 0.16);
+      0 2px 6px -1px rgba(122, 101, 68, 0.055),
+      0 10px 22px -10px rgba(78, 92, 72, 0.1);
   }
 
   .app-frame-done {
-    border: 1px solid rgba(79, 99, 73, 0.18);
-    border-top: 3px solid #4f6349;
+    border: 1px solid rgba(88, 112, 81, 0.16);
+    border-top: 2.5px solid #698062;
     box-shadow:
-      0 2px 6px -1px rgba(56, 70, 51, 0.09),
-      0 12px 26px -10px rgba(67, 40, 25, 0.18);
+      0 2px 6px -1px rgba(72, 92, 66, 0.055),
+      0 10px 22px -10px rgba(78, 92, 72, 0.11);
   }
 
   .app-frame-hero {
-    border: 1px solid rgba(216, 178, 121, 0.28);
-    border-top: 3.5px solid #d8b279;
+    border: 1px solid rgba(216, 198, 158, 0.26);
+    border-top: 3px solid #cbb994;
     box-shadow:
-      0 6px 16px -4px rgba(44, 26, 16, 0.24),
-      0 18px 36px -14px rgba(44, 26, 16, 0.34);
+      0 4px 14px -4px rgba(64, 76, 59, 0.16),
+      0 14px 28px -14px rgba(64, 76, 59, 0.22);
   }
 
   .app-frame-subtle {
-    border: 1px solid rgba(90, 56, 37, 0.095);
-    border-top: 2.5px solid #6c442b;
+    border: 1px solid rgba(91, 107, 84, 0.085);
+    border-top: 2px solid #82917b;
     box-shadow:
-      0 2px 5px -1px rgba(67, 40, 25, 0.07),
-      0 8px 18px -8px rgba(67, 40, 25, 0.15);
+      0 1px 4px -1px rgba(78, 92, 72, 0.045),
+      0 6px 16px -8px rgba(78, 92, 72, 0.09);
   }
 
   .app-frame-interactive {
@@ -121,27 +121,27 @@
   }
 
   .app-frame-interactive:hover {
-    border-color: rgba(90, 56, 37, 0.2);
+    border-color: rgba(91, 107, 84, 0.18);
     box-shadow:
-      0 4px 10px -2px rgba(67, 40, 25, 0.11),
-      0 16px 30px -12px rgba(67, 40, 25, 0.24);
+      0 4px 10px -2px rgba(78, 92, 72, 0.06),
+      0 14px 24px -12px rgba(78, 92, 72, 0.16);
     transform: translateY(-1px);
   }
 
   .app-frame-accent-blue {
-    border: 1px solid rgba(63, 93, 107, 0.14);
-    border-top: 3px solid #3f5d6b;
+    border: 1px solid rgba(63, 93, 107, 0.12);
+    border-top: 2.5px solid #55727f;
     box-shadow:
-      0 2px 6px -1px rgba(63, 93, 107, 0.09),
-      0 12px 26px -10px rgba(67, 40, 25, 0.16);
+      0 2px 6px -1px rgba(63, 93, 107, 0.055),
+      0 10px 22px -10px rgba(78, 92, 72, 0.1);
   }
 
   .app-frame-accent-burgundy {
-    border: 1px solid rgba(128, 63, 52, 0.14);
-    border-top: 3px solid #803f34;
+    border: 1px solid rgba(128, 63, 52, 0.12);
+    border-top: 2.5px solid #965d53;
     box-shadow:
-      0 2px 6px -1px rgba(128, 63, 52, 0.09),
-      0 12px 26px -10px rgba(67, 40, 25, 0.16);
+      0 2px 6px -1px rgba(128, 63, 52, 0.055),
+      0 10px 22px -10px rgba(78, 92, 72, 0.1);
   }
 }
 
