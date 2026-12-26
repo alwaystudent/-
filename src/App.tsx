@@ -9,10 +9,12 @@ import { MushafView } from './components/MushafView';
 import { MutashabihatView } from './components/MutashabihatView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PlanSwitcherBar } from './components/PlanSwitcherBar';
+import { QuranVirtueBanner } from './components/QuranVirtueBanner';
 import { RecitationTestView } from './components/RecitationTestView';
 import { ScheduleView } from './components/ScheduleView';
 import { ShareModal } from './components/ShareModal';
 import { Sidebar } from './components/Sidebar';
+import { SplashScreen } from './components/SplashScreen';
 import { StatsView } from './components/StatsView';
 import { TodayView } from './components/TodayView';
 import { APP_INFO } from './config/appInfo';
@@ -213,6 +215,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip flex text-[#1c2420]">
+      <SplashScreen />
       {/* Right-Hand RTL Sidebar (persistent on desktop, drawer on mobile) */}
       <Sidebar
         activeTab={activeTab}
@@ -243,6 +246,18 @@ export default function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('today')}
+              aria-label={APP_INFO.name}
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden border border-[#d8be82] bg-[#0a4938] shadow-xs shrink-0 cursor-pointer hover:brightness-105 transition"
+            >
+              <img
+                src="/logo.png"
+                alt={APP_INFO.name}
+                className="w-full h-full object-cover"
+              />
+            </button>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-[#1c2420] truncate leading-tight">
                 {currentMeta.title}
@@ -258,12 +273,15 @@ export default function App() {
           </div>
         </header>
 
+        {/* Simple Islamic-framed Quran verse / hadith below top bar */}
+        {!isMushafTab && <QuranVirtueBanner />}
+
         {/* Main Content */}
         <main
           className={
             isMushafTab
               ? 'flex-1 w-full max-w-full min-w-0 px-2 sm:px-3 py-2 sm:py-2.5 flex flex-col'
-              : 'flex-1 w-full max-w-[1080px] min-w-0 mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 pb-24 lg:py-8 space-y-6'
+              : 'flex-1 w-full max-w-[1080px] min-w-0 mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 pb-24 lg:pt-5 lg:pb-8 space-y-6'
           }
         >
         {isMushafTab && (

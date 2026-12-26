@@ -76,7 +76,7 @@ export function AboutView({
       <section className="bg-gradient-to-l from-[#0d4234] via-[#124e3e] to-[#0a3428] app-frame-hero rounded-2xl p-6 sm:p-8 text-[#fcf7e8]">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
           <img
-            src="/icon.svg"
+            src="/logo.png"
             alt={APP_INFO.name}
             className="w-20 h-20 rounded-2xl border-2 border-[#e3c378]/60 shadow-md shrink-0"
           />

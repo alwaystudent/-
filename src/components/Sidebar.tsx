@@ -112,9 +112,9 @@ export function Sidebar({
           className="flex items-center gap-3 min-w-0 text-right cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3c378] rounded-lg"
         >
           <img
-            src="/icon.svg"
+            src="/logo.png"
             alt={APP_INFO.name}
-            className="w-10 h-10 rounded-xl border border-[#e3c378]/45 shrink-0 shadow-sm"
+            className="w-10 h-10 rounded-xl border border-[#e3c378]/55 object-cover shrink-0 shadow-sm bg-[#0a4938]"
           />
           <div className="min-w-0">
             <p className="text-sm font-bold text-[#fcf7e8] truncate leading-tight">
