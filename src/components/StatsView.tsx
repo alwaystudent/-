@@ -17,6 +17,7 @@ import {
   SessionKey,
 } from '../types/plan';
 import { PlanSummaryItem } from './PlansManagerSection';
+import { formatSessionScheduleSummary } from '../utils/sessionSchedule';
 
 interface StatsViewProps {
   planDays: DayPlan[];
@@ -75,11 +76,10 @@ export function StatsView({
 
   // Per-session breakdown, total repetitions, partial days & active streak
   const analytics = useMemo(() => {
-    const sessionCounts: Record<SessionKey, number> = {
-      fajr: 0,
-      dhuhr: 0,
-      isha: 0,
-    };
+    const sessionCounts: Record<SessionKey, number> = {};
+    for (const k of activeSessionKeys) {
+      sessionCounts[k] = 0;
+    }
     let totalRepeats = 0;
     let partialDays = 0;
     let currentStreak = 0;
@@ -343,26 +343,31 @@ export function StatsView({
             </p>
           </div>
           <div className="space-y-4">
-            {activeSessionKeys.map((key) => {
+            {activeSessionKeys.map((key, idx) => {
               const cfg = settings.sessions[key];
-              const count = analytics.sessionCounts[key];
+              if (!cfg) return null;
+              const count = analytics.sessionCounts[key] ?? 0;
               const pct =
                 stats.totalDays > 0 ? Math.round((count / stats.totalDays) * 100) : 0;
-              const barColor =
-                key === 'fajr'
-                  ? 'bg-[#5b6b54]'
-                  : key === 'dhuhr'
-                    ? 'bg-[#3f5d6b]'
-                    : 'bg-[#803f34]';
+              const palette = [
+                'bg-[#5b6b54]',
+                'bg-[#3f5d6b]',
+                'bg-[#803f34]',
+                'bg-[#8d7550]',
+                'bg-[#587051]',
+                'bg-[#646f78]',
+              ];
+              const barColor = palette[idx % palette.length];
 
               return (
                 <div key={key} className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-[#30332b] truncate">
                       {cfg.title}
-                      {cfg.subtitle && (
-                        <span className="font-normal text-[#656357]"> · {cfg.subtitle}</span>
-                      )}
+                      <span className="font-normal text-[#656357] tabular-nums">
+                        {' '}
+                        · {formatSessionScheduleSummary(cfg, key)}
+                      </span>
                     </span>
                     <span className="font-bold text-[#5b6b54] tabular-nums shrink-0">
                       {count}/{stats.totalDays} ({pct}%)

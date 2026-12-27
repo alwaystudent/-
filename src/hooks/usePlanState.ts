@@ -21,6 +21,14 @@ import {
   SessionSteps,
   StorageMode,
 } from '../types/plan';
+import {
+  ALL_DAYS,
+  DEFAULT_SESSION_SCHEDULE,
+  generateSessionId,
+  normalizeSessionDays,
+  normalizeSessionTime,
+  suggestNewSessionMeta,
+} from '../utils/sessionSchedule';
 
 const STORAGE_KEY_V2 = 'quran_tikrar_plans_v2';
 const LEGACY_STORAGE_KEY_V1 = 'quran_tikrar_plan_v1';
@@ -63,6 +71,10 @@ export const DEFAULT_SETTINGS: PlanSettings = {
       short: SESSION_LABELS.fajr.short,
       enabled: true,
       khatmahPages: SESSION_LABELS.fajr.khatmahPages,
+      time: DEFAULT_SESSION_SCHEDULE.fajr.time,
+      days: [...ALL_DAYS],
+      repeatWeekly: true,
+      reminderEnabled: true,
     },
     dhuhr: {
       title: SESSION_LABELS.dhuhr.title,
@@ -70,6 +82,10 @@ export const DEFAULT_SETTINGS: PlanSettings = {
       short: SESSION_LABELS.dhuhr.short,
       enabled: true,
       khatmahPages: SESSION_LABELS.dhuhr.khatmahPages,
+      time: DEFAULT_SESSION_SCHEDULE.dhuhr.time,
+      days: [...ALL_DAYS],
+      repeatWeekly: true,
+      reminderEnabled: true,
     },
     isha: {
       title: SESSION_LABELS.isha.title,
@@ -77,9 +93,15 @@ export const DEFAULT_SETTINGS: PlanSettings = {
       short: SESSION_LABELS.isha.short,
       enabled: true,
       khatmahPages: SESSION_LABELS.isha.khatmahPages,
+      time: DEFAULT_SESSION_SCHEDULE.isha.time,
+      days: [...ALL_DAYS],
+      repeatWeekly: true,
+      reminderEnabled: true,
     },
   },
   storageMode: 'local',
+  reminderSoundEnabled: true,
+  browserNotificationsEnabled: false,
 };
 
 function generatePlanId(): string {
@@ -102,14 +124,20 @@ function createEmptySteps(
   };
 }
 
-function createEmptyDayProgress(day: number, targets?: RepetitionTargets): DayProgress {
+function createEmptyDayProgress(
+  day: number,
+  targets?: RepetitionTargets,
+  sessionKeys: SessionKey[] = ['fajr', 'dhuhr', 'isha']
+): DayProgress {
+  const completed: Record<SessionKey, boolean> = {};
+  const steps: Record<SessionKey, SessionSteps> = {};
+  for (const k of sessionKeys) {
+    completed[k] = false;
+    steps[k] = createEmptySteps(k, day, targets);
+  }
   return {
-    completed: { fajr: false, dhuhr: false, isha: false },
-    steps: {
-      fajr: createEmptySteps('fajr', day, targets),
-      dhuhr: createEmptySteps('dhuhr', day, targets),
-      isha: createEmptySteps('isha', day, targets),
-    },
+    completed,
+    steps,
     note: '',
   };
 }
@@ -191,26 +219,49 @@ function mergeSettings(
     nearLink: sanitizePositiveInt(incoming?.targets?.nearLink, DEFAULT_TARGETS.nearLink, 0, 10),
   };
 
-  const mergeSession = (key: SessionKey): SessionConfig => {
+  const mergeSingleSession = (
+    key: SessionKey,
+    inc: Partial<SessionConfig> | undefined
+  ): SessionConfig => {
     const def = DEFAULT_SETTINGS.sessions[key];
-    const inc = incoming?.sessions?.[key];
     return {
-      title: typeof inc?.title === 'string' && inc.title.trim() ? inc.title : def.title,
-      subtitle: typeof inc?.subtitle === 'string' ? inc.subtitle : def.subtitle,
-      short: typeof inc?.short === 'string' && inc.short.trim() ? inc.short : def.short,
+      title:
+        typeof inc?.title === 'string' && inc.title.trim()
+          ? inc.title
+          : (def?.title ?? 'موعد إضافي'),
+      subtitle:
+        typeof inc?.subtitle === 'string' ? inc.subtitle : (def?.subtitle ?? ''),
+      short:
+        typeof inc?.short === 'string' && inc.short.trim()
+          ? inc.short
+          : (def?.short ?? 'إضافي'),
       enabled: typeof inc?.enabled === 'boolean' ? inc.enabled : true,
-      khatmahPages: sanitizePositiveInt(inc?.khatmahPages, def.khatmahPages, 0, 604),
+      khatmahPages: sanitizePositiveInt(inc?.khatmahPages, def?.khatmahPages ?? 0, 0, 604),
+      time: normalizeSessionTime(inc?.time, key),
+      days: normalizeSessionDays(inc?.days),
+      repeatWeekly: typeof inc?.repeatWeekly === 'boolean' ? inc.repeatWeekly : true,
+      onceDate: typeof inc?.onceDate === 'string' ? inc.onceDate : '',
+      reminderEnabled:
+        typeof inc?.reminderEnabled === 'boolean' ? inc.reminderEnabled : true,
     };
   };
 
-  const sessions: Record<SessionKey, SessionConfig> = {
-    fajr: mergeSession('fajr'),
-    dhuhr: mergeSession('dhuhr'),
-    isha: mergeSession('isha'),
-  };
+  const incomingKeys =
+    incoming?.sessions && typeof incoming.sessions === 'object'
+      ? Object.keys(incoming.sessions)
+      : [];
+  const sessionKeys =
+    incomingKeys.length > 0 ? incomingKeys : ['fajr', 'dhuhr', 'isha'];
 
-  if (!sessions.fajr.enabled && !sessions.dhuhr.enabled && !sessions.isha.enabled) {
-    sessions.fajr.enabled = true;
+  const sessions: Record<SessionKey, SessionConfig> = {};
+  for (const key of sessionKeys) {
+    sessions[key] = mergeSingleSession(key, incoming?.sessions?.[key]);
+  }
+
+  const hasEnabled = Object.values(sessions).some((s) => s.enabled);
+  if (!hasEnabled) {
+    const firstKey = Object.keys(sessions)[0];
+    if (firstKey) sessions[firstKey].enabled = true;
   }
 
   return {
@@ -221,6 +272,14 @@ function mergeSettings(
     targets,
     sessions,
     storageMode: mode,
+    reminderSoundEnabled:
+      typeof incoming?.reminderSoundEnabled === 'boolean'
+        ? incoming.reminderSoundEnabled
+        : true,
+    browserNotificationsEnabled:
+      typeof incoming?.browserNotificationsEnabled === 'boolean'
+        ? incoming.browserNotificationsEnabled
+        : false,
   };
 }
 
@@ -250,18 +309,24 @@ function createSavedPlan(
       customPlanTitle: params?.customPlanTitle ?? '',
       scope,
       targets,
-      sessions: params?.sessions
-        ? {
-            fajr: { ...params.sessions.fajr },
-            dhuhr: { ...params.sessions.dhuhr },
-            isha: { ...params.sessions.isha },
-          }
-        : {
-            fajr: { ...DEFAULT_SETTINGS.sessions.fajr },
-            dhuhr: { ...DEFAULT_SETTINGS.sessions.dhuhr },
-            isha: { ...DEFAULT_SETTINGS.sessions.isha },
-          },
+      sessions: (() => {
+        const src = params?.sessions ?? DEFAULT_SETTINGS.sessions;
+        const cloned: Record<SessionKey, SessionConfig> = {};
+        for (const [k, v] of Object.entries(src)) {
+          cloned[k] = {
+            ...v,
+            time: normalizeSessionTime(v.time, k),
+            days: normalizeSessionDays(v.days),
+            repeatWeekly: v.repeatWeekly !== false,
+            onceDate: v.onceDate ?? '',
+            reminderEnabled: v.reminderEnabled !== false,
+          };
+        }
+        return cloned;
+      })(),
       storageMode: params?.storageMode ?? 'local',
+      reminderSoundEnabled: true,
+      browserNotificationsEnabled: false,
     },
     dayOverrides: {},
     days: createDefaultDays(dayCount, targets),
@@ -285,21 +350,29 @@ function mergeSavedPlan(
     settings.scope.mode === 'default' ? PLAN_DAYS.length : summary.estimatedDays;
   const maxDayIndex = Math.max(PLAN_DAYS.length, baseDayCount);
 
+  const sessionKeys = Object.keys(settings.sessions);
   const days: Record<number, DayProgress> = {};
   for (let dayNum = 1; dayNum <= maxDayIndex; dayNum++) {
     const incDay = incoming.days?.[dayNum];
-    const empty = createEmptyDayProgress(dayNum, settings.targets);
+    const empty = createEmptyDayProgress(dayNum, settings.targets, sessionKeys);
+    const completed: Record<SessionKey, boolean> = {};
+    const steps: Record<SessionKey, SessionSteps> = {};
+    const allKeys = new Set([
+      ...sessionKeys,
+      ...Object.keys(incDay?.completed ?? {}),
+      ...Object.keys(incDay?.steps ?? {}),
+    ]);
+    for (const k of allKeys) {
+      completed[k] = Boolean(incDay?.completed?.[k]);
+      steps[k] = {
+        ...createEmptySteps(k, dayNum, settings.targets),
+        ...(empty.steps[k] ?? {}),
+        ...(incDay?.steps?.[k] ?? {}),
+      };
+    }
     days[dayNum] = {
-      completed: {
-        fajr: Boolean(incDay?.completed?.fajr),
-        dhuhr: Boolean(incDay?.completed?.dhuhr),
-        isha: Boolean(incDay?.completed?.isha),
-      },
-      steps: {
-        fajr: { ...empty.steps.fajr, ...(incDay?.steps?.fajr ?? {}) },
-        dhuhr: { ...empty.steps.dhuhr, ...(incDay?.steps?.dhuhr ?? {}) },
-        isha: { ...empty.steps.isha, ...(incDay?.steps?.isha ?? {}) },
-      },
+      completed,
+      steps,
       note: typeof incDay?.note === 'string' ? incDay.note : '',
     };
   }
@@ -453,11 +526,10 @@ function loadStore(): PlansStore {
 }
 
 function computeActiveSessionKeys(settings: PlanSettings): SessionKey[] {
-  const keys: SessionKey[] = [];
-  if (settings.sessions.fajr.enabled) keys.push('fajr');
-  if (settings.sessions.dhuhr.enabled) keys.push('dhuhr');
-  if (settings.sessions.isha.enabled) keys.push('isha');
-  return keys.length > 0 ? keys : ['fajr'];
+  const allKeys = Object.keys(settings.sessions);
+  const enabled = allKeys.filter((k) => settings.sessions[k]?.enabled);
+  if (enabled.length > 0) return enabled;
+  return allKeys.length > 0 ? [allKeys[0]] : ['fajr'];
 }
 
 function computePlanSummaryQuick(plan: SavedPlan) {
@@ -548,6 +620,8 @@ export function usePlanState() {
       scope: PlanScopeConfig;
       startDate?: string;
       inheritSettings?: boolean;
+      targets?: RepetitionTargets;
+      sessions?: Record<SessionKey, SessionConfig>;
     }): string => {
       const newId = generatePlanId();
       setStore((prev) => {
@@ -559,8 +633,12 @@ export function usePlanState() {
           startDate: payload.startDate ?? '',
           scope: payload.scope,
           storageMode: prev.storageMode,
-          targets: payload.inheritSettings ? current.settings.targets : DEFAULT_TARGETS,
-          sessions: payload.inheritSettings ? current.settings.sessions : DEFAULT_SETTINGS.sessions,
+          targets:
+            payload.targets ??
+            (payload.inheritSettings ? current.settings.targets : DEFAULT_TARGETS),
+          sessions:
+            payload.sessions ??
+            (payload.inheritSettings ? current.settings.sessions : DEFAULT_SETTINGS.sessions),
         });
         return {
           ...prev,
@@ -740,15 +818,14 @@ export function usePlanState() {
   const updateSessionConfig = useCallback(
     (key: SessionKey, patch: Partial<SessionConfig>) => {
       updateActivePlan((p) => {
+        const existing = p.settings.sessions[key];
+        if (!existing) return p;
         const nextSessions = {
           ...p.settings.sessions,
-          [key]: { ...p.settings.sessions[key], ...patch },
+          [key]: { ...existing, ...patch },
         };
-        if (
-          !nextSessions.fajr.enabled &&
-          !nextSessions.dhuhr.enabled &&
-          !nextSessions.isha.enabled
-        ) {
+        const anyEnabled = Object.values(nextSessions).some((s) => s.enabled);
+        if (!anyEnabled) {
           return p;
         }
         return {
@@ -760,15 +837,85 @@ export function usePlanState() {
     [updateActivePlan]
   );
 
+  const addSession = useCallback(
+    (custom?: Partial<SessionConfig>): SessionKey => {
+      const newKey = generateSessionId();
+      updateActivePlan((p) => {
+        const meta = suggestNewSessionMeta(p.settings.sessions);
+        const nextSession: SessionConfig = {
+          title: custom?.title?.trim() || meta.title,
+          subtitle: custom?.subtitle ?? '',
+          short: custom?.short?.trim() || meta.short,
+          enabled: custom?.enabled !== false,
+          khatmahPages: custom?.khatmahPages ?? 0,
+          time: normalizeSessionTime(custom?.time ?? meta.time),
+          days: normalizeSessionDays(custom?.days),
+          repeatWeekly: custom?.repeatWeekly !== false,
+          onceDate: custom?.onceDate ?? '',
+          reminderEnabled: custom?.reminderEnabled !== false,
+        };
+        return {
+          ...p,
+          settings: {
+            ...p.settings,
+            sessions: {
+              ...p.settings.sessions,
+              [newKey]: nextSession,
+            },
+          },
+        };
+      });
+      return newKey;
+    },
+    [updateActivePlan]
+  );
+
+  const removeSession = useCallback(
+    (key: SessionKey) => {
+      updateActivePlan((p) => {
+        const allKeys = Object.keys(p.settings.sessions);
+        if (allKeys.length <= 1) return p;
+        const nextSessions = { ...p.settings.sessions };
+        delete nextSessions[key];
+        const anyEnabled = Object.values(nextSessions).some((s) => s.enabled);
+        if (!anyEnabled) {
+          const firstKey = Object.keys(nextSessions)[0];
+          if (firstKey) nextSessions[firstKey] = { ...nextSessions[firstKey], enabled: true };
+        }
+        return {
+          ...p,
+          settings: { ...p.settings, sessions: nextSessions },
+        };
+      });
+    },
+    [updateActivePlan]
+  );
+
+  const updateReminderSettings = useCallback(
+    (patch: {
+      reminderSoundEnabled?: boolean;
+      browserNotificationsEnabled?: boolean;
+    }) => {
+      updateActivePlan((p) => ({
+        ...p,
+        settings: {
+          ...p.settings,
+          ...patch,
+        },
+      }));
+    },
+    [updateActivePlan]
+  );
+
   const resetSessionsToDefault = useCallback(() => {
     updateActivePlan((p) => ({
       ...p,
       settings: {
         ...p.settings,
         sessions: {
-          fajr: { ...DEFAULT_SETTINGS.sessions.fajr },
-          dhuhr: { ...DEFAULT_SETTINGS.sessions.dhuhr },
-          isha: { ...DEFAULT_SETTINGS.sessions.isha },
+          fajr: { ...DEFAULT_SETTINGS.sessions.fajr, days: [...ALL_DAYS] },
+          dhuhr: { ...DEFAULT_SETTINGS.sessions.dhuhr, days: [...ALL_DAYS] },
+          isha: { ...DEFAULT_SETTINGS.sessions.isha, days: [...ALL_DAYS] },
         },
       },
     }));
@@ -803,9 +950,13 @@ export function usePlanState() {
     (day: number, session: SessionKey) => {
       updateActivePlan((p) => {
         const targets = p.settings.targets;
-        const current = p.days[day] ?? createEmptyDayProgress(day, targets);
+        const current =
+          p.days[day] ??
+          createEmptyDayProgress(day, targets, Object.keys(p.settings.sessions));
         const nextDone = !current.completed[session];
-        const nextSteps: SessionSteps = { ...current.steps[session] };
+        const nextSteps: SessionSteps = {
+          ...(current.steps[session] ?? createEmptySteps(session, day, targets)),
+        };
 
         if (nextDone) {
           nextSteps.listen = Math.max(nextSteps.listen, targets.listen);
@@ -850,8 +1001,11 @@ export function usePlanState() {
       const clamped = Math.max(0, Math.min(max, value));
       updateActivePlan((p) => {
         const targets = p.settings.targets;
-        const current = p.days[day] ?? createEmptyDayProgress(day, targets);
-        const nextSteps: SessionSteps = { ...current.steps[session], [field]: clamped };
+        const current =
+          p.days[day] ??
+          createEmptyDayProgress(day, targets, Object.keys(p.settings.sessions));
+        const baseSteps = current.steps[session] ?? createEmptySteps(session, day, targets);
+        const nextSteps: SessionSteps = { ...baseSteps, [field]: clamped };
 
         const isNewDone =
           nextSteps.listen >= targets.listen &&
@@ -863,7 +1017,9 @@ export function usePlanState() {
             ? day === 1 || (nextSteps.yesterday ?? 0) >= targets.yesterday
             : session === 'dhuhr'
               ? (nextSteps.far ?? 0) >= targets.far
-              : (nextSteps.nearLink ?? 0) >= targets.nearLink;
+              : session === 'isha'
+                ? (nextSteps.nearLink ?? 0) >= targets.nearLink
+                : true;
 
         return {
           ...p,
@@ -873,7 +1029,7 @@ export function usePlanState() {
               ...current,
               completed: {
                 ...current.completed,
-                [session]: isNewDone && isExtraDone ? true : current.completed[session],
+                [session]: isNewDone && isExtraDone ? true : Boolean(current.completed[session]),
               },
               steps: { ...current.steps, [session]: nextSteps },
             },
@@ -1126,14 +1282,22 @@ export function usePlanState() {
     return baseList.map((baseDay) => {
       const ov = activePlan.dayOverrides[baseDay.day];
       if (!ov) return baseDay;
+      const mergedSessions: DayPlan['sessions'] = { ...baseDay.sessions };
+      if (ov.sessions) {
+        for (const [k, sOv] of Object.entries(ov.sessions)) {
+          if (!sOv) continue;
+          const baseSession = baseDay.sessions[k] ?? {
+            newText: baseDay.pageRange
+              ? `مراجعة وتثبيت صفحات اليوم (${baseDay.pageRange})`
+              : '',
+          };
+          mergedSessions[k] = { ...baseSession, ...sOv };
+        }
+      }
       return {
         ...baseDay,
         pageRange: ov.pageRange ?? baseDay.pageRange,
-        sessions: {
-          fajr: { ...baseDay.sessions.fajr, ...(ov.sessions?.fajr ?? {}) },
-          dhuhr: { ...baseDay.sessions.dhuhr, ...(ov.sessions?.dhuhr ?? {}) },
-          isha: { ...baseDay.sessions.isha, ...(ov.sessions?.isha ?? {}) },
-        },
+        sessions: mergedSessions,
       };
     });
   }, [activePlan.settings.scope, activePlan.dayOverrides]);
@@ -1181,9 +1345,9 @@ export function usePlanState() {
       Boolean(activePlan.khatmahDays[k.day]?.done)
     ).length;
 
-    const fp = activePlan.settings.sessions.fajr.khatmahPages;
-    const ap = activePlan.settings.sessions.dhuhr.khatmahPages;
-    const ip = activePlan.settings.sessions.isha.khatmahPages;
+    const fp = activePlan.settings.sessions.fajr?.khatmahPages ?? 0;
+    const ap = activePlan.settings.sessions.dhuhr?.khatmahPages ?? 0;
+    const ip = activePlan.settings.sessions.isha?.khatmahPages ?? 0;
     const dailyKhatmahSum = fp + ap + ip || 46;
 
     const completedReadingPages = KHATMAH_DAYS.reduce((acc, k) => {
@@ -1257,6 +1421,9 @@ export function usePlanState() {
     updateTargets,
     resetTargetsToDefault,
     updateSessionConfig,
+    addSession,
+    removeSession,
+    updateReminderSettings,
     resetSessionsToDefault,
     updateDayOverride,
     resetDayOverride,

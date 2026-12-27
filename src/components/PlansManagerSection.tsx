@@ -127,7 +127,6 @@ export function PlansManagerSection({
   const [newStartDate, setNewStartDate] = useState(
     initialEditPlan ? initialEditPlan.startDate : ''
   );
-  const [inheritSettings, setInheritSettings] = useState(true);
   const [resetOnEdit, setResetOnEdit] = useState(false);
   const [draft, setDraft] = useState<PlanScopeConfig>(() =>
     initialEditPlan
@@ -159,7 +158,6 @@ export function PlansManagerSection({
     setNewTitle('');
     setNewOwner('');
     setNewStartDate('');
-    setInheritSettings(true);
     setResetOnEdit(false);
     setDraft({ ...INITIAL_DRAFT_SCOPE });
     updateFormMode('create');
@@ -202,7 +200,7 @@ export function PlansManagerSection({
       ownerName: newOwner.trim(),
       scope: draft,
       startDate: newStartDate,
-      inheritSettings,
+      inheritSettings: false,
     });
     onNotify(
       `تمت إضافة خطة «${finalTitle}» (${preview.totalPages} صفحة في ${preview.estimatedDays} يوماً) وتفعيلها.`
@@ -707,15 +705,9 @@ export function PlansManagerSection({
                 <span>إعادة تعيين سجل التقدم لهذه الخطة</span>
               </label>
             ) : (
-              <label className="inline-flex items-center gap-2 text-xs text-[#554134] cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={inheritSettings}
-                  onChange={(e) => setInheritSettings(e.target.checked)}
-                  className="w-4 h-4 rounded accent-[#5b6b54]"
-                />
-                <span>نسخ إعدادات التكرار والمواعيد من الخطة الحالية</span>
-              </label>
+              <span className="text-[11px] text-[#5c5b4f]">
+                تُنشأ الخطة بإعداداتها المستقلة الخاصة.
+              </span>
             )}
 
             <div className="flex items-center gap-2">

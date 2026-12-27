@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Bell,
   BookOpen,
   Check,
   ChevronLeft,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { DayPlan, DayProgress, PlanSettings, SessionKey, SessionSteps } from '../types/plan';
 import { formatPlanDate } from '../utils/dateUtils';
+import { formatSessionScheduleSummary, getDaySessionDetail } from '../utils/sessionSchedule';
 import { PortionToolMode, PortionToolsModal } from './PortionToolsModal';
 
 interface TodayViewProps {
@@ -53,6 +55,7 @@ interface TodayViewProps {
   onOpenMushaf: (page: number, options?: { source?: 'kfgqpc' | 'text'; showTafsir?: boolean }) => void;
   onOpenTest: () => void;
   onOpenKhatmah: () => void;
+  highlightedSessionKey?: SessionKey | null;
 }
 
 export function TodayView({
@@ -71,6 +74,7 @@ export function TodayView({
   onOpenMushaf,
   onOpenTest,
   onOpenKhatmah,
+  highlightedSessionKey = null,
 }: TodayViewProps) {
 
   const targets = settings.targets;
@@ -84,11 +88,12 @@ export function TodayView({
   } | null>(null);
 
   const openToolModal = (mode: PortionToolMode, sessionKey: SessionKey) => {
+    const meta = settings.sessions[sessionKey];
     setToolModal({
       mode,
       sessionKey,
-      sessionTitle: settings.sessions[sessionKey].title,
-      portionLabel: dayPlan.sessions[sessionKey].newText,
+      sessionTitle: meta?.title ?? sessionKey,
+      portionLabel: getDaySessionDetail(dayPlan, sessionKey).newText,
     });
   };
 
@@ -152,8 +157,8 @@ export function TodayView({
     }
 
     const sKey = nextIncompleteSessionKey;
-    const sMeta = settings.sessions[sKey];
-    const sDetail = dayPlan.sessions[sKey];
+    const sMeta = settings.sessions[sKey] ?? { title: sKey, subtitle: '', short: '', enabled: true, khatmahPages: 0 };
+    const sDetail = getDaySessionDetail(dayPlan, sKey);
     const sSteps = progress?.steps[sKey] ?? {
       listen: 0,
       tafsir: 0,
@@ -417,7 +422,8 @@ export function TodayView({
       <section className={`grid grid-cols-1 ${gridColsClass} gap-5 items-stretch`}>
         {activeSessionKeys.map((sessionKey, idx) => {
           const meta = settings.sessions[sessionKey];
-          const detail = dayPlan.sessions[sessionKey];
+          if (!meta) return null;
+          const detail = getDaySessionDetail(dayPlan, sessionKey);
           const done = Boolean(progress?.completed[sessionKey]);
           const steps = progress?.steps[sessionKey] ?? {
             listen: 0,
@@ -431,37 +437,48 @@ export function TodayView({
           const yesterdayMax = targets.yesterday;
 
           const isRecommended = guidedStep.targetSession === sessionKey && !done;
+          const isHighlighted = highlightedSessionKey === sessionKey;
+          const scheduleText = formatSessionScheduleSummary(meta, sessionKey);
+          const frameAccent =
+            idx % 4 === 1
+              ? 'app-frame-accent-blue'
+              : idx % 4 === 2
+                ? 'app-frame-accent-burgundy'
+                : idx % 4 === 3
+                  ? 'app-frame-gold'
+                  : 'app-frame';
 
           return (
             <article
               id={`session-card-${sessionKey}`}
               key={sessionKey}
               className={`bg-[#fffdf8] rounded-xl p-5 flex flex-col justify-between gap-5 transition-all ${
-                done
-                  ? 'app-frame-done'
-                  : isRecommended
-                    ? 'app-frame-gold ring-2 ring-[#a88c62]/40'
-                    : sessionKey === 'dhuhr'
-                      ? 'app-frame-accent-blue'
-                      : sessionKey === 'isha'
-                        ? 'app-frame-accent-burgundy'
-                        : 'app-frame'
+                isHighlighted
+                  ? 'app-frame-gold ring-2 ring-[#5b6b54] shadow-lg'
+                  : done
+                    ? 'app-frame-done'
+                    : isRecommended
+                      ? 'app-frame-gold ring-2 ring-[#a88c62]/40'
+                      : frameAccent
               }`}
             >
               <div className="space-y-5">
                 {/* Session Header */}
                 <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#e5e2d6]">
-                  <div className="space-y-0.5">
+                  <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-base font-bold text-[#30332b]">{meta.title}</h3>
-                      {meta.subtitle && (
-                        <span className="text-xs text-[#616054]">· {meta.subtitle}</span>
-                      )}
                       {isRecommended && (
                         <span className="px-2 py-0.5 rounded bg-[#ede5d2] text-[#5a4a33] text-[10px] font-bold">
                           ابدأ من هنا
                         </span>
                       )}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#616054] flex-wrap">
+                      {meta.reminderEnabled !== false && (
+                        <Bell className="w-3 h-3 text-[#a88c62] shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="tabular-nums">{scheduleText}</span>
                     </div>
                     <p className="text-xs text-[#5c5b4f]">
                       {done ? 'أُنجز هذا الموعد بحمد الله' : 'وجهان من الحفظ الجديد والمراجعة'}

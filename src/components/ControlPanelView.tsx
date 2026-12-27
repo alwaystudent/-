@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  BellRing,
   Calendar,
   Check,
   Download,
@@ -11,6 +12,8 @@ import {
   Share2,
   Trash2,
   Upload,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { PLAN_DAYS } from '../data/planData';
 import {
@@ -28,6 +31,8 @@ import type { PlanScopeConfig } from '../data/quranIndex';
 import { exportOrSharePlanPdf } from '../utils/planPdf';
 import { PlanSummaryItem, PlansManagerSection } from './PlansManagerSection';
 import { ScopeBuilderSection } from './ScopeBuilderSection';
+import { SessionScheduleEditor } from './SessionScheduleEditor';
+import { getDaySessionDetail } from '../utils/sessionSchedule';
 
 interface ControlPanelViewProps {
   store: PlansStore;
@@ -65,7 +70,15 @@ interface ControlPanelViewProps {
   onUpdateTargets: (patch: Partial<RepetitionTargets>) => void;
   onResetTargets: () => void;
   onUpdateSessionConfig: (key: SessionKey, patch: Partial<SessionConfig>) => void;
+  onAddSession: () => void;
+  onRemoveSession: (key: SessionKey) => void;
   onResetSessions: () => void;
+  onUpdateReminderSettings: (patch: {
+    reminderSoundEnabled?: boolean;
+    browserNotificationsEnabled?: boolean;
+  }) => void;
+  onTestReminder: () => void;
+  onToggleBrowserNotifications: () => void;
   onUpdateDayOverride: (day: number, override: DayPlanOverride) => void;
   onResetDayOverride: (day: number) => void;
   onResetAllDayOverrides: () => void;
@@ -76,8 +89,6 @@ interface ControlPanelViewProps {
   onResetAll: () => void;
   onOpenShare: () => void;
 }
-
-const SESSION_KEYS: SessionKey[] = ['fajr', 'dhuhr', 'isha'];
 
 const TARGET_FIELDS: {
   key: keyof RepetitionTargets;
@@ -116,7 +127,12 @@ export function ControlPanelView({
   onUpdateTargets,
   onResetTargets,
   onUpdateSessionConfig,
+  onAddSession,
+  onRemoveSession,
   onResetSessions,
+  onUpdateReminderSettings,
+  onTestReminder,
+  onToggleBrowserNotifications,
   onUpdateDayOverride,
   onResetDayOverride,
   onResetAllDayOverrides,
@@ -142,9 +158,9 @@ export function ControlPanelView({
   const hasOverride = Boolean(state.dayOverrides[editingDay]);
   const overriddenCount = Object.keys(state.dayOverrides).length;
 
-  const activeSessionCount = SESSION_KEYS.filter(
-    (k) => state.settings.sessions[k].enabled
-  ).length;
+  const sessionEntries = Object.entries(state.settings.sessions);
+  const soundOn = state.settings.reminderSoundEnabled !== false;
+  const browserNotifOn = Boolean(state.settings.browserNotificationsEnabled);
 
   const showNotice = (text: string, type: 'ok' | 'err' = 'ok') => {
     setNotice({ type, text });
@@ -379,20 +395,22 @@ export function ControlPanelView({
 
       {/* 2. Daily Sessions & Repetition Targets */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Daily Sessions */}
-        <section className="lg:col-span-6 bg-[#fffdf8] app-frame rounded-xl p-6 space-y-5">
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
+        {/* Daily Sessions, Schedule & Reminders */}
+        <section className="lg:col-span-7 bg-[#fffdf8] app-frame rounded-xl p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
             <div>
-              <h2 className="text-base font-bold text-[#30332b]">2. تعديل المواعيد اليومية</h2>
+              <h2 className="text-base font-bold text-[#30332b]">
+                2. الجلسات والمواعيد والتذكير ({sessionEntries.length})
+              </h2>
               <p className="text-xs text-[#5c5b4f] mt-0.5">
-                فعّل أو عطّل أي موعد (يبقى موعد واحد على الأقل) وعدّل الأسماء والأوقات.
+                اختر الوقت واليوم مع التكرار الأسبوعي، وأضف أكثر من ثلاث جلسات بحرية.
               </p>
             </div>
             <button
               type="button"
               onClick={() => {
                 onResetSessions();
-                showNotice('تمت استعادة المواعيد اليومية الافتراضية.');
+                showNotice('تمت استعادة الجلسات والمواعيد الافتراضية.');
               }}
               className="text-xs font-medium text-[#5c5b4f] hover:text-[#5b6b54] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -401,86 +419,75 @@ export function ControlPanelView({
             </button>
           </div>
 
-          <div className="space-y-4">
-            {SESSION_KEYS.map((key) => {
-              const cfg = state.settings.sessions[key];
-              const isOnlyEnabled = cfg.enabled && activeSessionCount <= 1;
+          {/* Reminder Preferences Bar */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#f1efe8] border border-[#ddd9cb] p-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateReminderSettings({ reminderSoundEnabled: !soundOn })
+              }
+              className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                soundOn
+                  ? 'bg-[#e8eee3] text-[#4a5844] border border-[#c5d0be]'
+                  : 'bg-[#fffdf8] text-[#6a685b] border border-[#d2cdbd]'
+              }`}
+            >
+              {soundOn ? (
+                <Volume2 className="w-3.5 h-3.5" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              <span>النغمة الهادئة: {soundOn ? 'مفعّلة' : 'صامت'}</span>
+            </button>
 
-              return (
-                <div
-                  key={key}
-                  className={`pb-4 border-b border-[#e5e2d6] last:border-b-0 last:pb-0 space-y-3 ${
-                    cfg.enabled ? '' : 'opacity-65'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-bold text-[#30332b]">{cfg.title}</span>
-                    <button
-                      type="button"
-                      disabled={isOnlyEnabled}
-                      onClick={() =>
-                        onUpdateSessionConfig(key, { enabled: !cfg.enabled })
-                      }
-                      className={`h-8 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                        cfg.enabled
-                          ? 'bg-[#e8eee3] text-[#5b6b54] hover:bg-[#ddd1bf]'
-                          : 'bg-[#ecddcb] text-[#695647] hover:bg-[#eae5dc]'
-                      }`}
-                    >
-                      {cfg.enabled ? 'مفعّل' : 'معطّل'}
-                    </button>
-                  </div>
+            {typeof window !== 'undefined' && 'Notification' in window && (
+              <button
+                type="button"
+                onClick={onToggleBrowserNotifications}
+                className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  browserNotifOn && Notification.permission === 'granted'
+                    ? 'bg-[#e8eee3] text-[#4a5844] border border-[#c5d0be]'
+                    : 'bg-[#fffdf8] text-[#6a685b] border border-[#d2cdbd]'
+                }`}
+              >
+                <BellRing className="w-3.5 h-3.5" />
+                <span>
+                  إشعارات المتصفح:{' '}
+                  {Notification.permission === 'denied'
+                    ? 'مرفوضة'
+                    : browserNotifOn && Notification.permission === 'granted'
+                      ? 'مفعّلة'
+                      : 'معطّلة'}
+                </span>
+              </button>
+            )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-[#5c5b4f]">اسم الموعد</span>
-                      <input
-                        type="text"
-                        value={cfg.title}
-                        onChange={(e) =>
-                          onUpdateSessionConfig(key, { title: e.target.value })
-                        }
-                        className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-                      />
-                    </label>
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-[#5c5b4f]">الوقت المقترح</span>
-                      <input
-                        type="text"
-                        value={cfg.subtitle}
-                        onChange={(e) =>
-                          onUpdateSessionConfig(key, { subtitle: e.target.value })
-                        }
-                        className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-                      />
-                    </label>
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-[#5c5b4f]">صفحات الختم</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={138}
-                        value={cfg.khatmahPages}
-                        onChange={(e) =>
-                          onUpdateSessionConfig(key, {
-                            khatmahPages: Math.max(
-                              0,
-                              Math.min(138, Number(e.target.value) || 0)
-                            ),
-                          })
-                        }
-                        className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-                      />
-                    </label>
-                  </div>
-                </div>
-              );
-            })}
+            <button
+              type="button"
+              onClick={onTestReminder}
+              className="h-8 px-3 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer mr-auto"
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              <span>تجربة التذكير الآن</span>
+            </button>
           </div>
+
+          <SessionScheduleEditor
+            sessions={state.settings.sessions}
+            onUpdateSession={onUpdateSessionConfig}
+            onAddSession={() => {
+              onAddSession();
+              showNotice('تمت إضافة جلسة جديدة — حدّد وقتها وأيامها بالأسفل.');
+            }}
+            onRemoveSession={(key) => {
+              onRemoveSession(key);
+              showNotice('تم حذف الجلسة.');
+            }}
+          />
         </section>
 
         {/* Repetition Targets */}
-        <section className="lg:col-span-6 bg-[#fffdf8] app-frame rounded-xl p-6 space-y-5">
+        <section className="lg:col-span-5 bg-[#fffdf8] app-frame rounded-xl p-5 sm:p-6 space-y-5">
           <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
             <div>
               <h2 className="text-base font-bold text-[#30332b]">3. تعديل عدد التكرارات</h2>
@@ -608,106 +615,81 @@ export function ControlPanelView({
           </label>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 pt-2">
-          {/* Fajr */}
-          <div className="space-y-3 pt-3 border-t border-[#e5e2d6]">
-            <h3 className="text-sm font-bold text-[#5b6b54]">
-              {state.settings.sessions.fajr.title}
-            </h3>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#5c5b4f]">المقدار الجديد</span>
-              <input
-                type="text"
-                value={currentDayPlan.sessions.fajr.newText}
-                onChange={(e) =>
-                  updateDaySessionField('fajr', 'newText', e.target.value)
-                }
-                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#5c5b4f]">مراجعة الأمس</span>
-              <input
-                type="text"
-                value={currentDayPlan.sessions.fajr.yesterdayText ?? ''}
-                onChange={(e) =>
-                  updateDaySessionField('fajr', 'yesterdayText', e.target.value)
-                }
-                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-              />
-            </label>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-2">
+          {sessionEntries.map(([key, cfg]) => {
+            const detail = getDaySessionDetail(currentDayPlan, key);
+            return (
+              <div key={key} className="space-y-3 pt-3 border-t border-[#e5e2d6]">
+                <h3 className="text-sm font-bold text-[#5b6b54]">{cfg.title}</h3>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-medium text-[#5c5b4f]">المقدار الجديد</span>
+                  <input
+                    type="text"
+                    value={detail.newText}
+                    onChange={(e) =>
+                      updateDaySessionField(key, 'newText', e.target.value)
+                    }
+                    className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
+                  />
+                </label>
 
-          {/* Dhuhr */}
-          <div className="space-y-3 pt-3 border-t border-[#e5e2d6]">
-            <h3 className="text-sm font-bold text-[#5b6b54]">
-              {state.settings.sessions.dhuhr.title}
-            </h3>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#5c5b4f]">المقدار الجديد</span>
-              <input
-                type="text"
-                value={currentDayPlan.sessions.dhuhr.newText}
-                onChange={(e) =>
-                  updateDaySessionField('dhuhr', 'newText', e.target.value)
-                }
-                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-              />
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <label className="col-span-2 block space-y-1">
-                <span className="text-[11px] font-medium text-[#5c5b4f]">المراجعة البعيدة</span>
-                <input
-                  type="text"
-                  value={currentDayPlan.sessions.dhuhr.farText ?? ''}
-                  onChange={(e) =>
-                    updateDaySessionField('dhuhr', 'farText', e.target.value)
-                  }
-                  className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-[#5c5b4f]">صفحاتها</span>
-                <input
-                  type="text"
-                  value={currentDayPlan.sessions.dhuhr.farPages ?? ''}
-                  onChange={(e) =>
-                    updateDaySessionField('dhuhr', 'farPages', e.target.value)
-                  }
-                  className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-                />
-              </label>
-            </div>
-          </div>
+                {key === 'fajr' && (
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-medium text-[#5c5b4f]">مراجعة الأمس</span>
+                    <input
+                      type="text"
+                      value={detail.yesterdayText ?? ''}
+                      onChange={(e) =>
+                        updateDaySessionField(key, 'yesterdayText', e.target.value)
+                      }
+                      className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
+                    />
+                  </label>
+                )}
 
-          {/* Isha */}
-          <div className="space-y-3 pt-3 border-t border-[#e5e2d6]">
-            <h3 className="text-sm font-bold text-[#5b6b54]">
-              {state.settings.sessions.isha.title}
-            </h3>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#5c5b4f]">المقدار الجديد</span>
-              <input
-                type="text"
-                value={currentDayPlan.sessions.isha.newText}
-                onChange={(e) =>
-                  updateDaySessionField('isha', 'newText', e.target.value)
-                }
-                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#5c5b4f]">الربط القريب</span>
-              <input
-                type="text"
-                value={currentDayPlan.sessions.isha.nearLinkText ?? ''}
-                onChange={(e) =>
-                  updateDaySessionField('isha', 'nearLinkText', e.target.value)
-                }
-                className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-              />
-            </label>
-          </div>
+                {key === 'dhuhr' && (
+                  <div className="grid grid-cols-3 gap-2">
+                    <label className="col-span-2 block space-y-1">
+                      <span className="text-[11px] font-medium text-[#5c5b4f]">المراجعة البعيدة</span>
+                      <input
+                        type="text"
+                        value={detail.farText ?? ''}
+                        onChange={(e) =>
+                          updateDaySessionField(key, 'farText', e.target.value)
+                        }
+                        className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-medium text-[#5c5b4f]">صفحاتها</span>
+                      <input
+                        type="text"
+                        value={detail.farPages ?? ''}
+                        onChange={(e) =>
+                          updateDaySessionField(key, 'farPages', e.target.value)
+                        }
+                        className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {key === 'isha' && (
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-medium text-[#5c5b4f]">الربط القريب</span>
+                    <input
+                      type="text"
+                      value={detail.nearLinkText ?? ''}
+                      onChange={(e) =>
+                        updateDaySessionField(key, 'nearLinkText', e.target.value)
+                      }
+                      className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
+                    />
+                  </label>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
 

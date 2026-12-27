@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DayPlan, DayProgress, PlanSettings, SessionKey } from '../types/plan';
 import { formatPlanDate } from '../utils/dateUtils';
+import { formatTime12hAr, getDaySessionDetail } from '../utils/sessionSchedule';
 
 interface ScheduleViewProps {
   startDate: string;
@@ -121,12 +122,10 @@ export function ScheduleView({
         `اليوم ${d.day}`,
         d.pageRange,
         ...d.surahTags,
-        d.sessions.fajr.yesterdayText ?? '',
-        d.sessions.fajr.newText,
-        d.sessions.dhuhr.newText,
-        d.sessions.dhuhr.farText ?? '',
-        d.sessions.isha.newText,
-        d.sessions.isha.nearLinkText ?? '',
+        ...activeSessionKeys.map((k) => getDaySessionDetail(d, k).newText),
+        d.sessions.fajr?.yesterdayText ?? '',
+        d.sessions.dhuhr?.farText ?? '',
+        d.sessions.isha?.nearLinkText ?? '',
         daysProgress[d.day]?.note ?? '',
       ]
         .join(' ')
@@ -344,10 +343,10 @@ export function ScheduleView({
                       </th>
                       {activeSessionKeys.map((key) => {
                         const cfg = settings.sessions[key];
+                        if (!cfg) return null;
                         return (
-                          <th key={key} className="py-3 px-4 font-semibold">
-                            {cfg.title}
-                            {cfg.subtitle ? ` (${cfg.subtitle})` : ''}
+                          <th key={key} className="py-3 px-4 font-semibold whitespace-nowrap">
+                            {cfg.title} ({formatTime12hAr(cfg.time)})
                           </th>
                         );
                       })}
@@ -388,60 +387,63 @@ export function ScheduleView({
                             </button>
                           </td>
 
-                          {activeSessionKeys.map((key) => (
-                            <td key={key} className="py-3.5 px-4 align-top space-y-1">
-                              {key === 'fajr' && targets.yesterday > 0 && (
-                                <div className="text-xs leading-relaxed">
-                                  <span className="font-semibold text-[#7a6544] tabular-nums">
-                                    الأمس (×{targets.yesterday}):{' '}
-                                  </span>
-                                  <span className="text-[#43453b]">
-                                    {d.sessions.fajr.yesterdayText}
-                                  </span>
-                                </div>
-                              )}
-                              <div className="text-xs leading-relaxed">
-                                <span className="font-semibold text-[#5b6b54] tabular-nums">
-                                  الجديد (×{targets.repeat}):{' '}
-                                </span>
-                                <span className="text-[#30332b] font-medium">
-                                  {d.sessions[key].newText}
-                                </span>
-                              </div>
-                              {key === 'dhuhr' && targets.far > 0 && (
-                                <div className="text-xs leading-relaxed">
-                                  <span className="font-semibold text-[#3f5d6b] tabular-nums">
-                                    البعيد (×{targets.far}):{' '}
-                                  </span>
-                                  <span className="text-[#43453b]">
-                                    {d.sessions.dhuhr.farText}
-                                  </span>
-                                  {d.sessions.dhuhr.farPages && (
-                                    <span className="text-[#656357] tabular-nums">
-                                      {' '}
-                                      [ص {d.sessions.dhuhr.farPages}]
+                          {activeSessionKeys.map((key) => {
+                            const sDetail = getDaySessionDetail(d, key);
+                            return (
+                              <td key={key} className="py-3.5 px-4 align-top space-y-1">
+                                {key === 'fajr' && targets.yesterday > 0 && (
+                                  <div className="text-xs leading-relaxed">
+                                    <span className="font-semibold text-[#7a6544] tabular-nums">
+                                      الأمس (×{targets.yesterday}):{' '}
                                     </span>
-                                  )}
-                                </div>
-                              )}
-                              {key === 'isha' && targets.nearLink > 0 && (
-                                <div className="text-xs leading-relaxed">
-                                  <span className="font-semibold text-[#803f34] tabular-nums">
-                                    الربط القريب (×{targets.nearLink}):{' '}
-                                  </span>
-                                  <span className="text-[#43453b]">
-                                    {d.sessions.isha.nearLinkText}
-                                  </span>
-                                  {d.sessions.isha.isFinalPlan && (
-                                    <span className="font-semibold text-[#5b6b54]">
-                                      {' '}
-                                      [ختم الخطة]
+                                    <span className="text-[#43453b]">
+                                      {sDetail.yesterdayText}
                                     </span>
-                                  )}
+                                  </div>
+                                )}
+                                <div className="text-xs leading-relaxed">
+                                  <span className="font-semibold text-[#5b6b54] tabular-nums">
+                                    الجديد (×{targets.repeat}):{' '}
+                                  </span>
+                                  <span className="text-[#30332b] font-medium">
+                                    {sDetail.newText}
+                                  </span>
                                 </div>
-                              )}
-                            </td>
-                          ))}
+                                {key === 'dhuhr' && targets.far > 0 && (
+                                  <div className="text-xs leading-relaxed">
+                                    <span className="font-semibold text-[#3f5d6b] tabular-nums">
+                                      البعيد (×{targets.far}):{' '}
+                                    </span>
+                                    <span className="text-[#43453b]">
+                                      {sDetail.farText}
+                                    </span>
+                                    {sDetail.farPages && (
+                                      <span className="text-[#656357] tabular-nums">
+                                        {' '}
+                                        [ص {sDetail.farPages}]
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                                {key === 'isha' && targets.nearLink > 0 && (
+                                  <div className="text-xs leading-relaxed">
+                                    <span className="font-semibold text-[#803f34] tabular-nums">
+                                      الربط القريب (×{targets.nearLink}):{' '}
+                                    </span>
+                                    <span className="text-[#43453b]">
+                                      {sDetail.nearLinkText}
+                                    </span>
+                                    {sDetail.isFinalPlan && (
+                                      <span className="font-semibold text-[#5b6b54]">
+                                        {' '}
+                                        [ختم الخطة]
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                            );
+                          })}
 
                           <td className="py-3.5 px-4 align-top">
                             <div className="flex flex-col gap-1 items-stretch">
@@ -458,7 +460,7 @@ export function ScheduleView({
                                         : 'bg-[#eeebe2] text-[#505246] hover:bg-[#e3dfd3]'
                                     }`}
                                   >
-                                    <span className="truncate">{settings.sessions[key].title}</span>
+                                    <span className="truncate">{settings.sessions[key]?.title ?? key}</span>
                                     <span
                                       className={`w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 ${
                                         done
@@ -562,9 +564,9 @@ export function ScheduleView({
                     {activeSessionKeys.map((key) => (
                       <div key={key} className="leading-relaxed">
                         <span className="font-semibold text-[#5b6b54]">
-                          {settings.sessions[key].title}:{' '}
+                          {settings.sessions[key]?.title ?? key}:{' '}
                         </span>
-                        <span className="text-[#373a30]">{d.sessions[key].newText}</span>
+                        <span className="text-[#373a30]">{getDaySessionDetail(d, key).newText}</span>
                       </div>
                     ))}
                   </div>
@@ -572,7 +574,7 @@ export function ScheduleView({
                   {/* Collapsible Detailed Assignments + Quick Note Form */}
                   {isExpanded && (
                     <div className="space-y-2.5 bg-[#f8f6f0] border border-[#e5e2d6] rounded-lg p-3 text-xs">
-                      {targets.yesterday > 0 && d.sessions.fajr.yesterdayText && (
+                      {targets.yesterday > 0 && d.sessions.fajr?.yesterdayText && (
                         <p className="leading-relaxed text-[#43453b]">
                           <span className="font-semibold text-[#7a6544]">
                             سرد الأمس (×{targets.yesterday}):{' '}
@@ -580,7 +582,7 @@ export function ScheduleView({
                           {d.sessions.fajr.yesterdayText}
                         </p>
                       )}
-                      {targets.far > 0 && d.sessions.dhuhr.farText && (
+                      {targets.far > 0 && d.sessions.dhuhr?.farText && (
                         <p className="leading-relaxed text-[#43453b]">
                           <span className="font-semibold text-[#3f5d6b]">
                             مراجعة البعيد (×{targets.far}):{' '}
@@ -588,7 +590,7 @@ export function ScheduleView({
                           {d.sessions.dhuhr.farText}
                         </p>
                       )}
-                      {targets.nearLink > 0 && d.sessions.isha.nearLinkText && (
+                      {targets.nearLink > 0 && d.sessions.isha?.nearLinkText && (
                         <p className="leading-relaxed text-[#43453b]">
                           <span className="font-semibold text-[#803f34]">
                             الربط القريب (×{targets.nearLink}):{' '}
@@ -623,7 +625,9 @@ export function ScheduleView({
                           ? 'grid-cols-1'
                           : activeSessionKeys.length === 2
                             ? 'grid-cols-2'
-                            : 'grid-cols-3'
+                            : activeSessionKeys.length === 3
+                              ? 'grid-cols-3'
+                              : 'grid-cols-2 sm:grid-cols-3'
                       }`}
                     >
                       {activeSessionKeys.map((key) => {
@@ -640,7 +644,7 @@ export function ScheduleView({
                             }`}
                           >
                             {done && <Check className="w-3 h-3 shrink-0" />}
-                            <span className="truncate">{settings.sessions[key].title}</span>
+                            <span className="truncate">{settings.sessions[key]?.title ?? key}</span>
                           </button>
                         );
                       })}

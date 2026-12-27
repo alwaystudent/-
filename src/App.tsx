@@ -9,17 +9,23 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { MushafView } from './components/MushafView';
 import { MutashabihatView } from './components/MutashabihatView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PlanCreatorModal } from './components/PlanCreatorModal';
 import { PlanSwitcherBar } from './components/PlanSwitcherBar';
 import { PlanVerseHeader } from './components/PlanVerseHeader';
 import { RecitationTestView } from './components/RecitationTestView';
 import { ScheduleView } from './components/ScheduleView';
 import { ShareModal } from './components/ShareModal';
+import {
+  ReminderBellControl,
+  SessionReminderBanner,
+} from './components/SessionReminderBanner';
 import { Sidebar } from './components/Sidebar';
 import { SplashScreen } from './components/SplashScreen';
 import { StatsView } from './components/StatsView';
 import { TodayView } from './components/TodayView';
 import { APP_INFO } from './config/appInfo';
 import { usePlanState } from './hooks/usePlanState';
+import { useSessionReminders } from './hooks/useSessionReminders';
 import { ActiveTab } from './types/plan';
 import { exportOrSharePlanPdf } from './utils/planPdf';
 
@@ -87,6 +93,9 @@ export default function App() {
     updateTargets,
     resetTargetsToDefault,
     updateSessionConfig,
+    addSession,
+    removeSession,
+    updateReminderSettings,
     resetSessionsToDefault,
     updateDayOverride,
     resetDayOverride,
@@ -113,6 +122,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('today');
   const [selectedDay, setSelectedDay] = useState<number>(() => stats.firstIncompleteDay);
   const [shareOpen, setShareOpen] = useState(false);
+  const [createPlanModalOpen, setCreatePlanModalOpen] = useState(false);
+  const [highlightedSessionKey, setHighlightedSessionKey] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openCreatorOnSettings, setOpenCreatorOnSettings] = useState(false);
   const [editPlanIdOnSettings, setEditPlanIdOnSettings] = useState<string | null>(null);
@@ -145,6 +156,65 @@ export default function App() {
   const currentDayPlan =
     effectivePlanDays.find((d) => d.day === selectedDay) ?? effectivePlanDays[0];
 
+  const {
+    activeReminder,
+    nextReminder,
+    activeRemindersCount,
+    dismissReminder,
+    snoozeReminder,
+    triggerTestReminder,
+  } = useSessionReminders(
+    state.settings,
+    currentDayPlan,
+    state.days[currentDayPlan?.day ?? 1]?.completed
+  );
+
+  const handleToggleBrowserNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      showToast('المتصفح لا يدعم إشعارات سطح المكتب.');
+      return;
+    }
+    if (state.settings.browserNotificationsEnabled && Notification.permission === 'granted') {
+      updateReminderSettings({ browserNotificationsEnabled: false });
+      showToast('تم إيقاف إشعارات المتصفح.');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      updateReminderSettings({ browserNotificationsEnabled: true });
+      showToast('تم تفعيل إشعارات المتصفح للمواعيد.');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      showToast('إشعارات المتصفح مرفوضة — يمكنك تفعيلها من إعدادات الموقع.');
+      return;
+    }
+    try {
+      const result = await Notification.requestPermission();
+      if (result === 'granted') {
+        updateReminderSettings({ browserNotificationsEnabled: true });
+        showToast('تم تفعيل إشعارات المتصفح بنجاح.');
+      } else {
+        updateReminderSettings({ browserNotificationsEnabled: false });
+        showToast('سيستمر التذكير السلس داخل التطبيق.');
+      }
+    } catch {
+      showToast('سيستمر التذكير السلس داخل التطبيق.');
+    }
+  };
+
+  const handleStartFromReminder = (sessionKey: string) => {
+    dismissReminder();
+    setActiveTab('today');
+    setHighlightedSessionKey(sessionKey);
+    window.setTimeout(() => {
+      const el = document.getElementById(`session-card-${sessionKey}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    window.setTimeout(() => {
+      setHighlightedSessionKey((curr) => (curr === sessionKey ? null : curr));
+    }, 4500);
+  };
+
   const handleJumpToDay = (day: number) => {
     setSelectedDay(day);
     setActiveTab('today');
@@ -152,10 +222,7 @@ export default function App() {
   };
 
   const handleOpenNewPlan = () => {
-    setEditPlanIdOnSettings(null);
-    setOpenCreatorOnSettings(true);
-    setActiveTab('settings');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setCreatePlanModalOpen(true);
   };
 
   const handleEditActivePlan = () => {
@@ -270,6 +337,20 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <ReminderBellControl
+              activeRemindersCount={activeRemindersCount}
+              nextReminder={nextReminder}
+              soundEnabled={state.settings.reminderSoundEnabled !== false}
+              browserNotificationsEnabled={Boolean(state.settings.browserNotificationsEnabled)}
+              onToggleSound={() =>
+                updateReminderSettings({
+                  reminderSoundEnabled: !(state.settings.reminderSoundEnabled !== false),
+                })
+              }
+              onToggleBrowserNotifications={handleToggleBrowserNotifications}
+              onTestReminder={triggerTestReminder}
+              onOpenSettings={() => handleNavClick('settings')}
+            />
             <FontSizeControl />
             <InstallAppButton variant="header" label="تثبيت" />
           </div>
@@ -322,6 +403,7 @@ export default function App() {
             onOpenMushaf={handleOpenMushaf}
             onOpenTest={() => handleNavClick('test')}
             onOpenKhatmah={() => handleNavClick('khatmah')}
+            highlightedSessionKey={highlightedSessionKey}
           />
         )}
 
@@ -392,9 +474,9 @@ export default function App() {
             completedReadingPages={stats.completedReadingPages}
             dailyKhatmahSum={stats.dailyKhatmahSum}
             khatmahPagesSplit={{
-              fajr: state.settings.sessions.fajr.khatmahPages,
-              asr: state.settings.sessions.dhuhr.khatmahPages,
-              isha: state.settings.sessions.isha.khatmahPages,
+              fajr: state.settings.sessions.fajr?.khatmahPages ?? 0,
+              asr: state.settings.sessions.dhuhr?.khatmahPages ?? 0,
+              isha: state.settings.sessions.isha?.khatmahPages ?? 0,
             }}
             onToggleDay={toggleKhatmahDay}
             onToggleSlot={toggleKhatmahSlot}
@@ -439,7 +521,12 @@ export default function App() {
             onUpdateTargets={updateTargets}
             onResetTargets={resetTargetsToDefault}
             onUpdateSessionConfig={updateSessionConfig}
+            onAddSession={addSession}
+            onRemoveSession={removeSession}
             onResetSessions={resetSessionsToDefault}
+            onUpdateReminderSettings={updateReminderSettings}
+            onTestReminder={triggerTestReminder}
+            onToggleBrowserNotifications={handleToggleBrowserNotifications}
             onUpdateDayOverride={updateDayOverride}
             onResetDayOverride={resetDayOverride}
             onResetAllDayOverrides={resetAllDayOverrides}
@@ -505,6 +592,27 @@ export default function App() {
         planTitle={state.settings.customPlanTitle}
         currentDayPlan={currentDayPlan}
         stats={stats}
+      />
+
+      <PlanCreatorModal
+        isOpen={createPlanModalOpen}
+        onClose={() => setCreatePlanModalOpen(false)}
+        onCreatePlan={(payload) => {
+          addPlan(payload);
+          setSelectedDay(1);
+          setActiveTab('today');
+          showToast(`تم إنشاء خطة «${payload.customPlanTitle}» وتفعيلها`);
+        }}
+      />
+
+      <SessionReminderBanner
+        alert={activeReminder}
+        onStartSession={handleStartFromReminder}
+        onSnooze={(mins) => {
+          snoozeReminder(mins);
+          showToast(`تم تأجيل التذكير لمدة ${mins} دقائق.`);
+        }}
+        onDismiss={dismissReminder}
       />
 
       {appToast && (

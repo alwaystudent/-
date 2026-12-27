@@ -65,12 +65,18 @@ export function ShareModal({
 
   const shareText = useMemo(() => {
     if (scope === 'today') {
+      const sessionLines = Object.entries(activePlan.settings.sessions)
+        .filter(([, cfg]) => cfg.enabled)
+        .map(([key, cfg]) => {
+          const text =
+            currentDayPlan.sessions[key]?.newText ||
+            (currentDayPlan.pageRange ? `صفحات اليوم (${currentDayPlan.pageRange})` : 'مراجعة وتثبيت');
+          return `• ${cfg.title}: ${text}`;
+        });
       return [
         `${displayTitle}${ownerName.trim() ? ` — ${ownerName.trim()}` : ''}`,
         `إنجاز اليوم ${currentDayPlan.day} (ص ${currentDayPlan.pageRange}):`,
-        `• الفجر: ${currentDayPlan.sessions.fajr.newText}`,
-        `• الظهر/العصر: ${currentDayPlan.sessions.dhuhr.newText}`,
-        `• العشاء: ${currentDayPlan.sessions.isha.newText}`,
+        ...sessionLines,
         `نسبة التقدم الكلية: ${stats.planPercent}% (${stats.completedDays}/${stats.totalDays} يوماً).`,
         appUrl ? `\nرابط التطبيق: ${appUrl}` : '',
       ]

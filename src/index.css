@@ -145,6 +145,62 @@
   }
 }
 
+@keyframes reminderSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes gentleBellRing {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  12% {
+    transform: rotate(-14deg);
+  }
+  24% {
+    transform: rotate(12deg);
+  }
+  36% {
+    transform: rotate(-9deg);
+  }
+  48% {
+    transform: rotate(6deg);
+  }
+  60% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes reminderSoftGlow {
+  0%, 100% {
+    box-shadow:
+      0 10px 30px -8px rgba(64, 76, 59, 0.25),
+      0 0 0 0 rgba(168, 140, 98, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 14px 36px -8px rgba(64, 76, 59, 0.3),
+      0 0 0 6px rgba(168, 140, 98, 0.08);
+  }
+}
+
+.animate-reminder-in {
+  animation:
+    reminderSlideIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    reminderSoftGlow 2.8s ease-in-out infinite 0.38s;
+}
+
+.animate-gentle-bell {
+  animation: gentleBellRing 2.2s ease-in-out infinite;
+  transform-origin: 50% 10%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -2,6 +2,7 @@ import { PLAN_DAYS } from '../data/planData';
 import { buildCustomPlanDays, resolveScopeSummary } from '../data/quranIndex';
 import type { DayPlan, SavedPlan, SessionKey } from '../types/plan';
 import { formatPlanDate, getTodayISO } from './dateUtils';
+import { getDaySessionDetail } from './sessionSchedule';
 
 export interface PlanPdfResult {
   status: 'shared' | 'downloaded';
@@ -26,11 +27,10 @@ function escapeHtml(raw: string): string {
 }
 
 function getActiveSessionKeys(plan: SavedPlan): SessionKey[] {
-  const keys: SessionKey[] = [];
-  if (plan.settings.sessions.fajr.enabled) keys.push('fajr');
-  if (plan.settings.sessions.dhuhr.enabled) keys.push('dhuhr');
-  if (plan.settings.sessions.isha.enabled) keys.push('isha');
-  return keys.length > 0 ? keys : ['fajr'];
+  const all = Object.keys(plan.settings.sessions);
+  const enabled = all.filter((k) => plan.settings.sessions[k]?.enabled);
+  if (enabled.length > 0) return enabled;
+  return all.length > 0 ? [all[0]] : ['fajr'];
 }
 
 function getEffectivePlanDays(plan: SavedPlan): DayPlan[] {
@@ -42,14 +42,18 @@ function getEffectivePlanDays(plan: SavedPlan): DayPlan[] {
   return baseList.map((baseDay) => {
     const ov = plan.dayOverrides[baseDay.day];
     if (!ov) return baseDay;
+    const mergedSessions: DayPlan['sessions'] = { ...baseDay.sessions };
+    if (ov.sessions) {
+      for (const [k, sOv] of Object.entries(ov.sessions)) {
+        if (!sOv) continue;
+        const baseSession = baseDay.sessions[k] ?? { newText: '' };
+        mergedSessions[k] = { ...baseSession, ...sOv };
+      }
+    }
     return {
       ...baseDay,
       pageRange: ov.pageRange ?? baseDay.pageRange,
-      sessions: {
-        fajr: { ...baseDay.sessions.fajr, ...(ov.sessions?.fajr ?? {}) },
-        dhuhr: { ...baseDay.sessions.dhuhr, ...(ov.sessions?.dhuhr ?? {}) },
-        isha: { ...baseDay.sessions.isha, ...(ov.sessions?.isha ?? {}) },
-      },
+      sessions: mergedSessions,
     };
   });
 }
@@ -100,16 +104,17 @@ function buildRowsHtml(
       const sessionCells = activeKeys
         .map((k) => {
           const done = Boolean(progress?.completed[k]);
-          const mainText = truncateText(d.sessions[k].newText || '—', 58);
+          const detail = getDaySessionDetail(d, k);
+          const mainText = truncateText(detail.newText || '—', 58);
           const extraText =
-            k === 'fajr' && d.sessions.fajr.yesterdayText && plan.settings.targets.yesterday > 0
-              ? `مراجعة: ${truncateText(d.sessions.fajr.yesterdayText, 38)}`
-              : k === 'dhuhr' && d.sessions.dhuhr.farText && plan.settings.targets.far > 0
-                ? `بعيد: ${truncateText(d.sessions.dhuhr.farText, 38)}`
+            k === 'fajr' && detail.yesterdayText && plan.settings.targets.yesterday > 0
+              ? `مراجعة: ${truncateText(detail.yesterdayText, 38)}`
+              : k === 'dhuhr' && detail.farText && plan.settings.targets.far > 0
+                ? `بعيد: ${truncateText(detail.farText, 38)}`
                 : k === 'isha' &&
-                    d.sessions.isha.nearLinkText &&
+                    detail.nearLinkText &&
                     plan.settings.targets.nearLink > 0
-                  ? `ربط: ${truncateText(d.sessions.isha.nearLinkText, 38)}`
+                  ? `ربط: ${truncateText(detail.nearLinkText, 38)}`
                   : '';
 
           return `<td style="padding:7px 8px;border-bottom:1px solid #d7d3c5;vertical-align:top;font-size:10px;line-height:1.45;color:#30332b;">

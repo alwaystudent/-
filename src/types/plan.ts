@@ -1,6 +1,7 @@
 import type { PlanScopeConfig } from '../data/quranIndex';
 
-export type SessionKey = 'fajr' | 'dhuhr' | 'isha';
+export type SessionKey = string;
+export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6; // Matches Date.getDay(): 0=Sun ... 6=Sat
 
 export interface SessionDetail {
   newText: string;
@@ -101,6 +102,11 @@ export interface SessionConfig {
   short: string;
   enabled: boolean;
   khatmahPages: number;
+  time?: string; // "HH:mm" local 24h time
+  days?: WeekdayIndex[]; // active weekdays (0=Sun .. 6=Sat)
+  repeatWeekly?: boolean; // true = repeat every week, false = single date reminder
+  onceDate?: string; // "YYYY-MM-DD" when repeatWeekly is false
+  reminderEnabled?: boolean; // trigger reminder banner/chime at scheduled time
 }
 
 export interface PlanSettings {
@@ -110,6 +116,8 @@ export interface PlanSettings {
   targets: RepetitionTargets;
   sessions: Record<SessionKey, SessionConfig>;
   storageMode: StorageMode;
+  reminderSoundEnabled?: boolean;
+  browserNotificationsEnabled?: boolean;
 }
 
 export interface DayPlanOverride {

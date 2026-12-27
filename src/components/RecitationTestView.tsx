@@ -2117,7 +2117,7 @@ export function RecitationTestView({
                     عدد آيات كل سؤال (أو صفحة كاملة)
                   </span>
                   <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                    <div className="grid grid-cols-7 flex-1 min-w-[240px] p-1 bg-[#e5e2d6] rounded-lg gap-1">
+                    <div className="grid grid-cols-4 sm:grid-cols-7 flex-1 min-w-0 w-full p-1 bg-[#e5e2d6] rounded-lg gap-1">
                       {AYAH_COUNT_PRESETS.map((opt) => (
                         <button
                           key={opt.id}
