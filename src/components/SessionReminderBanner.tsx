@@ -111,6 +111,29 @@ export function ReminderBellControl({
 }: ReminderBellControlProps) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const reminderSignature = `${activeRemindersCount}|${nextReminder?.key ?? ''}|${nextReminder?.timeLabel ?? ''}`;
+  const [seenSignature, setSeenSignature] = useState<string>(() => {
+    try {
+      return window.sessionStorage.getItem('quran_tikrar_seen_reminder_sig') ?? '';
+    } catch {
+      return '';
+    }
+  });
+
+  const markRemindersSeen = () => {
+    setSeenSignature(reminderSignature);
+    try {
+      window.sessionStorage.setItem('quran_tikrar_seen_reminder_sig', reminderSignature);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    if (open) {
+      markRemindersSeen();
+    }
+  }, [open, reminderSignature]);
 
   useEffect(() => {
     if (!open) return;
@@ -123,6 +146,8 @@ export function ReminderBellControl({
     return () => document.removeEventListener('mousedown', onOutside);
   }, [open]);
 
+  const showAlertDot = activeRemindersCount > 0 && seenSignature !== reminderSignature;
+
   const notificationsSupported =
     typeof window !== 'undefined' && 'Notification' in window;
   const permissionState = notificationsSupported ? Notification.permission : 'denied';
@@ -131,7 +156,11 @@ export function ReminderBellControl({
     <div ref={wrapRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          const next = !open;
+          if (next) markRemindersSeen();
+          setOpen(next);
+        }}
         aria-label="إعدادات التذكير والمواعيد"
         title="التذكير بالمواعيد"
         className={`relative h-8 w-8 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer ${
@@ -145,10 +174,10 @@ export function ReminderBellControl({
         ) : (
           <BellOff className="w-3.5 h-3.5 opacity-65" />
         )}
-        {activeRemindersCount > 0 && (
+        {showAlertDot && (
           <span
             aria-hidden="true"
-            className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#a88c62]"
+            className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#a63d33] ring-1 ring-[#fffdf8] animate-alert-dot"
           />
         )}
       </button>

@@ -153,9 +153,9 @@ export function SessionScheduleEditor({
                 </div>
               </div>
 
-              {/* Middle Row: Time Picker + Repeat Mode + Khatmah Pages */}
+              {/* Middle Row: Time Picker + Repeat Mode */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                <label className="sm:col-span-4 block space-y-1">
+                <label className="sm:col-span-5 block space-y-1">
                   <span className="text-[11px] font-semibold text-[#505246] inline-flex items-center gap-1">
                     <Clock className="w-3 h-3 text-[#5b6b54]" />
                     <span>الوقت ({formatTime12hAr(timeValue)})</span>
@@ -173,7 +173,7 @@ export function SessionScheduleEditor({
                   />
                 </label>
 
-                <div className="sm:col-span-5 space-y-1">
+                <div className="sm:col-span-7 space-y-1">
                   <span className="text-[11px] font-semibold text-[#505246] inline-flex items-center gap-1">
                     <Repeat className="w-3 h-3 text-[#7a6544]" />
                     <span>نمط التكرار</span>
@@ -210,27 +210,6 @@ export function SessionScheduleEditor({
                     </button>
                   </div>
                 </div>
-
-                <label className="sm:col-span-3 block space-y-1">
-                  <span className="text-[11px] font-semibold text-[#505246] block truncate">
-                    صفحات الختمة
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={138}
-                    value={cfg.khatmahPages}
-                    onChange={(e) =>
-                      onUpdateSession(key, {
-                        khatmahPages: Math.max(
-                          0,
-                          Math.min(138, Number(e.target.value) || 0)
-                        ),
-                      })
-                    }
-                    className="w-full h-8 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-2 text-center text-xs font-bold tabular-nums focus:border-[#5b6b54] focus:outline-none"
-                  />
-                </label>
               </div>
 
               {/* Bottom Row: Weekday Selector (Weekly) OR Date Picker (One-time) */}

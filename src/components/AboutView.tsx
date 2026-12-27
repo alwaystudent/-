@@ -1,12 +1,11 @@
 import React from 'react';
 import {
   ArrowLeft,
-  Award,
   BookOpenCheck,
   CalendarCheck,
   Layers,
+  Settings,
   ShieldCheck,
-  SlidersHorizontal,
   WifiOff,
 } from 'lucide-react';
 import { APP_INFO } from '../config/appInfo';
@@ -44,14 +43,8 @@ const FEATURES: {
     tab: 'mutashabihat',
   },
   {
-    icon: Award,
-    title: 'ختم الأسبوعين والتقييم',
-    desc: 'جدول مراجعة مكثف لمدى أسبوعين مع تجميع مواضع التردد تلقائياً ومولّد اختبار عشوائي لإتقان المحفوظ.',
-    tab: 'khatmah',
-  },
-  {
-    icon: SlidersHorizontal,
-    title: 'لوحة تحكم شاملة',
+    icon: Settings,
+    title: 'الإعدادات',
     desc: 'تخصيص عدد التكرارات، المواعيد اليومية، مقدار كل يوم يدوياً، النسخ الاحتياطي، وتسمية الخطة باسم صاحبها.',
     tab: 'settings',
   },
@@ -179,14 +172,14 @@ export function AboutView({
             تُحفظ جميع خططك وملاحظاتك وعداداتك محلياً داخل متصفح جهازك فقط، ولا يتم إرسالها إلى أي خادم خارجي إلا عند اختيارك مشاركة الإنجاز أو تصدير نسخة احتياطية بنفسك.
           </p>
           <p className="text-xs text-[#505246] leading-relaxed">
-            يمكنك التبديل في أي وقت بين الحفظ الدائم والذاكرة العشوائية المؤقتة، أو حذف البيانات بالكامل من لوحة التحكم.
+            يمكنك التبديل في أي وقت بين الحفظ الدائم والذاكرة العشوائية المؤقتة، أو حذف البيانات بالكامل من الإعدادات.
           </p>
           <button
             type="button"
             onClick={onOpenSettings}
             className="mt-1 h-8 px-3.5 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold hover:bg-[#4a5844] transition-colors cursor-pointer"
           >
-            الذهاب إلى لوحة التحكم
+            الذهاب إلى الإعدادات
           </button>
         </section>
       </div>

@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   CalendarCheck,
+  Settings,
   TableProperties,
 } from 'lucide-react';
 import { ActiveTab } from '../types/plan';
@@ -25,6 +26,7 @@ export function MobileBottomNav({
     { id: 'mushaf', label: 'المصحف', icon: BookOpen },
     { id: 'schedule', label: 'الخطة', icon: TableProperties },
     { id: 'stats', label: 'الإحصائيات', icon: BarChart3 },
+    { id: 'settings', label: 'الإعدادات', icon: Settings },
   ];
 
   return (
@@ -32,7 +34,7 @@ export function MobileBottomNav({
       aria-label="التنقل السريع على الجوال"
       className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8]/98 backdrop-blur-md border-t border-[#d2cdbd] shadow-[0_-2px_12px_rgba(78,92,72,0.06)] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="grid grid-cols-4 h-13 w-full max-w-full">
+      <div className="grid grid-cols-5 h-13 w-full max-w-full">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;

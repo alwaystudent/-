@@ -1,10 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { AboutView } from './components/AboutView';
 import { ControlPanelView } from './components/ControlPanelView';
 import { FontSizeControl } from './components/FontSizeControl';
 import { InstallAppButton } from './components/InstallAppButton';
-import { KhatmahView } from './components/KhatmahView';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { MushafView } from './components/MushafView';
 import { MutashabihatView } from './components/MutashabihatView';
@@ -54,12 +53,8 @@ const PAGE_META: Record<ActiveTab, { title: string; subtitle: string }> = {
     title: 'المتشابهات اللفظية',
     subtitle: 'الضوابط الذهنية ووضع الاختبار الذاتي',
   },
-  khatmah: {
-    title: 'ختم الأسبوعين',
-    subtitle: 'جدول المراجعة المكثفة والاختبار العشوائي',
-  },
   settings: {
-    title: 'لوحة التحكم',
+    title: 'الإعدادات',
     subtitle: 'إدارة الخطط والتكرارات والذاكرة',
   },
   about: {
@@ -107,9 +102,6 @@ export default function App() {
     toggleMutashabih,
     addCustomMutashabih,
     removeCustomMutashabih,
-    toggleKhatmahDay,
-    toggleKhatmahSlot,
-    updateKhatmahNote,
     addExamRecord,
     markExamResult,
     clearExamHistory,
@@ -147,11 +139,6 @@ export default function App() {
   useEffect(() => {
     setSelectedDay(stats.firstIncompleteDay);
   }, [activePlanId]);
-
-  const unmasteredMutashabihat = useMemo(
-    () => allMutashabihat.filter((m) => !state.mutashabihatMastered[m.id]),
-    [allMutashabihat, state.mutashabihatMastered]
-  );
 
   const currentDayPlan =
     effectivePlanDays.find((d) => d.day === selectedDay) ?? effectivePlanDays[0];
@@ -297,8 +284,6 @@ export default function App() {
         currentDay={selectedDay}
         masteredMutashabihat={stats.masteredMutashabihat}
         totalMutashabihat={stats.totalMutashabihat}
-        completedKhatmahDays={stats.completedKhatmahDays}
-        totalKhatmahDays={stats.totalKhatmahDays}
       />
 
       {/* Main Column */}
@@ -402,7 +387,6 @@ export default function App() {
             onUpdateDayNote={updateDayNote}
             onOpenMushaf={handleOpenMushaf}
             onOpenTest={() => handleNavClick('test')}
-            onOpenKhatmah={() => handleNavClick('khatmah')}
             highlightedSessionKey={highlightedSessionKey}
           />
         )}
@@ -434,7 +418,6 @@ export default function App() {
             onSelectPlan={selectPlan}
             onOpenShare={() => setShareOpen(true)}
             onOpenMutashabihat={() => handleNavClick('mutashabihat')}
-            onOpenKhatmah={() => handleNavClick('khatmah')}
           />
         )}
 
@@ -460,32 +443,6 @@ export default function App() {
             onToggleMastered={toggleMutashabih}
             onAddCustom={addCustomMutashabih}
             onRemoveCustom={removeCustomMutashabih}
-          />
-        )}
-
-        {activeTab === 'khatmah' && (
-          <KhatmahView
-            startDate={state.startDate}
-            khatmahProgress={state.khatmahDays}
-            notesFromPlan={stats.notesWithContent}
-            unmasteredMutashabihat={unmasteredMutashabihat}
-            examHistory={state.examHistory}
-            completedKhatmahDays={stats.completedKhatmahDays}
-            completedReadingPages={stats.completedReadingPages}
-            dailyKhatmahSum={stats.dailyKhatmahSum}
-            khatmahPagesSplit={{
-              fajr: state.settings.sessions.fajr?.khatmahPages ?? 0,
-              asr: state.settings.sessions.dhuhr?.khatmahPages ?? 0,
-              isha: state.settings.sessions.isha?.khatmahPages ?? 0,
-            }}
-            onToggleDay={toggleKhatmahDay}
-            onToggleSlot={toggleKhatmahSlot}
-            onUpdateKhatmahNote={updateKhatmahNote}
-            onAddExamRecord={addExamRecord}
-            onMarkExamResult={markExamResult}
-            onClearExamHistory={clearExamHistory}
-            onJumpToPlanDay={handleJumpToDay}
-            onOpenMutashabihat={() => setActiveTab('mutashabihat')}
           />
         )}
 

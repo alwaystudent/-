@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import {
-  Award,
   BookOpenCheck,
   CalendarCheck,
   CheckCircle2,
@@ -42,9 +41,6 @@ interface StatsViewProps {
     firstIncompleteDay: number;
     masteredMutashabihat: number;
     totalMutashabihat: number;
-    completedKhatmahDays: number;
-    totalKhatmahDays: number;
-    completedReadingPages: number;
     planPercent: number;
     notesWithContent: { day: number; pageRange: string; note: string }[];
   };
@@ -52,7 +48,6 @@ interface StatsViewProps {
   onSelectPlan: (id: string) => void;
   onOpenShare: () => void;
   onOpenMutashabihat: () => void;
-  onOpenKhatmah: () => void;
 }
 
 export function StatsView({
@@ -68,7 +63,6 @@ export function StatsView({
   onSelectPlan,
   onOpenShare,
   onOpenMutashabihat,
-  onOpenKhatmah,
 }: StatsViewProps) {
   const displayTitle = settings.customPlanTitle.trim() || stats.scopeLabel;
   const remainingDays = Math.max(0, stats.totalDays - stats.completedDays);
@@ -136,10 +130,6 @@ export function StatsView({
   const mutPercent =
     stats.totalMutashabihat > 0
       ? Math.round((stats.masteredMutashabihat / stats.totalMutashabihat) * 100)
-      : 0;
-  const khatmahPercent =
-    stats.totalKhatmahDays > 0
-      ? Math.round((stats.completedKhatmahDays / stats.totalKhatmahDays) * 100)
       : 0;
   const daysPercent =
     stats.totalDays > 0
@@ -257,8 +247,8 @@ export function StatsView({
         </div>
       </section>
 
-      {/* 4 Primary KPI Cards */}
-      <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 w-full max-w-full">
+      {/* 3 Primary KPI Cards */}
+      <section className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 w-full max-w-full">
         <div className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[#5c5b4f] truncate">الأيام المكتملة</span>
@@ -293,7 +283,7 @@ export function StatsView({
           </div>
         </div>
 
-        <div className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-3 min-w-0">
+        <div className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-3 min-w-0 col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[#5c5b4f] truncate">المواعيد المنجزة</span>
             <CheckCircle2 className="w-4 h-4 text-[#5b6b54] shrink-0" />
@@ -309,27 +299,6 @@ export function StatsView({
             />
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={onOpenKhatmah}
-          className="text-right bg-[#fffdf8] app-frame-gold app-frame-interactive rounded-xl p-4 sm:p-5 space-y-3 min-w-0 cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5c5b4f] truncate">ختم الأسبوعين</span>
-            <Award className="w-4 h-4 text-[#7a6544] shrink-0" />
-          </div>
-          <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-2xl font-bold text-[#30332b]">{stats.completedKhatmahDays}</span>
-            <span className="text-xs text-[#656357]">/ {stats.totalKhatmahDays}</span>
-          </div>
-          <div className="h-1.5 bg-[#e5e2d6] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-l from-[#5b6b54] to-[#a88c62] rounded-full transition-transform duration-300 origin-right"
-              style={{ transform: `scaleX(${Math.max(0.01, khatmahPercent / 100)})` }}
-            />
-          </div>
-        </button>
       </section>
 
       {/* Session Breakdown & Quality Overview */}
@@ -417,20 +386,14 @@ export function StatsView({
               </div>
             </button>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <div className="p-3 rounded-xl bg-[#f5f2eb] text-center">
-                <p className="text-lg font-bold text-[#30332b] tabular-nums">
-                  {stats.completedReadingPages}
-                </p>
-                <p className="text-[11px] text-[#5c5b4f]">صفحات الختم المقروءة</p>
-              </div>
+            <div className="grid grid-cols-2 gap-2.5">
               <div className="p-3 rounded-xl bg-[#f5f2eb] text-center">
                 <p className="text-lg font-bold text-[#30332b] tabular-nums">
                   {stats.notesWithContent.length}
                 </p>
                 <p className="text-[11px] text-[#5c5b4f]">ملاحظات ومواضع تردد</p>
               </div>
-              <div className="p-3 rounded-xl bg-[#f5f2eb] text-center col-span-2 sm:col-span-1">
+              <div className="p-3 rounded-xl bg-[#f5f2eb] text-center">
                 <p className="text-lg font-bold text-[#30332b] tabular-nums">
                   {analytics.totalExams > 0
                     ? `${analytics.passedExams}/${analytics.totalExams}`

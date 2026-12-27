@@ -1,14 +1,10 @@
 import React from 'react';
 import {
-  Award,
-  BarChart3,
-  BookOpen,
   BookOpenCheck,
   CalendarCheck,
   Info,
   Mic,
-  SlidersHorizontal,
-  TableProperties,
+  Settings,
   X,
 } from 'lucide-react';
 import { APP_INFO } from '../config/appInfo';
@@ -26,8 +22,6 @@ interface SidebarProps {
   currentDay: number;
   masteredMutashabihat: number;
   totalMutashabihat: number;
-  completedKhatmahDays: number;
-  totalKhatmahDays: number;
 }
 
 interface NavEntry {
@@ -49,8 +43,6 @@ export function Sidebar({
   currentDay,
   masteredMutashabihat,
   totalMutashabihat,
-  completedKhatmahDays,
-  totalKhatmahDays,
 }: SidebarProps) {
   const mainItems: NavEntry[] = [
     {
@@ -60,40 +52,16 @@ export function Sidebar({
       badge: `يوم ${currentDay}`,
     },
     {
-      id: 'mushaf',
-      label: 'المصحف الشريف',
-      icon: BookOpen,
-      badge: 'تلاوة',
-    },
-    {
-      id: 'test',
-      label: 'اختبار التسميع',
-      icon: Mic,
-      badge: 'ترتيل',
-    },
-    {
-      id: 'stats',
-      label: 'إحصائيات التقدم',
-      icon: BarChart3,
-      badge: `${planPercent}%`,
-    },
-    {
-      id: 'schedule',
-      label: 'جدول الخطة',
-      icon: TableProperties,
-      badge: `${totalDays} يوم`,
-    },
-    {
       id: 'mutashabihat',
       label: 'المتشابهات',
       icon: BookOpenCheck,
       badge: `${masteredMutashabihat}/${totalMutashabihat}`,
     },
     {
-      id: 'khatmah',
-      label: 'ختم الأسبوعين',
-      icon: Award,
-      badge: `${completedKhatmahDays}/${totalKhatmahDays}`,
+      id: 'test',
+      label: 'اختبار التسميع',
+      icon: Mic,
+      badge: 'ترتيل',
     },
   ];
 
@@ -224,8 +192,8 @@ export function Sidebar({
                   : 'bg-[#f1ede1]/10 border-[#dccaa5]/40 text-[#f4dfba] hover:bg-[#f1ede1]/20 font-semibold'
               }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">لوحة التحكم</span>
+              <Settings className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">الإعدادات</span>
             </button>
 
             <button

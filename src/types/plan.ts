@@ -182,6 +182,5 @@ export type ActiveTab =
   | 'stats'
   | 'schedule'
   | 'mutashabihat'
-  | 'khatmah'
   | 'settings'
   | 'about';

@@ -20,7 +20,6 @@ interface ShareModalProps {
     planPercent: number;
     masteredMutashabihat: number;
     totalMutashabihat: number;
-    completedKhatmahDays: number;
     scopeLabel?: string;
   };
 }
@@ -86,7 +85,7 @@ export function ShareModal({
     if (scope === 'invite') {
       return [
         `تطبيق تفاعلي مميز لـ ${displayTitle}${stats.scopeLabel ? ` (${stats.scopeLabel})` : ''}.`,
-        `يشمل خططاً مرنة للمصحف كاملاً أو أي نطاق مخصص، عدادات التكرار، عرض المصحف مع التلاوة الصوتية، المتشابهات اللفظية، وجدول ختم الأسبوعين.`,
+        `يشمل خططاً مرنة للمصحف كاملاً أو أي نطاق مخصص، عدادات التكرار، عرض المصحف مع التلاوة الصوتية، والمتشابهات اللفظية.`,
         appUrl ? `\nجرّب الخطة الآن: ${appUrl}` : '',
       ]
         .filter(Boolean)
@@ -98,7 +97,6 @@ export function ShareModal({
       `• الأيام المكتملة: ${stats.completedDays} من ${stats.totalDays} يوماً`,
       `• الصفحات المُثبتة: ${stats.memorizedPages} من ${stats.totalPages} صفحة`,
       `• المتشابهات المتقنة: ${stats.masteredMutashabihat} من ${stats.totalMutashabihat}`,
-      `• جدول ختم الأسبوعين: ${stats.completedKhatmahDays} من 14 يوماً`,
       appUrl ? `\nتابع خطتك: ${appUrl}` : '',
     ]
       .filter(Boolean)

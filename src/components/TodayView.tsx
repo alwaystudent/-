@@ -35,8 +35,6 @@ interface TodayViewProps {
     memorizedPages: number;
     totalPages: number;
     scopeLabel: string;
-    completedKhatmahDays: number;
-    totalKhatmahDays: number;
     planPercent: number;
     firstIncompleteDay: number;
     masteredMutashabihat: number;
@@ -54,7 +52,6 @@ interface TodayViewProps {
   onUpdateDayNote: (day: number, note: string) => void;
   onOpenMushaf: (page: number, options?: { source?: 'kfgqpc' | 'text'; showTafsir?: boolean }) => void;
   onOpenTest: () => void;
-  onOpenKhatmah: () => void;
   highlightedSessionKey?: SessionKey | null;
 }
 
@@ -73,7 +70,6 @@ export function TodayView({
   onUpdateDayNote,
   onOpenMushaf,
   onOpenTest,
-  onOpenKhatmah,
   highlightedSessionKey = null,
 }: TodayViewProps) {
 
@@ -124,12 +120,12 @@ export function TodayView({
       return {
         badge: 'إنجاز مبارك',
         title: 'أتممت جميع أيام خطتك الحالية بحمد الله',
-        detail: 'يمكنك الآن تثبيت الحفظ عبر جدول ختم الأسبوعين أو خوض اختبار سرد شامل.',
-        primaryLabel: 'الانتقال لجدول الختم',
+        detail: 'يمكنك الآن تثبيت الحفظ عبر خوض اختبار سرد شامل أو مراجعة اليوم الأول.',
+        primaryLabel: 'اختبار شامل للخطة',
         primaryIcon: 'sparkles' as const,
-        onPrimary: onOpenKhatmah,
-        secondaryLabel: 'اختبار شامل للخطة',
-        onSecondary: onOpenTest,
+        onPrimary: onOpenTest,
+        secondaryLabel: 'العودة لليوم الأول',
+        onSecondary: () => onSelectDay(1),
         targetSession: null as SessionKey | null,
       };
     }
