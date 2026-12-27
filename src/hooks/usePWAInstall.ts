@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -19,6 +19,7 @@ export function usePWAInstall() {
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
   const [isInIframe, setIsInIframe] = useState(false);
+  const [installRequestedFromUrl, setInstallRequestedFromUrl] = useState(false);
 
   useEffect(() => {
     const isStandalone =
@@ -36,7 +37,19 @@ export function usePWAInstall() {
       setIsInIframe(true);
     }
 
-    // Grab early-captured prompt if it fired before React mounted
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('install') === '1') {
+        setInstallRequestedFromUrl(true);
+        params.delete('install');
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+
     if (window.__deferredPWAPrompt) {
       setDeferredPrompt(window.__deferredPWAPrompt);
     }
@@ -49,14 +62,16 @@ export function usePWAInstall() {
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      window.__deferredPWAPrompt = e as BeforeInstallPromptEvent;
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const promptEvent = e as BeforeInstallPromptEvent;
+      window.__deferredPWAPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
     };
 
     const handleAppInstalled = () => {
       window.__deferredPWAPrompt = null;
       setIsInstalled(true);
       setDeferredPrompt(null);
+      setInstallRequestedFromUrl(false);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -72,25 +87,39 @@ export function usePWAInstall() {
     };
   }, []);
 
-  const install = async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
-    const promptEvent = deferredPrompt ?? window.__deferredPWAPrompt ?? null;
+  const install = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
+    const promptEvent = window.__deferredPWAPrompt ?? deferredPrompt ?? null;
     if (!promptEvent) return 'unavailable';
-    await promptEvent.prompt();
-    const { outcome } = await promptEvent.userChoice;
-    if (outcome === 'accepted') {
+    try {
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
+      // Chromium treats BeforeInstallPromptEvent as single-use once prompted
       window.__deferredPWAPrompt = null;
-      setIsInstalled(true);
       setDeferredPrompt(null);
+      if (outcome === 'accepted') {
+        setIsInstalled(true);
+        setInstallRequestedFromUrl(false);
+      }
+      return outcome;
+    } catch {
+      window.__deferredPWAPrompt = null;
+      setDeferredPrompt(null);
+      return 'unavailable';
     }
-    return outcome;
-  };
+  }, [deferredPrompt]);
+
+  const hasPrompt = Boolean(
+    deferredPrompt || (typeof window !== 'undefined' && window.__deferredPWAPrompt)
+  );
 
   return {
-    isInstallable: Boolean(deferredPrompt),
+    isInstallable: hasPrompt,
     isInstalled,
     isIOS,
     isAndroid,
     isInIframe,
+    installRequestedFromUrl,
+    clearInstallRequest: () => setInstallRequestedFromUrl(false),
     install,
   };
 }
