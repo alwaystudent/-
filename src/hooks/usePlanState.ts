@@ -692,6 +692,7 @@ export function usePlanState() {
         startDate: string;
         scope: PlanScopeConfig;
         resetProgress?: boolean;
+        sessions?: Record<SessionKey, SessionConfig>;
       }
     ) => {
       setStore((prev) => ({
@@ -703,12 +704,33 @@ export function usePlanState() {
             payload.scope.mode === 'default' ? PLAN_DAYS.length : summary.estimatedDays;
           const scopeChanged =
             JSON.stringify(p.settings.scope) !== JSON.stringify(payload.scope);
+          const nextSessions = payload.sessions
+            ? (() => {
+                const cloned: Record<SessionKey, SessionConfig> = {};
+                for (const [k, v] of Object.entries(payload.sessions)) {
+                  cloned[k] = {
+                    ...v,
+                    time: normalizeSessionTime(v.time, k),
+                    days: normalizeSessionDays(v.days),
+                    repeatWeekly: v.repeatWeekly !== false,
+                    onceDate: v.onceDate ?? '',
+                    reminderEnabled: v.reminderEnabled !== false,
+                  };
+                }
+                if (!Object.values(cloned).some((s) => s.enabled)) {
+                  const firstKey = Object.keys(cloned)[0];
+                  if (firstKey) cloned[firstKey].enabled = true;
+                }
+                return cloned;
+              })()
+            : p.settings.sessions;
           const nextDays = payload.resetProgress
             ? createDefaultDays(dayCount, p.settings.targets)
             : { ...p.days };
           if (!payload.resetProgress) {
+            const sKeys = Object.keys(nextSessions);
             for (let d = 1; d <= dayCount; d++) {
-              if (!nextDays[d]) nextDays[d] = createEmptyDayProgress(d, p.settings.targets);
+              if (!nextDays[d]) nextDays[d] = createEmptyDayProgress(d, p.settings.targets, sKeys);
             }
           }
           return {
@@ -719,6 +741,7 @@ export function usePlanState() {
               customPlanTitle: payload.customPlanTitle.trim(),
               ownerName: payload.ownerName.trim(),
               scope: mergeScope(payload.scope),
+              sessions: nextSessions,
             },
             dayOverrides: scopeChanged ? {} : p.dayOverrides,
             days: nextDays,

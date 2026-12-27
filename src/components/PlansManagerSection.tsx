@@ -8,9 +8,18 @@ import {
   getSurahByNumber,
   resolveScopeSummary,
 } from '../data/quranIndex';
-import type { SavedPlan } from '../types/plan';
+import type { SavedPlan, SessionConfig, SessionKey } from '../types/plan';
 import { getTodayISO } from '../utils/dateUtils';
 import { exportOrSharePlanPdf } from '../utils/planPdf';
+import {
+  ALL_DAYS,
+  DEFAULT_SESSION_SCHEDULE,
+  generateSessionId,
+  normalizeSessionDays,
+  normalizeSessionTime,
+  suggestNewSessionMeta,
+} from '../utils/sessionSchedule';
+import { SessionScheduleEditor } from './SessionScheduleEditor';
 
 export interface PlanSummaryItem {
   id: string;
@@ -38,6 +47,7 @@ interface PlansManagerSectionProps {
     scope: PlanScopeConfig;
     startDate?: string;
     inheritSettings?: boolean;
+    sessions?: Record<SessionKey, SessionConfig>;
   }) => void;
   onUpdatePlan: (
     planId: string,
@@ -47,6 +57,7 @@ interface PlansManagerSectionProps {
       startDate: string;
       scope: PlanScopeConfig;
       resetProgress?: boolean;
+      sessions?: Record<SessionKey, SessionConfig>;
     }
   ) => void;
   onDuplicatePlan: (id: string) => void;
@@ -91,6 +102,59 @@ function toEditableScope(scope: PlanScopeConfig): PlanScopeConfig {
   return { ...scope };
 }
 
+function createDefaultSessionsDraft(): Record<SessionKey, SessionConfig> {
+  return {
+    fajr: {
+      title: 'الموعد الأول',
+      subtitle: 'بعد الفجر',
+      short: 'فجر',
+      enabled: true,
+      khatmahPages: 16,
+      time: DEFAULT_SESSION_SCHEDULE.fajr.time,
+      days: [...ALL_DAYS],
+      repeatWeekly: true,
+      reminderEnabled: true,
+    },
+    dhuhr: {
+      title: 'الموعد الثاني',
+      subtitle: 'بعد الظهر / العصر',
+      short: 'ظهر',
+      enabled: true,
+      khatmahPages: 15,
+      time: DEFAULT_SESSION_SCHEDULE.dhuhr.time,
+      days: [...ALL_DAYS],
+      repeatWeekly: true,
+      reminderEnabled: true,
+    },
+    isha: {
+      title: 'الموعد الثالث',
+      subtitle: 'بعد العشاء',
+      short: 'عشاء',
+      enabled: true,
+      khatmahPages: 15,
+      time: DEFAULT_SESSION_SCHEDULE.isha.time,
+      days: [...ALL_DAYS],
+      repeatWeekly: true,
+      reminderEnabled: true,
+    },
+  };
+}
+
+function cloneSessionsMap(src: Record<SessionKey, SessionConfig>): Record<SessionKey, SessionConfig> {
+  const out: Record<SessionKey, SessionConfig> = {};
+  for (const [k, v] of Object.entries(src)) {
+    out[k] = {
+      ...v,
+      time: normalizeSessionTime(v.time, k),
+      days: normalizeSessionDays(v.days),
+      repeatWeekly: v.repeatWeekly !== false,
+      onceDate: v.onceDate ?? '',
+      reminderEnabled: v.reminderEnabled !== false,
+    };
+  }
+  return out;
+}
+
 export function PlansManagerSection({
   plans,
   savedPlans,
@@ -133,6 +197,12 @@ export function PlansManagerSection({
       ? toEditableScope(initialEditPlan.settings.scope)
       : { ...INITIAL_DRAFT_SCOPE }
   );
+  const [sessionsDraft, setSessionsDraft] = useState<Record<SessionKey, SessionConfig>>(() =>
+    initialEditPlan
+      ? cloneSessionsMap(initialEditPlan.settings.sessions)
+      : createDefaultSessionsDraft()
+  );
+  const [showSessionsEditor, setShowSessionsEditor] = useState(false);
 
   const fromSurahMeta = useMemo(() => getSurahByNumber(draft.fromSurah), [draft.fromSurah]);
   const toSurahMeta = useMemo(() => getSurahByNumber(draft.toSurah), [draft.toSurah]);
@@ -147,6 +217,7 @@ export function PlansManagerSection({
     updateFormMode('closed');
     setEditingPlanId(null);
     setResetOnEdit(false);
+    setShowSessionsEditor(false);
   };
 
   const openCreateForm = () => {
@@ -160,6 +231,8 @@ export function PlansManagerSection({
     setNewStartDate('');
     setResetOnEdit(false);
     setDraft({ ...INITIAL_DRAFT_SCOPE });
+    setSessionsDraft(createDefaultSessionsDraft());
+    setShowSessionsEditor(false);
     updateFormMode('create');
   };
 
@@ -172,8 +245,55 @@ export function PlansManagerSection({
     setNewStartDate(target.startDate);
     setResetOnEdit(false);
     setDraft(toEditableScope(target.settings.scope));
+    setSessionsDraft(cloneSessionsMap(target.settings.sessions));
+    setShowSessionsEditor(false);
     updateFormMode('edit');
     setConfirmDeleteId(null);
+  };
+
+  const handleUpdateDraftSession = (key: SessionKey, patch: Partial<SessionConfig>) => {
+    setSessionsDraft((prev) => {
+      const existing = prev[key];
+      if (!existing) return prev;
+      const next = { ...prev, [key]: { ...existing, ...patch } };
+      if (!Object.values(next).some((s) => s.enabled)) return prev;
+      return next;
+    });
+  };
+
+  const handleAddDraftSession = () => {
+    setSessionsDraft((prev) => {
+      const meta = suggestNewSessionMeta(prev);
+      const id = generateSessionId();
+      return {
+        ...prev,
+        [id]: {
+          title: meta.title,
+          subtitle: '',
+          short: meta.short,
+          enabled: true,
+          khatmahPages: 0,
+          time: normalizeSessionTime(meta.time),
+          days: normalizeSessionDays(),
+          repeatWeekly: true,
+          onceDate: '',
+          reminderEnabled: true,
+        },
+      };
+    });
+  };
+
+  const handleRemoveDraftSession = (key: SessionKey) => {
+    setSessionsDraft((prev) => {
+      if (Object.keys(prev).length <= 1) return prev;
+      const next = { ...prev };
+      delete next[key];
+      if (!Object.values(next).some((s) => s.enabled)) {
+        const firstKey = Object.keys(next)[0];
+        if (firstKey) next[firstKey] = { ...next[firstKey], enabled: true };
+      }
+      return next;
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -187,6 +307,7 @@ export function PlansManagerSection({
         startDate: newStartDate,
         scope: draft,
         resetProgress: resetOnEdit,
+        sessions: sessionsDraft,
       });
       onNotify(
         `تم تحديث خطة «${finalTitle}» (${preview.totalPages} صفحة في ${preview.estimatedDays} يوماً).`
@@ -201,6 +322,7 @@ export function PlansManagerSection({
       scope: draft,
       startDate: newStartDate,
       inheritSettings: false,
+      sessions: sessionsDraft,
     });
     onNotify(
       `تمت إضافة خطة «${finalTitle}» (${preview.totalPages} صفحة في ${preview.estimatedDays} يوماً) وتفعيلها.`
@@ -691,6 +813,45 @@ export function PlansManagerSection({
               <span className="text-[#bfb9a4]" aria-hidden="true">·</span>
               <span className="text-[#5b6b54] font-bold">{preview.estimatedDays} يوماً</span>
             </div>
+          </div>
+
+          {/* Collapsible Sessions, Schedule & Reminders (hidden until pencil clicked) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#fffdf8] border border-[#d2cdbd] px-3 py-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-bold text-[#5b6b54] truncate">
+                  الجلسات والمواعيد والتذكير
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowSessionsEditor((v) => !v)}
+                  title={showSessionsEditor ? 'إخفاء الجلسات والمواعيد' : 'تعديل الجلسات والمواعيد والتذكير'}
+                  aria-label="تعديل الجلسات والمواعيد والتذكير"
+                  aria-expanded={showSessionsEditor}
+                  className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                    showSessionsEditor
+                      ? 'bg-[#5b6b54] text-[#faf8f1]'
+                      : 'bg-[#e9e5d8] text-[#5b6b54] hover:bg-[#ddd8c8]'
+                  }`}
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <span className="text-[11px] text-[#636156] whitespace-nowrap shrink-0 tabular-nums">
+                {Object.keys(sessionsDraft).length} جلسات ·{' '}
+                {Object.values(sessionsDraft).filter((s) => s.enabled && s.reminderEnabled !== false).length} تذكير
+              </span>
+            </div>
+
+            {showSessionsEditor && (
+              <SessionScheduleEditor
+                sessions={sessionsDraft}
+                onUpdateSession={handleUpdateDraftSession}
+                onAddSession={handleAddDraftSession}
+                onRemoveSession={handleRemoveDraftSession}
+                compact
+              />
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#d1ccbc]">
