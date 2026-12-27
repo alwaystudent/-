@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowLeft,
   Award,
   BookOpenCheck,
   CalendarCheck,
@@ -9,43 +10,56 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { APP_INFO } from '../config/appInfo';
+import { ActiveTab } from '../types/plan';
 
 interface AboutViewProps {
   totalPlans: number;
   storageMode: 'local' | 'session';
   onOpenSettings: () => void;
+  onSelectTab?: (tab: ActiveTab) => void;
 }
 
-const FEATURES = [
+const FEATURES: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  desc: string;
+  tab: ActiveTab;
+}[] = [
   {
     icon: CalendarCheck,
     title: 'خطة المصحف كاملاً والخطط المخصصة',
     desc: 'تبدأ الخطة الافتراضية بالمصحف كاملاً (604 صفحة) مع إمكانية إنشاء خطط متعددة حسب السور أو الأجزاء أو الصفحات أو الآيات.',
+    tab: 'today',
   },
   {
     icon: Layers,
     title: 'عرض المصحف والتلاوة الصوتية',
     desc: 'تصفح مصحف مجمع الملك فهد والنص التفاعلي بملء الشاشة، مع التلاوة بصوت الحصري المعلم وعلي الحذيفي وخيارات التكرار المفصل والتراكمي.',
+    tab: 'mushaf',
   },
   {
     icon: BookOpenCheck,
     title: 'المتشابهات والاختبار الذاتي',
     desc: 'عرض الآيات المتشابهة بالخط القرآني مع إبراز مواضع الفروق ووضع الإخفاء للاختبار الذاتي وإضافة متشابهات خاصة.',
+    tab: 'mutashabihat',
   },
   {
     icon: Award,
     title: 'ختم الأسبوعين والتقييم',
     desc: 'جدول مراجعة مكثف لمدى أسبوعين مع تجميع مواضع التردد تلقائياً ومولّد اختبار عشوائي لإتقان المحفوظ.',
+    tab: 'khatmah',
   },
   {
     icon: SlidersHorizontal,
     title: 'لوحة تحكم شاملة',
     desc: 'تخصيص عدد التكرارات، المواعيد اليومية، مقدار كل يوم يدوياً، النسخ الاحتياطي، وتسمية الخطة باسم صاحبها.',
+    tab: 'settings',
   },
   {
     icon: WifiOff,
     title: 'التثبيت والعمل دون إنترنت',
     desc: 'إمكانية تثبيت التطبيق مباشرة على الشاشة الرئيسية ومتابعة الخطة كاملة في أي وقت حتى دون اتصال بالإنترنت.',
+    tab: 'stats',
   },
 ];
 
@@ -53,6 +67,7 @@ export function AboutView({
   totalPlans,
   storageMode,
   onOpenSettings,
+  onSelectTab,
 }: AboutViewProps) {
   const details = [
     { label: 'اسم التطبيق', value: APP_INFO.fullName },
@@ -103,20 +118,28 @@ export function AboutView({
           <span className="h-[1px] flex-1 bg-[#d2cdbd]" aria-hidden="true" />
         </div>
 
-        <div className="app-frame rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-[#e5e2d6]">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {FEATURES.map((feat) => {
             const Icon = feat.icon;
             return (
-              <div
+              <button
                 key={feat.title}
-                className="bg-[#fffdf8] p-5 space-y-2.5"
+                type="button"
+                onClick={() => (onSelectTab ? onSelectTab(feat.tab) : onOpenSettings())}
+                className="bg-[#fffdf8] app-frame app-frame-interactive rounded-xl p-4 space-y-2 text-right flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b6b54]"
               >
-                <div className="w-9 h-9 rounded-lg bg-[#e7e6dc] text-[#5b6b54] flex items-center justify-center">
-                  <Icon className="w-4.5 h-4.5" />
+                <div className="space-y-2">
+                  <div className="w-8 h-8 rounded-lg bg-[#e8eee3] text-[#5b6b54] flex items-center justify-center">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <h3 className="text-sm font-bold text-[#30332b]">{feat.title}</h3>
+                  <p className="text-xs text-[#5a5a4e] leading-relaxed">{feat.desc}</p>
                 </div>
-                <h3 className="text-sm font-bold text-[#30332b]">{feat.title}</h3>
-                <p className="text-xs text-[#5a5a4e] leading-relaxed">{feat.desc}</p>
-              </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5b6b54] pt-1">
+                  <span>فتح القسم</span>
+                  <ArrowLeft className="w-3 h-3" />
+                </span>
+              </button>
             );
           })}
         </div>
@@ -152,16 +175,16 @@ export function AboutView({
             <ShieldCheck className="w-5 h-5 shrink-0" />
             <h2 className="text-sm font-bold">الخصوصية وحفظ البيانات</h2>
           </div>
-          <p className="text-xs text-[#583d25] leading-relaxed">
+          <p className="text-xs text-[#505246] leading-relaxed">
             تُحفظ جميع خططك وملاحظاتك وعداداتك محلياً داخل متصفح جهازك فقط، ولا يتم إرسالها إلى أي خادم خارجي إلا عند اختيارك مشاركة الإنجاز أو تصدير نسخة احتياطية بنفسك.
           </p>
-          <p className="text-xs text-[#583d25] leading-relaxed">
+          <p className="text-xs text-[#505246] leading-relaxed">
             يمكنك التبديل في أي وقت بين الحفظ الدائم والذاكرة العشوائية المؤقتة، أو حذف البيانات بالكامل من لوحة التحكم.
           </p>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="mt-1 h-9 px-4 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold hover:bg-[#4a5844] transition-colors cursor-pointer"
+            className="mt-1 h-8 px-3.5 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold hover:bg-[#4a5844] transition-colors cursor-pointer"
           >
             الذهاب إلى لوحة التحكم
           </button>

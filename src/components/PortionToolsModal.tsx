@@ -16,8 +16,14 @@ import {
   SkipForward,
   Square,
   Trash2,
+  Volume2,
   X,
 } from 'lucide-react';
+import {
+  AudioTafsirSource,
+  AudioTafsirTrack,
+  resolveAudioTafsirTracks,
+} from '../utils/audioTafsir';
 import { fetchPortionAyahs, PortionAyah } from '../utils/portionAyahs';
 import {
   createStudioAudioSession,
@@ -98,8 +104,18 @@ export function PortionToolsModal({
   const [listenCompletedOnce, setListenCompletedOnce] = useState(false);
   const autoPlayedListenRef = useRef(false);
 
-  // --- Tafsir state ---
+  // --- Tafsir state (written + real online audio tafsir) ---
   const [tafsirFontScale, setTafsirFontScale] = useState<'normal' | 'large'>('normal');
+  const tafsirAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [tafsirAudioSource, setTafsirAudioSource] = useState<AudioTafsirSource>('mukhtasar');
+  const [tafsirTracks, setTafsirTracks] = useState<AudioTafsirTrack[]>([]);
+  const [tafsirTrackIdx, setTafsirTrackIdx] = useState<number>(0);
+  const [loadingTafsirAudio, setLoadingTafsirAudio] = useState(false);
+  const [tafsirAudioPlaying, setTafsirAudioPlaying] = useState(false);
+  const [tafsirAudioTime, setTafsirAudioTime] = useState(0);
+  const [tafsirAudioDuration, setTafsirAudioDuration] = useState(0);
+  const [tafsirAudioSpeed, setTafsirAudioSpeed] = useState<number>(1);
+  const [tafsirAudioError, setTafsirAudioError] = useState<string | null>(null);
 
   // --- Record (RAM-only) state ---
   const studioSessionRef = useRef<StudioAudioSession | null>(null);
@@ -215,6 +231,16 @@ export function PortionToolsModal({
     setIsPlayingListen(false);
   }, []);
 
+  const stopTafsirAudio = useCallback(() => {
+    const audio = tafsirAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    setTafsirAudioPlaying(false);
+    setTafsirAudioTime(0);
+  }, []);
+
   // --- Start RAM recording automatically ---
   const startRamRecording = useCallback(async () => {
     purgeRamRecording(false);
@@ -312,6 +338,7 @@ export function PortionToolsModal({
   useEffect(() => {
     if (!isOpen) {
       stopListenAudio();
+      stopTafsirAudio();
       stopRecordingImmediately(true);
       purgeRamRecording(false);
       autoPlayedListenRef.current = false;
@@ -356,11 +383,50 @@ export function PortionToolsModal({
     return () => {
       cancelled = true;
       stopListenAudio();
+      stopTafsirAudio();
       stopRecordingImmediately(true);
       purgeRamRecording(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, mode, portionLabel, startPage, endPage]);
+
+  // Resolve real human-recorded audio tafsir tracks whenever in tafsir mode
+  useEffect(() => {
+    if (!isOpen || mode !== 'tafsir' || ayahs.length === 0) {
+      setTafsirTracks([]);
+      setTafsirTrackIdx(0);
+      setTafsirAudioError(null);
+      return;
+    }
+
+    let cancelled = false;
+    stopTafsirAudio();
+    setLoadingTafsirAudio(true);
+    setTafsirAudioError(null);
+    setTafsirTrackIdx(0);
+    setTafsirAudioDuration(0);
+
+    resolveAudioTafsirTracks(ayahs, tafsirAudioSource)
+      .then((list) => {
+        if (cancelled) return;
+        setTafsirTracks(list);
+        if (list.length === 0) {
+          setTafsirAudioError('لم يُعثر على تسجيل صوتي مطابق لهذا المقدار.');
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTafsirTracks([]);
+        setTafsirAudioError('تعذر جلب قائمة التفسير الصوتي الآن. تحقق من الاتصال بالإنترنت.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTafsirAudio(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, mode, ayahs, tafsirAudioSource, stopTafsirAudio]);
 
   // Auto-start recitation playback in Listen mode as soon as ayahs arrive
   useEffect(() => {
@@ -376,6 +442,12 @@ export function PortionToolsModal({
       listenAudioRef.current.playbackRate = speed;
     }
   }, [speed]);
+
+  useEffect(() => {
+    if (tafsirAudioRef.current) {
+      tafsirAudioRef.current.playbackRate = tafsirAudioSpeed;
+    }
+  }, [tafsirAudioSpeed]);
 
   // Handle Escape key
   useEffect(() => {
@@ -445,6 +517,50 @@ export function PortionToolsModal({
   const handleReviewEnded = () => {
     // Delete RAM recording immediately after listening finishes; wait for explicit user confirmation
     purgeRamRecording(true);
+  };
+
+  const handleToggleTafsirAudioPlay = () => {
+    const audio = tafsirAudioRef.current;
+    const track = tafsirTracks[tafsirTrackIdx];
+    if (!audio || !track) return;
+    setTafsirAudioError(null);
+    if (tafsirAudioPlaying) {
+      audio.pause();
+      setTafsirAudioPlaying(false);
+      return;
+    }
+    if (audio.src !== track.url) {
+      audio.src = track.url;
+    }
+    audio.playbackRate = tafsirAudioSpeed;
+    void audio
+      .play()
+      .then(() => setTafsirAudioPlaying(true))
+      .catch(() => {
+        setTafsirAudioPlaying(false);
+        setTafsirAudioError('تعذر تشغيل التفسير الصوتي الآن. تحقق من الاتصال بالإنترنت.');
+      });
+  };
+
+  const handleSelectTafsirTrack = (idx: number) => {
+    const audio = tafsirAudioRef.current;
+    const track = tafsirTracks[idx];
+    if (!track) return;
+    setTafsirTrackIdx(idx);
+    setTafsirAudioError(null);
+    setTafsirAudioTime(0);
+    setTafsirAudioDuration(0);
+    if (audio) {
+      audio.src = track.url;
+      audio.playbackRate = tafsirAudioSpeed;
+      void audio
+        .play()
+        .then(() => setTafsirAudioPlaying(true))
+        .catch(() => {
+          setTafsirAudioPlaying(false);
+          setTafsirAudioError('اضغط زر التشغيل لبدء سماع التفسير.');
+        });
+    }
   };
 
   const handleConfirmRecordDone = () => {
@@ -524,6 +640,26 @@ export function PortionToolsModal({
           onEnded={handleReviewEnded}
           onTimeUpdate={(e) => setReviewTime(e.currentTarget.currentTime)}
           onLoadedMetadata={(e) => setReviewDuration(e.currentTarget.duration || 0)}
+        />
+        <audio
+          ref={tafsirAudioRef}
+          preload="none"
+          onEnded={() => {
+            if (tafsirTrackIdx + 1 < tafsirTracks.length) {
+              handleSelectTafsirTrack(tafsirTrackIdx + 1);
+            } else {
+              setTafsirAudioPlaying(false);
+            }
+          }}
+          onTimeUpdate={(e) => setTafsirAudioTime(e.currentTarget.currentTime)}
+          onLoadedMetadata={(e) => {
+            setTafsirAudioDuration(e.currentTarget.duration || 0);
+            e.currentTarget.playbackRate = tafsirAudioSpeed;
+          }}
+          onError={() => {
+            setTafsirAudioPlaying(false);
+            setTafsirAudioError('تعذر تشغيل هذا المقطع الصوتي من الشبكة حالياً.');
+          }}
         />
 
         {/* Modal Body */}
@@ -704,6 +840,132 @@ export function PortionToolsModal({
           {/* --- MODE: TAFSIR --- */}
           {mode === 'tafsir' && (
             <>
+              {/* Real Human-Recorded Audio Tafsir Player (fetched from the web, NOT AI) */}
+              <div className="rounded-xl bg-[#f1efe8] border border-[#d2cdbd] p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4a5844]">
+                    <Volume2 className="w-3.5 h-3.5 text-[#5b6b54]" />
+                    <span>التفسير الصوتي المباشر</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="inline-flex items-center bg-[#e3e0d4] p-0.5 rounded-lg">
+                      <button
+                        type="button"
+                        onClick={() => setTafsirAudioSource('mukhtasar')}
+                        className={`h-6 px-2 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
+                          tafsirAudioSource === 'mukhtasar'
+                            ? 'bg-[#5b6b54] text-white'
+                            : 'text-[#43453b] hover:bg-black/5'
+                        }`}
+                      >
+                        المختصر الصوتي
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTafsirAudioSource('tabari')}
+                        className={`h-6 px-2 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
+                          tafsirAudioSource === 'tabari'
+                            ? 'bg-[#5b6b54] text-white'
+                            : 'text-[#43453b] hover:bg-black/5'
+                        }`}
+                      >
+                        خلاصة الطبري
+                      </button>
+                    </div>
+                    <select
+                      aria-label="سرعة التفسير الصوتي"
+                      value={tafsirAudioSpeed}
+                      onChange={(e) => setTafsirAudioSpeed(Number(e.target.value))}
+                      className="h-6 px-1.5 rounded-md bg-[#fffdf8] border border-[#c5c0ae] text-[10px] font-bold text-[#5b6b54] tabular-nums"
+                    >
+                      {[0.75, 1, 1.25, 1.5, 1.75, 2].map((s) => (
+                        <option key={s} value={s}>
+                          {s}×
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {loadingTafsirAudio || loadingAyahs ? (
+                  <div className="flex items-center gap-2 text-[11px] text-[#5c5b4f] py-1">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5b6b54]" />
+                    <span>جارٍ جلب رابط التفسير الصوتي من الشبكة...</span>
+                  </div>
+                ) : tafsirTracks.length > 0 ? (
+                  <div className="space-y-2">
+                    {tafsirTracks.length > 1 && (
+                      <div className="flex flex-wrap gap-1">
+                        {tafsirTracks.map((tr, i) => (
+                          <button
+                            key={tr.id}
+                            type="button"
+                            onClick={() => handleSelectTafsirTrack(i)}
+                            className={`h-6 px-2 rounded-md text-[10px] font-semibold cursor-pointer border transition-colors ${
+                              i === tafsirTrackIdx
+                                ? 'bg-[#e8eee3] border-[#b4c1ad] text-[#3d4c37]'
+                                : 'bg-[#fffdf8] border-[#d2cdbd] text-[#505246] hover:bg-[#eae6da]'
+                            }`}
+                          >
+                            {tr.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleToggleTafsirAudioPlay}
+                        className="h-8 px-3 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        {tafsirAudioPlaying ? (
+                          <Pause className="w-3.5 h-3.5" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5" />
+                        )}
+                        <span>{tafsirAudioPlaying ? 'إيقاف' : 'تشغيل'}</span>
+                      </button>
+
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[10px] text-[#5c5b4f]">
+                          <span className="truncate font-semibold text-[#43453b]">
+                            {tafsirTracks[tafsirTrackIdx]?.label}
+                          </span>
+                          <span className="tabular-nums font-bold text-[#5b6b54] shrink-0">
+                            {formatClock(tafsirAudioTime)} / {formatClock(tafsirAudioDuration)}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          aria-label="تقدم التفسير الصوتي"
+                          min={0}
+                          max={tafsirAudioDuration || 1}
+                          step={0.5}
+                          value={Math.min(tafsirAudioTime, tafsirAudioDuration || 1)}
+                          onChange={(e) => {
+                            const v = Number(e.target.value);
+                            if (tafsirAudioRef.current) {
+                              tafsirAudioRef.current.currentTime = v;
+                              setTafsirAudioTime(v);
+                            }
+                          }}
+                          className="w-full h-1.5 accent-[#5b6b54] cursor-pointer"
+                        />
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-[#69665a]">
+                      {tafsirTracks[tafsirTrackIdx]?.subtitle} · تسجيل بشري مباشر من الشبكة
+                    </p>
+                  </div>
+                ) : null}
+
+                {tafsirAudioError && (
+                  <p className="text-[11px] text-[#8b2626]">{tafsirAudioError}</p>
+                )}
+              </div>
+
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e5e2d6]">
                 <span className="text-xs font-bold text-[#5f4e35]">
                   التفسير الميسر ({ayahs.length || '...'} آية)
@@ -715,7 +977,7 @@ export function PortionToolsModal({
                     className={`h-7 px-2 rounded-md text-[11px] font-bold cursor-pointer ${
                       tafsirFontScale === 'normal'
                         ? 'bg-[#5b6b54] text-white'
-                        : 'bg-[#eedfcc] text-[#43453b]'
+                        : 'bg-[#ebe7dd] text-[#43453b]'
                     }`}
                   >
                     عادي
@@ -726,7 +988,7 @@ export function PortionToolsModal({
                     className={`h-7 px-2 rounded-md text-[11px] font-bold cursor-pointer ${
                       tafsirFontScale === 'large'
                         ? 'bg-[#5b6b54] text-white'
-                        : 'bg-[#eedfcc] text-[#43453b]'
+                        : 'bg-[#ebe7dd] text-[#43453b]'
                     }`}
                   >
                     كبير

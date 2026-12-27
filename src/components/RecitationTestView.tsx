@@ -54,7 +54,9 @@ interface PageAyah {
 
 type TestSource = 'plan_random' | 'weak_links' | 'today' | 'pick_day' | 'custom_range';
 type PromptHintMode = 'first_two' | 'first_four' | 'surah_only';
-type QuestionLength = 2 | 3 | 5 | 0; // 0 = full page
+type QuestionLength = number; // 0 = full page, 1..15 = ayah count
+type DifficultyPreset = 'easy' | 'medium' | 'hard' | 'master' | 'custom';
+type QuestionOrder = 'random' | 'sequential';
 type ReciterId = 'husary_muallim' | 'hudhaify';
 type Phase = 'setup' | 'countdown' | 'active' | 'results';
 type ResultsFilter = 'all' | 'pass' | 'review' | 'skipped';
@@ -122,7 +124,24 @@ interface SpeechRecognitionLike {
 }
 
 const MAX_RECORD_SECONDS = 240; // 4 minutes max per question to keep RAM light
-const QUESTION_COUNTS = [3, 5, 10] as const;
+const QUESTION_COUNTS = [3, 5, 10, 15] as const;
+const AYAH_COUNT_PRESETS = [
+  { id: 1, label: '1' },
+  { id: 2, label: '2' },
+  { id: 3, label: '3' },
+  { id: 4, label: '4' },
+  { id: 5, label: '5' },
+  { id: 7, label: '7' },
+  { id: 0, label: 'صفحة' },
+] as const;
+const TIME_LIMIT_OPTIONS = [
+  { value: 0, label: 'مفتوح' },
+  { value: 30, label: '30 ث' },
+  { value: 60, label: '60 ث' },
+  { value: 90, label: '90 ث' },
+  { value: 120, label: '120 ث' },
+  { value: 180, label: '180 ث' },
+] as const;
 
 const RECITERS: Record<ReciterId, { label: string; folder: string }> = {
   husary_muallim: { label: 'الحصري المعلم', folder: 'Husary_Muallim_128kbps' },
@@ -233,9 +252,48 @@ export function RecitationTestView({
   );
   const [questionCount, setQuestionCount] = useState<number>(10);
   const [questionLen, setQuestionLen] = useState<QuestionLength>(3);
+  const [difficulty, setDifficulty] = useState<DifficultyPreset>('medium');
+  const [questionOrder, setQuestionOrder] = useState<QuestionOrder>('random');
+  const [timeLimitSec, setTimeLimitSec] = useState<number>(0); // 0 = unlimited per question
+  const [hideSurahHint, setHideSurahHint] = useState<boolean>(false);
+  const [surahRevealedForIdx, setSurahRevealedForIdx] = useState<number | null>(null);
+  const [questionElapsed, setQuestionElapsed] = useState<number>(0);
   const [hintMode, setHintMode] = useState<PromptHintMode>('first_two');
   const [extendToAyahEnd, setExtendToAyahEnd] = useState<boolean>(true);
   const [temporarySession, setTemporarySession] = useState<boolean>(false);
+
+  const applyDifficultyPreset = useCallback((preset: Exclude<DifficultyPreset, 'custom'>) => {
+    setDifficulty(preset);
+    if (preset === 'easy') {
+      setQuestionLen(2);
+      setHintMode('first_four');
+      setSensitivity('flexible');
+      setLookahead(6);
+      setTimeLimitSec(0);
+      setHideSurahHint(false);
+    } else if (preset === 'medium') {
+      setQuestionLen(3);
+      setHintMode('first_two');
+      setSensitivity('balanced');
+      setLookahead(4);
+      setTimeLimitSec(0);
+      setHideSurahHint(false);
+    } else if (preset === 'hard') {
+      setQuestionLen(5);
+      setHintMode('surah_only');
+      setSensitivity('strict');
+      setLookahead(2);
+      setTimeLimitSec(90);
+      setHideSurahHint(false);
+    } else if (preset === 'master') {
+      setQuestionLen(0);
+      setHintMode('surah_only');
+      setSensitivity('strict');
+      setLookahead(2);
+      setTimeLimitSec(120);
+      setHideSurahHint(true);
+    }
+  }, []);
 
   // Live Alignment Settings
   const [liveAlignEnabled, setLiveAlignEnabled] = useState<boolean>(speechSupported);
@@ -475,11 +533,12 @@ export function RecitationTestView({
     };
   }, [purgeRamRecording, stopLiveAlignment]);
 
-  // Active session elapsed timer
+  // Active session elapsed timer (+ per-question countdown clock)
   useEffect(() => {
     if (phase === 'active' && !isPaused) {
       sessionTimerRef.current = window.setInterval(() => {
         setElapsedSeconds((s) => s + 1);
+        setQuestionElapsed((q) => q + 1);
       }, 1000);
       return () => {
         if (sessionTimerRef.current !== null) {
@@ -493,6 +552,12 @@ export function RecitationTestView({
       sessionTimerRef.current = null;
     }
   }, [phase, isPaused]);
+
+  // Reset per-question timer & surah reveal whenever moving to a new question
+  useEffect(() => {
+    setQuestionElapsed(0);
+    setSurahRevealedForIdx(null);
+  }, [currentIdx, phase]);
 
   // 3-2-1 Countdown
   useEffect(() => {
@@ -551,14 +616,26 @@ export function RecitationTestView({
 
       if (pool.length === 0) pool = [currentDayPlan.startPage];
 
-      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const orderedPool =
+        questionOrder === 'sequential'
+          ? [...pool].sort((a, b) => a - b)
+          : [...pool].sort(() => Math.random() - 0.5);
       const selected: number[] = [];
       for (let i = 0; i < count; i++) {
-        selected.push(shuffled[i % shuffled.length]);
+        selected.push(orderedPool[i % orderedPool.length]);
       }
       return selected;
     },
-    [weakPages, currentDayPlan, planDays, pickedDay, customStartPage, customEndPage, planPages]
+    [
+      weakPages,
+      currentDayPlan,
+      planDays,
+      pickedDay,
+      customStartPage,
+      customEndPage,
+      planPages,
+      questionOrder,
+    ]
   );
 
   const startTestSession = useCallback(
@@ -604,7 +681,7 @@ export function RecitationTestView({
 
       setBuildingSession(true);
       try {
-        const safeCount = Math.max(1, Math.min(20, Math.round(questionCount) || 10));
+        const safeCount = Math.max(1, Math.min(30, Math.round(questionCount) || 10));
         const targetPages = buildCandidatePool(targetSource, safeCount);
         const uniqueToFetch = Array.from(new Set(targetPages));
         const fetchedEntries = await Promise.all(
@@ -1921,24 +1998,70 @@ export function RecitationTestView({
           {/* Interactive Settings Grid (Session + Live Alignment + Studio Audio) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Session & Live Alignment Controls */}
-            <section className="bg-[#fffdf8] app-frame rounded-xl p-5 space-y-4">
-              <h2 className="text-sm font-bold text-[#30332b] pb-2.5 border-b border-[#e5e2d6]">
-                إعدادات الاختبار والمحاذاة اللحظية
-              </h2>
+            <section className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#e5e2d6]">
+                <h2 className="text-sm font-bold text-[#30332b]">
+                  إعدادات الاختبار والمحاذاة اللحظية
+                </h2>
+                <span className="text-[11px] font-semibold text-[#5b6b54] bg-[#e8eee3] px-2 py-0.5 rounded-md">
+                  {difficulty === 'easy'
+                    ? 'مستوى سهل'
+                    : difficulty === 'medium'
+                      ? 'مستوى متوسط'
+                      : difficulty === 'hard'
+                        ? 'مستوى متقدم'
+                        : difficulty === 'master'
+                          ? 'مستوى متقن'
+                          : 'إعداد مخصص'}
+                </span>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Difficulty Preset Selector */}
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-[#3f4238] block">
+                  مستوى الصعوبة والسهولة
+                </span>
+                <div className="grid grid-cols-4 p-1 bg-[#e5e2d6] rounded-lg gap-1">
+                  {(
+                    [
+                      { id: 'easy', label: 'سهل' },
+                      { id: 'medium', label: 'متوسط' },
+                      { id: 'hard', label: 'متقدم' },
+                      { id: 'master', label: 'متقن' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => applyDifficultyPreset(opt.id)}
+                      className={`h-8 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                        difficulty === opt.id
+                          ? 'bg-[#5b6b54] text-white shadow-xs'
+                          : 'text-[#505246] hover:bg-[#f0ede2]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {/* Question Count (up to 30) */}
                 <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-[#3f4238] block">عدد الأسئلة</span>
+                  <span className="text-xs font-semibold text-[#3f4238] block">
+                    عدد الأسئلة (1–30)
+                  </span>
                   <div className="flex items-center gap-1.5">
-                    <div className="grid grid-cols-3 flex-1 p-1 bg-[#dcd9cc] rounded-lg gap-1">
+                    <div className="grid grid-cols-4 flex-1 p-1 bg-[#e5e2d6] rounded-lg gap-1">
                       {QUESTION_COUNTS.map((cnt) => (
                         <button
                           key={cnt}
                           type="button"
                           onClick={() => setQuestionCount(cnt)}
-                          className={`h-8 rounded-md text-xs font-bold tabular-nums cursor-pointer ${
+                          className={`h-7 rounded-md text-xs font-bold tabular-nums cursor-pointer ${
                             questionCount === cnt
-                              ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
+                              ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs'
                               : 'text-[#5a5a4e]'
                           }`}
                         >
@@ -1949,37 +2072,36 @@ export function RecitationTestView({
                     <input
                       type="number"
                       min={1}
-                      max={20}
+                      max={30}
                       inputMode="numeric"
                       aria-label="عدد أسئلة مخصص"
                       value={questionCount}
                       onFocus={selectNumericOnFocus}
                       onChange={(e) =>
-                        setQuestionCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))
+                        setQuestionCount(Math.max(1, Math.min(30, Number(e.target.value) || 1)))
                       }
-                      className="w-14 h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] text-center text-xs font-bold tabular-nums focus:border-[#5b6b54] focus:outline-none"
+                      className="w-12 h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] text-center text-xs font-bold tabular-nums focus:border-[#5b6b54] focus:outline-none"
                     />
                   </div>
                 </div>
 
+                {/* Question Order */}
                 <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-[#3f4238] block">طول كل سؤال</span>
-                  <div className="grid grid-cols-4 p-1 bg-[#dcd9cc] rounded-lg gap-1">
+                  <span className="text-xs font-semibold text-[#3f4238] block">ترتيب الأسئلة</span>
+                  <div className="grid grid-cols-2 p-1 bg-[#e5e2d6] rounded-lg gap-1">
                     {(
                       [
-                        { id: 2, label: 'آيتين' },
-                        { id: 3, label: '3' },
-                        { id: 5, label: '5' },
-                        { id: 0, label: 'صفحة' },
+                        { id: 'random', label: 'عشوائي' },
+                        { id: 'sequential', label: 'متسلسل بالصفحات' },
                       ] as const
                     ).map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setQuestionLen(opt.id)}
-                        className={`h-8 rounded-md text-xs font-semibold cursor-pointer ${
-                          questionLen === opt.id
-                            ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
+                        onClick={() => setQuestionOrder(opt.id)}
+                        className={`h-7 rounded-md text-[11px] font-semibold cursor-pointer ${
+                          questionOrder === opt.id
+                            ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs'
                             : 'text-[#5a5a4e]'
                         }`}
                       >
@@ -1989,23 +2111,72 @@ export function RecitationTestView({
                   </div>
                 </div>
 
+                {/* Number of Ayahs per Question (Granular presets + custom numeric 1..15) */}
+                <div className="space-y-1.5 sm:col-span-2">
+                  <span className="text-xs font-semibold text-[#3f4238] block">
+                    عدد آيات كل سؤال (أو صفحة كاملة)
+                  </span>
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                    <div className="grid grid-cols-7 flex-1 min-w-[240px] p-1 bg-[#e5e2d6] rounded-lg gap-1">
+                      {AYAH_COUNT_PRESETS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setDifficulty('custom');
+                            setQuestionLen(opt.id);
+                          }}
+                          className={`h-7 rounded-md text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                            questionLen === opt.id
+                              ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs font-bold'
+                              : 'text-[#5a5a4e]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="number"
+                      min={1}
+                      max={15}
+                      inputMode="numeric"
+                      aria-label="عدد آيات السؤال مخصص"
+                      title="عدد آيات مخصص (1–15)"
+                      value={questionLen === 0 ? '' : questionLen}
+                      placeholder="1–15"
+                      onFocus={selectNumericOnFocus}
+                      onChange={(e) => {
+                        setDifficulty('custom');
+                        const v = Number(e.target.value);
+                        if (!e.target.value) setQuestionLen(0);
+                        else setQuestionLen(Math.max(1, Math.min(15, v)));
+                      }}
+                      className="w-14 h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] text-center text-xs font-bold tabular-nums focus:border-[#5b6b54] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-1.5">
                   <span className="text-xs font-semibold text-[#3f4238] block">تلميح البداية</span>
-                  <div className="grid grid-cols-3 p-1 bg-[#dcd9cc] rounded-lg gap-1">
+                  <div className="grid grid-cols-3 p-1 bg-[#e5e2d6] rounded-lg gap-1">
                     {(
                       [
-                        { id: 'first_two', label: 'كلمتان' },
                         { id: 'first_four', label: '4 كلمات' },
-                        { id: 'surah_only', label: 'مخفي' },
+                        { id: 'first_two', label: 'كلمتان' },
+                        { id: 'surah_only', label: 'بدون تلميح' },
                       ] as const
                     ).map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setHintMode(opt.id)}
-                        className={`h-8 rounded-md text-xs font-semibold cursor-pointer ${
+                        onClick={() => {
+                          setDifficulty('custom');
+                          setHintMode(opt.id);
+                        }}
+                        className={`h-7 rounded-md text-[11px] font-semibold cursor-pointer ${
                           hintMode === opt.id
-                            ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
+                            ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs'
                             : 'text-[#5a5a4e]'
                         }`}
                       >
@@ -2017,7 +2188,7 @@ export function RecitationTestView({
 
                 <div className="space-y-1.5">
                   <span className="text-xs font-semibold text-[#3f4238] block">دقة مطابقة السرد</span>
-                  <div className="grid grid-cols-3 p-1 bg-[#dcd9cc] rounded-lg gap-1">
+                  <div className="grid grid-cols-3 p-1 bg-[#e5e2d6] rounded-lg gap-1">
                     {(
                       [
                         { id: 'strict', label: 'صارم' },
@@ -2028,10 +2199,13 @@ export function RecitationTestView({
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setSensitivity(opt.id)}
-                        className={`h-8 rounded-md text-xs font-semibold cursor-pointer ${
+                        onClick={() => {
+                          setDifficulty('custom');
+                          setSensitivity(opt.id);
+                        }}
+                        className={`h-7 rounded-md text-[11px] font-semibold cursor-pointer ${
                           sensitivity === opt.id
-                            ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
+                            ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs'
                             : 'text-[#5a5a4e]'
                         }`}
                       >
@@ -2042,17 +2216,56 @@ export function RecitationTestView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[#e5e2d6]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#e5e2d6]">
+                <label className="rounded-lg bg-[#f5f2eb] px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-[#30332b]">
+                  <span>مؤقت لكل سؤال</span>
+                  <select
+                    aria-label="مؤقت لكل سؤال"
+                    value={timeLimitSec}
+                    onChange={(e) => {
+                      setDifficulty('custom');
+                      setTimeLimitSec(Number(e.target.value));
+                    }}
+                    className="h-7 rounded border border-[#c5c0ae] bg-[#fffdf8] px-2 text-xs tabular-nums"
+                  >
+                    {TIME_LIMIT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hideSurahHint}
+                  onClick={() => {
+                    setDifficulty('custom');
+                    setHideSurahHint((v) => !v);
+                  }}
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="text-xs font-semibold text-[#30332b]">إخفاء اسم السورة</span>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      hideSurahHint ? 'bg-[#5b6b54] text-white' : 'bg-[#d4cfbf] text-[#5a5a4e]'
+                    }`}
+                  >
+                    {hideSurahHint ? 'مخفي' : 'ظاهر'}
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   role="switch"
                   aria-checked={extendToAyahEnd}
                   onClick={() => setExtendToAyahEnd((v) => !v)}
-                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span className="text-xs font-semibold text-[#30332b]">إكمال لنهاية الآية</span>
                   <span
-                    className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                       extendToAyahEnd ? 'bg-[#5b6b54] text-white' : 'bg-[#d4cfbf] text-[#5a5a4e]'
                     }`}
                   >
@@ -2065,11 +2278,11 @@ export function RecitationTestView({
                   role="switch"
                   aria-checked={autoAdvanceOnComplete}
                   onClick={() => setAutoAdvanceOnComplete((v) => !v)}
-                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span className="text-xs font-semibold text-[#30332b]">انتقال تلقائي بالسرد</span>
                   <span
-                    className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                       autoAdvanceOnComplete ? 'bg-[#5b6b54] text-white' : 'bg-[#d4cfbf] text-[#5a5a4e]'
                     }`}
                   >
@@ -2083,11 +2296,11 @@ export function RecitationTestView({
                   aria-checked={liveAlignEnabled}
                   disabled={!speechSupported}
                   onClick={() => setLiveAlignEnabled((v) => !v)}
-                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer disabled:opacity-55"
+                  className="text-right rounded-lg bg-[#f5f2eb] hover:bg-[#e8e4d8] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer disabled:opacity-55"
                 >
                   <span className="text-xs font-semibold text-[#30332b]">المحاذاة اللحظية</span>
                   <span
-                    className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                       speechSupported && liveAlignEnabled
                         ? 'bg-[#5b6b54] text-white'
                         : 'bg-[#d4cfbf] text-[#5a5a4e]'
@@ -2101,7 +2314,10 @@ export function RecitationTestView({
                   <span>مدى الاستباق</span>
                   <select
                     value={lookahead}
-                    onChange={(e) => setLookahead(Number(e.target.value))}
+                    onChange={(e) => {
+                      setDifficulty('custom');
+                      setLookahead(Number(e.target.value));
+                    }}
                     className="h-7 rounded border border-[#c5c0ae] bg-[#fffdf8] px-2 text-xs tabular-nums"
                   >
                     <option value={2}>كلمتان</option>
@@ -2392,6 +2608,20 @@ export function RecitationTestView({
                   <Clock className="w-3.5 h-3.5 text-[#5b6b54]" />
                   {formatDuration(elapsedSeconds)}
                 </span>
+                {timeLimitSec > 0 && (
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
+                      timeLimitSec - questionElapsed <= 10
+                        ? 'bg-[#faeded] text-[#8b2626]'
+                        : 'bg-[#e8eee3] text-[#4a5844]'
+                    }`}
+                  >
+                    <Hourglass className="w-3 h-3" />
+                    {timeLimitSec - questionElapsed > 0
+                      ? `المتبقي ${formatDuration(timeLimitSec - questionElapsed)}`
+                      : 'انتهى وقت السؤال'}
+                  </span>
+                )}
                 {isLiveListening && (
                   <span className="px-2 py-0.5 rounded-md bg-[#e7e6dc] text-[#5b6b54] text-[11px] font-bold inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[#4f6e48] animate-pulse" />
@@ -2827,13 +3057,30 @@ export function RecitationTestView({
               <section className="bg-[#fffdf8] app-frame rounded-2xl overflow-hidden">
                 <div className="bg-gradient-to-l from-[#5b6b54] via-[#66765e] to-[#4a5844] text-[#faf8f1] px-5 py-4 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#a88c62]">
                   <div>
-                    <h2 className="text-lg font-bold font-quran leading-tight">
-                      {currentQuestion.surahName}
-                    </h2>
-                    <p className="text-xs text-[#e0ddd1] tabular-nums">
-                      صفحة {currentQuestion.page} · الآيات {currentQuestion.ayahFrom} –{' '}
-                      {currentQuestion.ayahTo}
-                    </p>
+                    {hideSurahHint && surahRevealedForIdx !== currentIdx ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-bold leading-tight text-[#e7d9ba]">
+                          اسم السورة والصفحة مخفيان
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => setSurahRevealedForIdx(currentIdx)}
+                          className="h-6 px-2 rounded bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-[#faf8f1] cursor-pointer"
+                        >
+                          كشف السورة
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <h2 className="text-lg font-bold font-quran leading-tight">
+                          {currentQuestion.surahName}
+                        </h2>
+                        <p className="text-xs text-[#e0ddd1] tabular-nums">
+                          صفحة {currentQuestion.page} · الآيات {currentQuestion.ayahFrom} –{' '}
+                          {currentQuestion.ayahTo}
+                        </p>
+                      </>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums">
                     <span className="px-2 py-1 rounded bg-white/15 text-[#d1dfc5]">

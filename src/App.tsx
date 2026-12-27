@@ -10,7 +10,7 @@ import { MushafView } from './components/MushafView';
 import { MutashabihatView } from './components/MutashabihatView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PlanSwitcherBar } from './components/PlanSwitcherBar';
-import { QuranVirtueBanner } from './components/QuranVirtueBanner';
+import { PlanVerseHeader } from './components/PlanVerseHeader';
 import { RecitationTestView } from './components/RecitationTestView';
 import { ScheduleView } from './components/ScheduleView';
 import { ShareModal } from './components/ShareModal';
@@ -275,9 +275,6 @@ export default function App() {
           </div>
         </header>
 
-        {/* Simple Islamic-framed Quran verse / hadith below top bar */}
-        {!isMushafTab && <QuranVirtueBanner />}
-
         {/* Main Content */}
         <main
           className={
@@ -294,15 +291,18 @@ export default function App() {
           />
         )}
         {(activeTab === 'today' || activeTab === 'schedule') && (
-          <PlanSwitcherBar
-            plans={plansSummaries}
-            activePlanId={activePlanId}
-            onSelectPlan={handleSelectPlanWithGuide}
-            onOpenNewPlan={handleOpenNewPlan}
-            onEditActivePlan={handleEditActivePlan}
-            onExportActivePdf={handleExportActivePdf}
-            isExportingPdf={isExportingActivePdf}
-          />
+          <div className="space-y-2.5 w-full max-w-full min-w-0">
+            <PlanVerseHeader />
+            <PlanSwitcherBar
+              plans={plansSummaries}
+              activePlanId={activePlanId}
+              onSelectPlan={handleSelectPlanWithGuide}
+              onOpenNewPlan={handleOpenNewPlan}
+              onEditActivePlan={handleEditActivePlan}
+              onExportActivePdf={handleExportActivePdf}
+              isExportingPdf={isExportingActivePdf}
+            />
+          </div>
         )}
 
         {activeTab === 'today' && (
@@ -365,6 +365,7 @@ export default function App() {
             daysProgress={state.days}
             onToggleSession={toggleSession}
             onSelectDay={handleJumpToDay}
+            onUpdateDayNote={updateDayNote}
             onExportPdf={handleExportActivePdf}
             isExportingPdf={isExportingActivePdf}
           />
@@ -455,6 +456,7 @@ export default function App() {
             totalPlans={plansSummaries.length}
             storageMode={state.settings.storageMode}
             onOpenSettings={() => handleNavClick('settings')}
+            onSelectTab={(tab) => handleNavClick(tab)}
           />
         )}
         </main>

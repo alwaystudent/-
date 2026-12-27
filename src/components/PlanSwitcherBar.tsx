@@ -93,12 +93,12 @@ export function PlanSwitcherBar({
         <button
           type="button"
           onClick={onOpenNewPlan}
-          title="إضافة خطة جديدة"
-          aria-label="إضافة خطة جديدة"
-          className="h-8 px-2 sm:px-2.5 rounded-lg text-[11px] font-semibold text-[#5b6b54] bg-[#ece4d7] border border-[#dcd0be] hover:bg-[#e4dacf] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          title="أضف خطة جديدة"
+          aria-label="أضف خطة جديدة"
+          className="h-8 px-2.5 rounded-lg text-[11px] font-semibold text-[#5b6b54] bg-[#eae6dc] border border-[#d2cdbd] hover:bg-[#dfdace] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
-          <span className="hidden sm:inline">خطة جديدة</span>
+          <span>أضف خطة</span>
         </button>
       </div>
     </div>

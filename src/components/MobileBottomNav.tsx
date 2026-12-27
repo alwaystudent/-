@@ -23,7 +23,7 @@ export function MobileBottomNav({
   }[] = [
     { id: 'today', label: 'الرئيسية', icon: CalendarCheck },
     { id: 'mushaf', label: 'المصحف', icon: BookOpen },
-    { id: 'schedule', label: 'الجدول', icon: TableProperties },
+    { id: 'schedule', label: 'الخطة', icon: TableProperties },
     { id: 'stats', label: 'الإحصائيات', icon: BarChart3 },
   ];
 
