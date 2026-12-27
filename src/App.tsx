@@ -367,6 +367,16 @@ export default function App() {
               onEditActivePlan={handleEditActivePlan}
               onExportActivePdf={handleExportActivePdf}
               isExportingPdf={isExportingActivePdf}
+              stageSummary={{
+                scopeLabel: stats.scopeLabel,
+                totalPages: stats.totalPages,
+                totalDays: stats.totalDays,
+                completedDays: stats.completedDays,
+                currentDay: selectedDay,
+                planPercent: stats.planPercent,
+                activeSessionsCount: activeSessionKeys.length,
+                targets: state.settings.targets,
+              }}
             />
           </div>
         )}

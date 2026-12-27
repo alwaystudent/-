@@ -7,6 +7,18 @@ import {
   Share2,
 } from 'lucide-react';
 import { PlanSummaryItem } from './PlansManagerSection';
+import { RepetitionTargets } from '../types/plan';
+
+export interface PlanStageSummaryData {
+  scopeLabel: string;
+  totalPages: number;
+  totalDays: number;
+  completedDays: number;
+  currentDay: number;
+  planPercent: number;
+  activeSessionsCount: number;
+  targets: RepetitionTargets;
+}
 
 interface PlanSwitcherBarProps {
   plans: PlanSummaryItem[];
@@ -16,6 +28,32 @@ interface PlanSwitcherBarProps {
   onEditActivePlan: () => void;
   onExportActivePdf: () => void;
   isExportingPdf?: boolean;
+  stageSummary?: PlanStageSummaryData;
+}
+
+function formatSessionsCountAr(count: number): string {
+  if (count <= 0) return 'دون جلسات مفعّلة';
+  if (count === 1) return 'جلسة يومية واحدة';
+  if (count === 2) return 'جلستان يومياً';
+  if (count <= 10) return `${count} جلسات يومياً`;
+  return `${count} جلسة يومياً`;
+}
+
+function buildStagesListAr(targets: PlanStageSummaryData['targets']): string {
+  const core: string[] = [];
+  if (targets.listen > 0) core.push(`استماع (×${targets.listen})`);
+  if (targets.tafsir > 0) core.push(`تفسير (×${targets.tafsir})`);
+  if (targets.record > 0) core.push(`تسجيل (×${targets.record})`);
+  if (targets.repeat > 0) core.push(`تكرار (×${targets.repeat})`);
+
+  const reviews: string[] = [];
+  if (targets.yesterday > 0) reviews.push('مراجعة الأمس');
+  if (targets.far > 0) reviews.push('بعيدة');
+  if (targets.nearLink > 0) reviews.push('ربط قريب');
+
+  const coreText = core.length > 0 ? core.join(' ثم ') : 'حفظ ومراجعة مرنة';
+  if (reviews.length === 0) return coreText;
+  return `${coreText}، مع ${reviews.join(' و')}`;
 }
 
 /**
@@ -50,7 +88,13 @@ export function PlanSwitcherBar({
   onEditActivePlan,
   onExportActivePdf,
   isExportingPdf = false,
+  stageSummary,
 }: PlanSwitcherBarProps) {
+  const shortScope = stageSummary ? shortenPlanTitle(stageSummary.scopeLabel) : '';
+  const isDone = stageSummary
+    ? stageSummary.totalDays > 0 && stageSummary.completedDays >= stageSummary.totalDays
+    : false;
+
   return (
     <div className="bg-[#fffdf8]/95 app-frame-subtle rounded-xl p-2.5 sm:px-3.5 sm:py-3 flex flex-col gap-2 w-full max-w-full min-w-0">
       {/* Plan Dropdown Selector + Edit & Share Icon Buttons on its left */}
@@ -118,6 +162,26 @@ export function PlanSwitcherBar({
           <span>أضف خطة</span>
         </button>
       </div>
+
+      {/* Concise Stage Summary Paragraph (in points) for the Selected Plan */}
+      {stageSummary && (
+        <p className="pt-2 border-t border-[#e5e2d6] text-[11px] sm:text-xs text-[#545549] leading-relaxed tabular-nums">
+          <span className="font-bold text-[#4a5844]">مراحل الخطة: </span>
+          <span className="text-[#a88c62] font-bold">•</span>{' '}
+          <span>
+            النطاق: {shortScope} ({stageSummary.totalPages} صفحة) على{' '}
+            {stageSummary.totalDays} يوماً بـ {formatSessionsCountAr(stageSummary.activeSessionsCount)}
+          </span>{' '}
+          <span className="text-[#a88c62] font-bold">•</span>{' '}
+          <span>كل جلسة: {buildStagesListAr(stageSummary.targets)}</span>{' '}
+          <span className="text-[#a88c62] font-bold">•</span>{' '}
+          <span>
+            {isDone
+              ? `مكتملة بالكامل (${stageSummary.completedDays}/${stageSummary.totalDays} يوماً · 100%).`
+              : `التقدم: اليوم ${stageSummary.currentDay} — أنجزت ${stageSummary.completedDays} من ${stageSummary.totalDays} يوماً (${stageSummary.planPercent}%).`}
+          </span>
+        </p>
+      )}
     </div>
   );
 }

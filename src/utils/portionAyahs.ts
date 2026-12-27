@@ -122,7 +122,7 @@ export function parsePortionSegments(newText: string): ParsedSegment[] {
   return segments;
 }
 
-async function fetchSurahText(surahNumber: number): Promise<PortionAyah[]> {
+export async function fetchSurahText(surahNumber: number): Promise<PortionAyah[]> {
   const cached = surahTextCache.get(surahNumber);
   if (cached) return cached;
   const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/quran-uthmani`);
