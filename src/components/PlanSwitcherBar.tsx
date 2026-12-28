@@ -47,7 +47,7 @@ function buildStagesListAr(targets: PlanStageSummaryData['targets']): string {
   if (targets.repeat > 0) core.push(`تكرار (×${targets.repeat})`);
 
   const reviews: string[] = [];
-  if (targets.yesterday > 0) reviews.push('مراجعة الأمس');
+  if (targets.yesterday > 0) reviews.push('مراجعة الأمس القريب');
   if (targets.far > 0) reviews.push('بعيدة');
   if (targets.nearLink > 0) reviews.push('ربط قريب');
 

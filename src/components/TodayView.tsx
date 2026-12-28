@@ -172,7 +172,7 @@ export function TodayView({
       const left = targets.yesterday - (sSteps.yesterday ?? 0);
       return {
         badge: `الخطوة ${sessionIdx + 1} · ${sMeta.title}`,
-        title: `ابدأ بسرد ورد الأمس غيباً (متبقي ${left} مرات)`,
+        title: `ابدأ بسرد ورد الأمس القريب غيباً (متبقي ${left} مرات)`,
         detail: sDetail.yesterdayText || `مراجعة أوجه اليوم ${dayPlan.day - 1} قبل الحفظ الجديد.`,
         primaryLabel: 'ابدأ السرد بالاختبار',
         primaryIcon: 'mic' as const,
@@ -501,7 +501,7 @@ export function TodayView({
                     <div className="space-y-2 pb-4 border-b border-[#e5e2d6]">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-xs font-semibold text-[#7a6544] tabular-nums">
-                          الأمس (×{yesterdayMax})
+                          الأمس القريب (×{yesterdayMax})
                         </span>
                         {dayPlan.day > 1 && (
                           <span className="text-xs text-[#5f5e52] tabular-nums">
@@ -530,7 +530,7 @@ export function TodayView({
                                       yesterdayMax
                                     )
                                   }
-                                  aria-label={`سرد الأمس مرة ${n}`}
+                                  aria-label={`سرد الأمس القريب مرة ${n}`}
                                   className={`flex-1 h-8 rounded-md text-[11px] font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7a6544] ${
                                     active
                                       ? 'bg-[#8d7550] text-white'
@@ -558,7 +558,7 @@ export function TodayView({
                               disabled={(steps.yesterday ?? 0) >= yesterdayMax}
                               className="flex-1 h-8 rounded-lg bg-[#8d7550] text-white text-[11px] font-semibold disabled:opacity-45 cursor-pointer"
                             >
-                              +1 سرد الأمس
+                              +1 سرد الأمس القريب
                             </button>
                             <button
                               type="button"

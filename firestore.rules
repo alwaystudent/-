@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidVisitorId(id) {
+      return id is string && id.size() == 32 && id.matches('^[a-f0-9]{32}$');
+    }
+
+    function isValidCountryCode(code) {
+      return code is string && code.size() == 2 && code.matches('^[A-Z]{2}$');
+    }
+
+    function isValidDeviceKey(key) {
+      return key is string
+        && key.size() >= 3
+        && key.size() <= 24
+        && key in [
+          'iphone',
+          'android_phone',
+          'ipad',
+          'android_tablet',
+          'windows_pc',
+          'mac_pc',
+          'linux_pc',
+          'other'
+        ];
+    }
+
+    function isValidCategoryKey(cat) {
+      return cat is string
+        && cat.size() >= 5
+        && cat.size() <= 12
+        && cat in ['mobile', 'tablet', 'desktop', 'other'];
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidVisitor(data) {
+      return data.keys().hasAll(['countryCode', 'deviceKey', 'categoryKey', 'createdAt'])
+        && data.keys().hasOnly(['countryCode', 'deviceKey', 'categoryKey', 'createdAt'])
+        && isValidCountryCode(data.countryCode)
+        && isValidDeviceKey(data.deviceKey)
+        && isValidCategoryKey(data.categoryKey)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVisitorSummary(data) {
+      return data.keys().hasAll(['totalUnique', 'updatedAt'])
+        && data.keys().hasOnly(['totalUnique', 'updatedAt'])
+        && data.totalUnique is int
+        && data.totalUnique >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCountryStat(data, countryCode) {
+      return data.keys().hasAll(['code', 'count', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'count', 'updatedAt'])
+        && data.code == countryCode
+        && isValidCountryCode(data.code)
+        && data.count is int
+        && data.count >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceStat(data, deviceKey) {
+      return data.keys().hasAll(['key', 'categoryKey', 'count', 'updatedAt'])
+        && data.keys().hasOnly(['key', 'categoryKey', 'count', 'updatedAt'])
+        && data.key == deviceKey
+        && isValidDeviceKey(data.key)
+        && isValidCategoryKey(data.categoryKey)
+        && data.count is int
+        && data.count >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Immutable Anonymous Visitor Deduplication Ledger ----
+    // No PII/IP stored. No list/scraping allowed. Create only once per unique hash,
+    // atomically synchronized with summary, country, and device counters.
+    match /visitors/{visitorId} {
+      allow get: if isValidVisitorId(visitorId);
+      allow list: if false;
+      allow create: if isValidVisitorId(visitorId)
+        && isValidVisitor(incoming())
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/visitors/$(visitorId))
+        && existsAfter(/databases/$(database)/documents/visitorMeta/summary)
+        && existsAfter(/databases/$(database)/documents/visitorCountries/$(incoming().countryCode))
+        && existsAfter(/databases/$(database)/documents/visitorDevices/$(incoming().deviceKey));
+      allow update, delete: if false;
+    }
+
+    // ---- Singleton Total Unique Visitors Counter ----
+    match /visitorMeta/{docId} {
+      allow get: if docId == 'summary';
+      allow list: if false;
+      allow create: if docId == 'summary'
+        && isValidVisitorSummary(incoming())
+        && incoming().totalUnique == 1
+        && incoming().updatedAt == request.time;
+      allow update: if docId == 'summary'
+        && isValidVisitorSummary(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['totalUnique', 'updatedAt'])
+        && incoming().totalUnique == existing().totalUnique + 1
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---- Aggregate Unique Visitor Counts by Country ----
+    // Public non-PII counters only (country code + integer count).
+    match /visitorCountries/{countryCode} {
+      allow get: if isValidCountryCode(countryCode);
+      allow list: if resource.data.count >= 1;
+      allow create: if isValidCountryCode(countryCode)
+        && isValidCountryStat(incoming(), countryCode)
+        && incoming().count == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isValidCountryCode(countryCode)
+        && isValidCountryStat(incoming(), countryCode)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'updatedAt'])
+        && incoming().count == existing().count + 1
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---- Aggregate Unique Visitor Counts by Device Platform ----
+    // Public non-PII counters only (device key + category + integer count).
+    match /visitorDevices/{deviceKey} {
+      allow get: if isValidDeviceKey(deviceKey);
+      allow list: if resource.data.count >= 1;
+      allow create: if isValidDeviceKey(deviceKey)
+        && isValidDeviceStat(incoming(), deviceKey)
+        && incoming().count == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isValidDeviceKey(deviceKey)
+        && isValidDeviceStat(incoming(), deviceKey)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'updatedAt'])
+        && incoming().count == existing().count + 1
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

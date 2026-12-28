@@ -3,7 +3,7 @@ import { DayPlan, KhatmahDay, MutashabihItem, SurahInfo } from '../types/plan';
 export const METHODOLOGY_RULES = [
   {
     id: 'yesterday',
-    title: 'الأمس (×5)',
+    title: 'الأمس القريب (×5)',
     description: 'سرد أوجه الأمس الـ 6 غيباً 5 مرات بعد الفجر.',
   },
   {

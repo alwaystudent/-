@@ -108,7 +108,7 @@ function buildRowsHtml(
           const mainText = truncateText(detail.newText || '—', 58);
           const extraText =
             k === 'fajr' && detail.yesterdayText && plan.settings.targets.yesterday > 0
-              ? `مراجعة: ${truncateText(detail.yesterdayText, 38)}`
+              ? `مراجعة القريب: ${truncateText(detail.yesterdayText, 38)}`
               : k === 'dhuhr' && detail.farText && plan.settings.targets.far > 0
                 ? `بعيد: ${truncateText(detail.farText, 38)}`
                 : k === 'isha' &&

@@ -16,6 +16,7 @@ import {
   Share2,
   Trash2,
   Upload,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -37,8 +38,9 @@ import { getDaySessionDetail } from '../utils/sessionSchedule';
 import { PlanSummaryItem, PlansManagerSection } from './PlansManagerSection';
 import { ScopeBuilderSection } from './ScopeBuilderSection';
 import { SessionScheduleEditor } from './SessionScheduleEditor';
+import { VisitorStatsSection } from './VisitorStatsSection';
 
-type SettingsTab = 'current' | 'schedule' | 'plans' | 'data';
+type SettingsTab = 'current' | 'schedule' | 'plans' | 'data' | 'visitors';
 
 interface ControlPanelViewProps {
   store: PlansStore;
@@ -106,7 +108,7 @@ const TARGET_FIELDS: {
   max: number;
 }[] = [
   { key: 'repeat', label: 'تكرار الجديد غيباً', hint: 'الافتراضي 20', min: 1, max: 100 },
-  { key: 'yesterday', label: 'مراجعة الأمس', hint: 'سرد الفجر', min: 0, max: 30 },
+  { key: 'yesterday', label: 'مراجعة الأمس القريب', hint: 'سرد الفجر', min: 0, max: 30 },
   { key: 'listen', label: 'الاستماع', hint: 'لكل ورد جديد', min: 0, max: 10 },
   { key: 'tafsir', label: 'التفسير', hint: 'قراءة المعاني', min: 0, max: 10 },
   { key: 'record', label: 'التسجيل الغيبي', hint: 'للتحقق الذاتي', min: 0, max: 15 },
@@ -119,6 +121,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; icon: React.ComponentType
   { id: 'schedule', label: 'المواعيد والتكرار', icon: Clock },
   { id: 'plans', label: 'إدارة الخطط', icon: Layers },
   { id: 'data', label: 'البيانات والذاكرة', icon: HardDrive },
+  { id: 'visitors', label: 'الزوار', icon: Users },
 ];
 
 export function ControlPanelView({
@@ -328,10 +331,10 @@ export function ControlPanelView({
         </div>
       )}
 
-      {/* Clean 4-Category Navigation Tabs */}
+      {/* Clean 5-Category Navigation Tabs */}
       <nav
         aria-label="أقسام الإعدادات"
-        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#e7e4da] border border-[#d6d1c2]"
+        className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-[#e7e4da] border border-[#d6d1c2]"
       >
         {SETTINGS_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -343,6 +346,8 @@ export function ControlPanelView({
               onClick={() => setActiveTab(tab.id)}
               aria-current={active ? 'page' : undefined}
               className={`h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                tab.id === 'visitors' ? 'col-span-2 sm:col-span-1' : ''
+              } ${
                 active
                   ? 'bg-[#fffdf8] text-[#4a5844] shadow-xs font-bold'
                   : 'text-[#5c5a4e] hover:text-[#30332b] hover:bg-[#eeebe2]/60'
@@ -555,7 +560,7 @@ export function ControlPanelView({
 
                         {key === 'fajr' && (
                           <label className="block space-y-1">
-                            <span className="text-[11px] text-[#5c5b4f]">مراجعة الأمس</span>
+                            <span className="text-[11px] text-[#5c5b4f]">مراجعة الأمس القريب</span>
                             <input
                               type="text"
                               value={detail.yesterdayText ?? ''}
@@ -974,8 +979,11 @@ export function ControlPanelView({
         </div>
       )}
 
+      {/* === TAB 5: UNIQUE VISITOR STATS === */}
+      {activeTab === 'visitors' && <VisitorStatsSection />}
+
       {/* Single Bottom Save Bar (after all options) */}
-      {!(activeTab === 'plans' && managerFormMode !== 'closed') && (
+      {activeTab !== 'visitors' && !(activeTab === 'plans' && managerFormMode !== 'closed') && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#d8d3c4]">
           <span className="text-xs text-[#666457] tabular-nums">
             {formattedTime ? `آخر حفظ الساعة ${formattedTime}` : 'تُحفظ التغييرات تلقائياً'}

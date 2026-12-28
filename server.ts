@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 
@@ -108,7 +109,295 @@ async function runWithRetry<T>(fn: () => Promise<T>, retries = 1): Promise<T> {
 }
 
 const app = express();
+app.set('trust proxy', true);
 app.use(express.json({ limit: '14mb' }));
+
+// ---- Anonymous Unique Visitor Resolution (No raw IP stored or returned) ----
+type DeviceKey =
+  | 'iphone'
+  | 'android_phone'
+  | 'ipad'
+  | 'android_tablet'
+  | 'windows_pc'
+  | 'mac_pc'
+  | 'linux_pc'
+  | 'other';
+
+type DeviceCategoryKey = 'mobile' | 'tablet' | 'desktop' | 'other';
+
+const TIMEZONE_TO_COUNTRY: Record<string, string> = {
+  'Asia/Riyadh': 'SA',
+  'Asia/Dubai': 'AE',
+  'Asia/Kuwait': 'KW',
+  'Asia/Qatar': 'QA',
+  'Asia/Bahrain': 'BH',
+  'Asia/Muscat': 'OM',
+  'Asia/Amman': 'JO',
+  'Asia/Baghdad': 'IQ',
+  'Asia/Damascus': 'SY',
+  'Asia/Beirut': 'LB',
+  'Asia/Jerusalem': 'PS',
+  'Asia/Gaza': 'PS',
+  'Asia/Hebron': 'PS',
+  'Asia/Aden': 'YE',
+  'Africa/Cairo': 'EG',
+  'Africa/Khartoum': 'SD',
+  'Africa/Tripoli': 'LY',
+  'Africa/Tunis': 'TN',
+  'Africa/Algiers': 'DZ',
+  'Africa/Casablanca': 'MA',
+  'Africa/Nouakchott': 'MR',
+  'Africa/Mogadishu': 'SO',
+  'Africa/Djibouti': 'DJ',
+  'Indian/Comoro': 'KM',
+  'Europe/Istanbul': 'TR',
+  'Asia/Istanbul': 'TR',
+  'Asia/Karachi': 'PK',
+  'Asia/Jakarta': 'ID',
+  'Asia/Kuala_Lumpur': 'MY',
+  'Europe/London': 'GB',
+  'Europe/Paris': 'FR',
+  'Europe/Berlin': 'DE',
+  'Europe/Madrid': 'ES',
+  'Europe/Rome': 'IT',
+  'Europe/Amsterdam': 'NL',
+  'Europe/Stockholm': 'SE',
+  'Europe/Brussels': 'BE',
+  'Europe/Vienna': 'AT',
+  'Europe/Zurich': 'CH',
+  'America/New_York': 'US',
+  'America/Chicago': 'US',
+  'America/Denver': 'US',
+  'America/Los_Angeles': 'US',
+  'America/Toronto': 'CA',
+  'America/Vancouver': 'CA',
+  'Australia/Sydney': 'AU',
+};
+
+const ipCountryCache = new Map<string, { code: string; expiresAt: number }>();
+
+function sanitizeCountryCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const code = raw.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) return null;
+  if (code === 'XX' || code === 'ZZ' || code === 'T1') return null;
+  return code;
+}
+
+function extractClientIp(req: express.Request): string {
+  const xff = req.headers['x-forwarded-for'];
+  const raw =
+    typeof xff === 'string' && xff.trim()
+      ? xff.split(',')[0].trim()
+      : Array.isArray(xff) && xff[0]
+        ? String(xff[0]).split(',')[0].trim()
+        : req.socket.remoteAddress || '';
+  return raw.replace(/^::ffff:/i, '').trim();
+}
+
+function isPrivateOrLoopbackIp(ip: string): boolean {
+  if (!ip) return true;
+  const lower = ip.toLowerCase();
+  if (lower === '::1' || lower === 'localhost' || lower.startsWith('127.')) return true;
+  if (lower.startsWith('10.') || lower.startsWith('192.168.') || lower.startsWith('169.254.')) {
+    return true;
+  }
+  const m172 = /^172\.(\d{1,3})\./.exec(lower);
+  if (m172) {
+    const second = Number(m172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  if (lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80:')) return true;
+  return false;
+}
+
+function normalizeIpForFingerprint(ip: string): string {
+  if (!ip) return 'unknown';
+  if (ip.includes(':')) {
+    // Use IPv6 /64 prefix so privacy address rotations on the same network still deduplicate
+    const parts = ip.toLowerCase().split(':').filter(Boolean);
+    return parts.slice(0, 4).join(':') || 'v6';
+  }
+  return ip;
+}
+
+function hashValue(input: string): string {
+  const salt = process.env.VISITOR_HASH_SALT?.trim();
+  if (salt) {
+    return crypto.createHmac('sha256', salt).update(input).digest('hex');
+  }
+  return crypto.createHash('sha256').update(`quran-itqan-v1|${input}`).digest('hex');
+}
+
+function classifyDevice(
+  uaRaw: string,
+  platformRaw: string,
+  touchPoints: number
+): { deviceKey: DeviceKey; categoryKey: DeviceCategoryKey } {
+  const ua = uaRaw.toLowerCase();
+  const plat = platformRaw.toLowerCase();
+
+  if (ua.includes('ipad') || (plat.includes('mac') && touchPoints > 1)) {
+    return { deviceKey: 'ipad', categoryKey: 'tablet' };
+  }
+  if (ua.includes('iphone') || ua.includes('ipod')) {
+    return { deviceKey: 'iphone', categoryKey: 'mobile' };
+  }
+  if (ua.includes('android')) {
+    if (ua.includes('mobile')) {
+      return { deviceKey: 'android_phone', categoryKey: 'mobile' };
+    }
+    return { deviceKey: 'android_tablet', categoryKey: 'tablet' };
+  }
+  if (ua.includes('windows')) {
+    return { deviceKey: 'windows_pc', categoryKey: 'desktop' };
+  }
+  if (ua.includes('macintosh') || ua.includes('mac os x')) {
+    return { deviceKey: 'mac_pc', categoryKey: 'desktop' };
+  }
+  if (ua.includes('linux') || ua.includes('x11') || ua.includes('cros')) {
+    return { deviceKey: 'linux_pc', categoryKey: 'desktop' };
+  }
+  return { deviceKey: 'other', categoryKey: 'other' };
+}
+
+function inferCountryFromLocale(timezone: string, language: string, acceptLang: string): string {
+  if (timezone && TIMEZONE_TO_COUNTRY[timezone]) {
+    return TIMEZONE_TO_COUNTRY[timezone];
+  }
+  const candidates = [language, ...acceptLang.split(',')];
+  for (const raw of candidates) {
+    const token = raw.split(';')[0].trim();
+    const match = /[-_]([A-Za-z]{2})$/.exec(token);
+    if (match) {
+      const code = sanitizeCountryCode(match[1]);
+      if (code) return code;
+    }
+  }
+  return 'UN';
+}
+
+async function lookupCountryByPublicIp(ip: string): Promise<string | null> {
+  if (isPrivateOrLoopbackIp(ip)) return null;
+  // Validate strict IPv4/IPv6 syntax before making an outbound lookup
+  if (!/^[0-9a-fA-F:.]{3,45}$/.test(ip)) return null;
+
+  const cacheKey = hashValue(`geo|${ip}`).slice(0, 24);
+  const now = Date.now();
+  const cached = ipCountryCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.code;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1800);
+  try {
+    const resp = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}?fields=success,country_code`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as { success?: boolean; country_code?: string };
+    const code = data.success ? sanitizeCountryCode(data.country_code) : null;
+    if (code) {
+      if (ipCountryCache.size >= 500) {
+        const oldestKey = ipCountryCache.keys().next().value;
+        if (oldestKey) ipCountryCache.delete(oldestKey);
+      }
+      ipCountryCache.set(cacheKey, { code, expiresAt: now + 6 * 60 * 60 * 1000 });
+      return code;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+app.post('/api/visitors/resolve', async (req, res) => {
+  try {
+    const body = (req.body ?? {}) as {
+      timezone?: unknown;
+      language?: unknown;
+      screen?: unknown;
+      platform?: unknown;
+      cores?: unknown;
+      touchPoints?: unknown;
+    };
+
+    const timezone =
+      typeof body.timezone === 'string' && /^[A-Za-z0-9_/\-+]{1,64}$/.test(body.timezone.trim())
+        ? body.timezone.trim()
+        : '';
+    const language =
+      typeof body.language === 'string' ? body.language.trim().slice(0, 24) : '';
+    const screen =
+      typeof body.screen === 'string' && /^[0-9x.]{3,24}$/.test(body.screen.trim())
+        ? body.screen.trim()
+        : '0x0';
+    const platform =
+      typeof body.platform === 'string' ? body.platform.trim().slice(0, 64) : '';
+    const cores =
+      typeof body.cores === 'number' && Number.isFinite(body.cores)
+        ? Math.max(0, Math.min(256, Math.round(body.cores)))
+        : 0;
+    const touchPoints =
+      typeof body.touchPoints === 'number' && Number.isFinite(body.touchPoints)
+        ? Math.max(0, Math.min(20, Math.round(body.touchPoints)))
+        : 0;
+
+    const ua = String(req.headers['user-agent'] ?? '').slice(0, 400);
+    const acceptLang = String(req.headers['accept-language'] ?? '').slice(0, 200);
+
+    const { deviceKey, categoryKey } = classifyDevice(ua, platform, touchPoints);
+
+    // 1. Check trusted proxy geo headers first
+    const headerCandidates = [
+      req.headers['cf-ipcountry'],
+      req.headers['x-appengine-country'],
+      req.headers['x-vercel-ip-country'],
+      req.headers['x-geo-country'],
+      req.headers['x-country-code'],
+    ];
+    let countryCode: string | null = null;
+    for (const h of headerCandidates) {
+      const candidate = Array.isArray(h) ? h[0] : h;
+      const sanitized = sanitizeCountryCode(candidate);
+      if (sanitized) {
+        countryCode = sanitized;
+        break;
+      }
+    }
+
+    // 2. Fallback to safe public IP lookup (never logged/stored)
+    const rawIp = extractClientIp(req);
+    if (!countryCode && rawIp) {
+      countryCode = await lookupCountryByPublicIp(rawIp);
+    }
+
+    // 3. Fallback to timezone / Accept-Language inference
+    if (!countryCode) {
+      countryCode = inferCountryFromLocale(timezone, language, acceptLang);
+    }
+
+    // Deterministic one-way 32-char hex visitor fingerprint (stable across uninstall/reinstall)
+    const ipBucket = normalizeIpForFingerprint(rawIp);
+    const visitorId = hashValue(
+      [ipBucket, deviceKey, screen, timezone || 'tz', cores, touchPoints].join('|')
+    ).slice(0, 32);
+
+    res.json({
+      visitorId,
+      countryCode,
+      deviceKey,
+      categoryKey,
+    });
+  } catch (err) {
+    console.error('[Visitor Resolve Error]', err);
+    res.status(500).json({ error: 'تعذر تحليل بيانات الزيارة.' });
+  }
+});
 
 app.post('/api/recitation/detect-mistakes', async (req, res) => {
   try {

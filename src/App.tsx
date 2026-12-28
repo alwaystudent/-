@@ -27,6 +27,7 @@ import { usePlanState } from './hooks/usePlanState';
 import { useSessionReminders } from './hooks/useSessionReminders';
 import { ActiveTab } from './types/plan';
 import { exportOrSharePlanPdf } from './utils/planPdf';
+import { recordUniqueVisitorOnce } from './utils/visitorStats';
 
 const PAGE_META: Record<ActiveTab, { title: string; subtitle: string }> = {
   today: {
@@ -139,6 +140,11 @@ export default function App() {
   useEffect(() => {
     setSelectedDay(stats.firstIncompleteDay);
   }, [activePlanId]);
+
+  // Quietly record unique anonymous visitor once per session (deduplicated server-side + Firestore)
+  useEffect(() => {
+    void recordUniqueVisitorOnce();
+  }, []);
 
   const currentDayPlan =
     effectivePlanDays.find((d) => d.day === selectedDay) ?? effectivePlanDays[0];

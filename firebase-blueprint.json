@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "VisitorRecord": {
+      "title": "VisitorRecord",
+      "description": "Immutable anonymous deduplication ledger entry keyed by a one-way hashed device and network identifier. Stores no IP address or personal data.",
+      "type": "object",
+      "properties": {
+        "countryCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "pattern": "^[A-Z]{2}$",
+          "description": "Two-letter uppercase ISO 3166-1 country code or UN when unknown."
+        },
+        "deviceKey": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "enum": [
+            "iphone",
+            "android_phone",
+            "ipad",
+            "android_tablet",
+            "windows_pc",
+            "mac_pc",
+            "linux_pc",
+            "other"
+          ],
+          "description": "Normalized device platform key."
+        },
+        "categoryKey": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 12,
+          "enum": ["mobile", "tablet", "desktop", "other"],
+          "description": "Broad device category."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the first recorded visit."
+        }
+      },
+      "required": ["countryCode", "deviceKey", "categoryKey", "createdAt"]
+    },
+    "VisitorSummary": {
+      "title": "VisitorSummary",
+      "description": "Singleton aggregate counter of unique visitors.",
+      "type": "object",
+      "properties": {
+        "totalUnique": {
+          "type": "number",
+          "description": "Total number of deduplicated unique visitors."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last increment."
+        }
+      },
+      "required": ["totalUnique", "updatedAt"]
+    },
+    "VisitorCountryStat": {
+      "title": "VisitorCountryStat",
+      "description": "Aggregate unique visitor count for a single country code.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "pattern": "^[A-Z]{2}$",
+          "description": "Two-letter uppercase ISO country code or UN."
+        },
+        "count": {
+          "type": "number",
+          "description": "Unique visitor count for this country."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last increment."
+        }
+      },
+      "required": ["code", "count", "updatedAt"]
+    },
+    "VisitorDeviceStat": {
+      "title": "VisitorDeviceStat",
+      "description": "Aggregate unique visitor count for a single device type.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "enum": [
+            "iphone",
+            "android_phone",
+            "ipad",
+            "android_tablet",
+            "windows_pc",
+            "mac_pc",
+            "linux_pc",
+            "other"
+          ],
+          "description": "Normalized device platform key."
+        },
+        "categoryKey": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 12,
+          "enum": ["mobile", "tablet", "desktop", "other"],
+          "description": "Broad device category."
+        },
+        "count": {
+          "type": "number",
+          "description": "Unique visitor count for this device type."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last increment."
+        }
+      },
+      "required": ["key", "categoryKey", "count", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/visitors/{visitorId}": {
+      "schema": { "$ref": "#/entities/VisitorRecord" },
+      "description": "Immutable deduplication ledger keyed by anonymized one-way visitor hash (no list, no PII)."
+    },
+    "/visitorMeta/{docId}": {
+      "schema": { "$ref": "#/entities/VisitorSummary" },
+      "description": "Aggregate summary counter document (summary)."
+    },
+    "/visitorCountries/{countryCode}": {
+      "schema": { "$ref": "#/entities/VisitorCountryStat" },
+      "description": "Aggregate unique visitor counts grouped by ISO country code."
+    },
+    "/visitorDevices/{deviceKey}": {
+      "schema": { "$ref": "#/entities/VisitorDeviceStat" },
+      "description": "Aggregate unique visitor counts grouped by device platform."
+    }
+  }
+}

@@ -394,7 +394,7 @@ export function ScheduleView({
                                 {key === 'fajr' && targets.yesterday > 0 && (
                                   <div className="text-xs leading-relaxed">
                                     <span className="font-semibold text-[#7a6544] tabular-nums">
-                                      الأمس (×{targets.yesterday}):{' '}
+                                      الأمس القريب (×{targets.yesterday}):{' '}
                                     </span>
                                     <span className="text-[#43453b]">
                                       {sDetail.yesterdayText}
@@ -577,7 +577,7 @@ export function ScheduleView({
                       {targets.yesterday > 0 && d.sessions.fajr?.yesterdayText && (
                         <p className="leading-relaxed text-[#43453b]">
                           <span className="font-semibold text-[#7a6544]">
-                            سرد الأمس (×{targets.yesterday}):{' '}
+                            سرد الأمس القريب (×{targets.yesterday}):{' '}
                           </span>
                           {d.sessions.fajr.yesterdayText}
                         </p>

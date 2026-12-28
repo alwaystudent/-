@@ -63,7 +63,7 @@ const TARGET_FIELDS: {
   max: number;
 }[] = [
   { key: 'repeat', label: 'التكرار الأساسي', min: 1, max: 100 },
-  { key: 'yesterday', label: 'سرد الأمس', min: 0, max: 30 },
+  { key: 'yesterday', label: 'سرد الأمس القريب', min: 0, max: 30 },
   { key: 'listen', label: 'الاستماع', min: 0, max: 10 },
   { key: 'tafsir', label: 'التفسير', min: 0, max: 10 },
   { key: 'record', label: 'التسجيل', min: 0, max: 15 },
