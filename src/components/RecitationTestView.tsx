@@ -44,6 +44,8 @@ import {
   StudioAudioSettings,
   createStudioAudioSession,
 } from '../utils/studioAudio';
+import { useWakeLock } from '../hooks/useWakeLock';
+import { refreshWakeLockNow, setMediaSessionPlaybackState } from '../utils/wakeLock';
 
 interface PageAyah {
   surahNumber: number;
@@ -356,6 +358,17 @@ export function RecitationTestView({
   const [ramAudioPlaying, setRamAudioPlaying] = useState(false);
   const [ramAudioCurrent, setRamAudioCurrent] = useState(0);
   const [autoDeletedNotice, setAutoDeletedNotice] = useState<string | null>(null);
+
+  const isRecitationAudioActive =
+    isRecording || isLiveListening || ramAudioPlaying || playingRefIdx !== null;
+  useWakeLock(isRecitationAudioActive, 'recitation-test');
+  useEffect(() => {
+    if (playingRefIdx === null && !ramAudioPlaying) return;
+    setMediaSessionPlaybackState('playing');
+    return () => {
+      setMediaSessionPlaybackState('paused');
+    };
+  }, [playingRefIdx, ramAudioPlaying]);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const studioSessionRef = useRef<StudioAudioSession | null>(null);
@@ -1059,6 +1072,7 @@ export function RecitationTestView({
 
   const startRecording = useCallback(async () => {
     if (isRequestingMic) return;
+    refreshWakeLockNow();
     setMicError(null);
     setAutoDeletedNotice(null);
     stopReferenceAudio();
@@ -1283,6 +1297,7 @@ export function RecitationTestView({
   );
 
   const startLiveAlignment = useCallback(async () => {
+    refreshWakeLockNow();
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
       setLiveAlignStatus(

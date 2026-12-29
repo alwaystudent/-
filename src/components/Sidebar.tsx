@@ -28,7 +28,6 @@ interface NavEntry {
   id: ActiveTab;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
 }
 
 export function Sidebar({
@@ -40,29 +39,11 @@ export function Sidebar({
   planPercent,
   completedDays,
   totalDays,
-  currentDay,
-  masteredMutashabihat,
-  totalMutashabihat,
 }: SidebarProps) {
   const mainItems: NavEntry[] = [
-    {
-      id: 'today',
-      label: 'الرئيسية',
-      icon: CalendarCheck,
-      badge: `يوم ${currentDay}`,
-    },
-    {
-      id: 'mutashabihat',
-      label: 'المتشابهات',
-      icon: BookOpenCheck,
-      badge: `${masteredMutashabihat}/${totalMutashabihat}`,
-    },
-    {
-      id: 'test',
-      label: 'اختبار التسميع',
-      icon: Mic,
-      badge: 'ترتيل',
-    },
+    { id: 'today', label: 'الرئيسية', icon: CalendarCheck },
+    { id: 'mutashabihat', label: 'المتشابهات', icon: BookOpenCheck },
+    { id: 'test', label: 'اختبار التسميع', icon: Mic },
   ];
 
   const handleSelect = (tab: ActiveTab) => {
@@ -71,26 +52,28 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-gradient-to-b from-[#66765f] via-[#576651] to-[#424f3e] text-[#faf8f1]">
-      {/* Brand Block */}
-      <div className="px-5 pt-5 pb-4 border-b border-white/10 flex items-center justify-between gap-3">
+    <div className="flex flex-col h-full bg-gradient-to-b from-[#5b6b54] to-[#414e3c] text-[#faf8f1]">
+      {/* Brand Header */}
+      <div className="px-4 py-4 border-b border-white/15 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => handleSelect('today')}
-          className="flex items-center gap-3 min-w-0 text-right cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dccaa5] rounded-lg"
+          className="flex items-center gap-3 min-w-0 text-right cursor-pointer rounded-lg"
         >
           <img
             src="/logo.png"
             alt={APP_INFO.name}
-            className="w-9 h-9 rounded-lg border border-[#dccaa5]/55 object-cover shrink-0 shadow-sm bg-[#64745d]"
+            className="w-10 h-10 rounded-lg border border-[#dccaa5]/60 object-cover shrink-0 bg-[#5b6b54]"
           />
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[#faf8f1] truncate leading-tight">
+            <p className="text-base font-bold text-[#faf8f1] truncate leading-tight">
               {APP_INFO.name}
             </p>
-            <p className="text-[11px] text-[#d8d5c9] truncate mt-0.5">
-              {ownerName.trim() ? `خطة ${ownerName.trim()}` : 'حفظ ومراجعة متقنة'}
-            </p>
+            {ownerName.trim() && (
+              <p className="text-xs text-[#e3e0d4] truncate mt-0.5">
+                {ownerName.trim()}
+              </p>
+            )}
           </div>
         </button>
 
@@ -98,153 +81,104 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="إغلاق القائمة"
-          className="lg:hidden w-7 h-7 rounded-lg inline-flex items-center justify-center text-[#e0ded6] hover:bg-white/10 cursor-pointer shrink-0"
+          className="lg:hidden w-10 h-10 rounded-lg inline-flex items-center justify-center text-[#faf8f1] hover:bg-white/15 cursor-pointer shrink-0"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Quick Progress Card (opens Stats page) */}
+      {/* Clear Progress Card */}
       <div className="px-4 pt-4">
         <button
           type="button"
           onClick={() => handleSelect('stats')}
-          className="w-full text-right rounded-xl bg-white/[0.07] hover:bg-white/[0.11] border border-[#dccaa5]/25 p-3.5 space-y-2 transition-colors cursor-pointer"
+          className="w-full text-right rounded-xl bg-white/10 hover:bg-white/15 border border-[#dccaa5]/35 p-3.5 space-y-2 transition-colors cursor-pointer"
         >
-          <div className="flex items-baseline justify-between gap-2 text-xs">
-            <span className="text-[#e0ded6]">تقدّم الخطة الحالية</span>
-            <span className="font-bold text-[#e7d9ba] tabular-nums">{planPercent}%</span>
+          <div className="flex items-baseline justify-between gap-2 text-sm">
+            <span className="font-semibold text-[#faf8f1]">الإحصائيات</span>
+            <span className="font-bold text-[#f0dfbd] tabular-nums">{planPercent}%</span>
           </div>
-          <div className="h-1.5 w-full bg-white/15 rounded-full overflow-hidden">
+          <div className="h-2 w-full bg-white/20 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-l from-[#dccaa5] to-[#a88c62] rounded-full transition-transform duration-300 origin-right"
+              className="h-full bg-[#e3cfa6] rounded-full transition-transform duration-300 origin-right"
               style={{ transform: `scaleX(${Math.max(0.01, planPercent / 100)})` }}
             />
           </div>
-          <p className="text-[11px] text-[#cfccc0] tabular-nums">
-            أنجزت {completedDays} من {totalDays} يوماً · عرض الإحصائيات
+          <p className="text-xs text-[#e7e4d8] tabular-nums">
+            أنجزت {completedDays} من {totalDays} يوماً
           </p>
         </button>
       </div>
 
-      {/* Navigation Groups */}
+      {/* Simplified Navigation */}
       <nav
-        className="flex-1 overflow-y-auto px-3 py-5 space-y-6"
+        className="flex-1 overflow-y-auto px-3 py-5 space-y-2"
         aria-label="أقسام التطبيق"
       >
-        {/* Main Sections */}
-        <div className="space-y-1.5">
-          <p className="px-3 text-[11px] font-semibold text-[#c3bfb0] tracking-wide">
-            الأقسام الرئيسية
-          </p>
-          <div className="space-y-1">
-            {mainItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelect(item.id)}
-                  className={`w-full h-9 px-2.5 rounded-lg flex items-center justify-between gap-2 text-xs sm:text-[13px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dccaa5] ${
-                    isActive
-                      ? 'bg-[#fffdf8]/15 text-[#ece1c8] font-bold border border-[#dccaa5]/40 shadow-xs'
-                      : 'text-[#e5e5dc] hover:bg-white/[0.08] font-medium border border-transparent'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Icon
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        isActive ? 'text-[#dccaa5]' : 'text-[#c3bfb0]'
-                      }`}
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {item.badge && (
-                    <span
-                      className={`text-[10px] tabular-nums whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded-md ${
-                        isActive
-                          ? 'bg-[#dccaa5]/20 text-[#ece1c8]'
-                          : 'text-[#c9c5b6]'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Management & Info */}
-        <div className="space-y-1.5 pt-2 border-t border-white/10">
-          <p className="px-3 text-[11px] font-semibold text-[#c3bfb0] tracking-wide">
-            الإدارة والمعلومات
-          </p>
-          <div className="space-y-1.5">
+        {mainItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
             <button
+              key={item.id}
               type="button"
-              onClick={() => handleSelect('settings')}
-              className={`w-full h-9 px-2.5 rounded-lg flex items-center gap-2 text-xs sm:text-[13px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dccaa5] border ${
-                activeTab === 'settings'
-                  ? 'bg-[#a88c62] border-[#cbb589] text-[#2b2e26] font-bold shadow-sm'
-                  : 'bg-[#f1ede1]/10 border-[#dccaa5]/40 text-[#f4dfba] hover:bg-[#f1ede1]/20 font-semibold'
+              onClick={() => handleSelect(item.id)}
+              className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center gap-3 text-[15px] transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-[#fffdf8] text-[#283324] font-bold shadow-xs'
+                  : 'text-[#f2efe5] hover:bg-white/12 font-semibold'
               }`}
             >
-              <Settings className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">الإعدادات</span>
+              <Icon className="w-5 h-5 shrink-0" />
+              <span className="truncate">{item.label}</span>
             </button>
+          );
+        })}
 
-            <button
-              type="button"
-              onClick={() => handleSelect('about')}
-              className={`w-full h-9 px-2.5 rounded-lg flex items-center gap-2 text-xs sm:text-[13px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dccaa5] ${
-                activeTab === 'about'
-                  ? 'bg-[#fffdf8]/15 text-[#ece1c8] font-bold border border-[#dccaa5]/40'
-                  : 'text-[#e5e5dc] hover:bg-white/[0.08] font-medium border border-transparent'
-              }`}
-            >
-              <Info
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  activeTab === 'about' ? 'text-[#dccaa5]' : 'text-[#c3bfb0]'
-                }`}
-              />
-              <span className="truncate">حول التطبيق</span>
-            </button>
-          </div>
+        <div className="pt-3 mt-3 border-t border-white/15 space-y-2">
+          <button
+            type="button"
+            onClick={() => handleSelect('settings')}
+            className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center gap-3 text-[15px] transition-colors cursor-pointer ${
+              activeTab === 'settings'
+                ? 'bg-[#e3cfa6] text-[#23281f] font-bold'
+                : 'text-[#f2efe5] hover:bg-white/12 font-semibold'
+            }`}
+          >
+            <Settings className="w-5 h-5 shrink-0" />
+            <span className="truncate">الإعدادات</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelect('about')}
+            className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center gap-3 text-[15px] transition-colors cursor-pointer ${
+              activeTab === 'about'
+                ? 'bg-[#fffdf8] text-[#283324] font-bold'
+                : 'text-[#f2efe5] hover:bg-white/12 font-semibold'
+            }`}
+          >
+            <Info className="w-5 h-5 shrink-0" />
+            <span className="truncate">حول التطبيق</span>
+          </button>
         </div>
       </nav>
 
-      {/* Bottom About / Version Strip (no creator details) */}
-      <div className="p-2.5 border-t border-white/10">
-        <button
-          type="button"
-          onClick={() => handleSelect('about')}
-          className="w-full px-2.5 py-2 rounded-lg bg-black/20 hover:bg-black/30 transition-colors flex items-center justify-between gap-2 text-right cursor-pointer"
-        >
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold text-[#e7d9ba] leading-tight">
-              الإصدار {APP_INFO.version}
-            </p>
-            <p className="text-[10px] text-[#cfccc0] mt-0.5 truncate">
-              يعمل محلياً وبدون إنترنت
-            </p>
-          </div>
-          <Info className="w-3.5 h-3.5 text-[#dccaa5]/80 shrink-0" />
-        </button>
+      {/* Quiet Version Line */}
+      <div className="px-4 py-3 border-t border-white/15 text-xs text-[#e0ddd0] tabular-nums">
+        الإصدار {APP_INFO.version}
       </div>
     </div>
   );
 
   return (
     <>
-      {/* Desktop Persistent Sidebar */}
-      <aside className="hidden lg:block lg:w-[272px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-l border-[#a88c62]/45 shadow-sm z-30">
+      {/* Desktop / Tablet-Landscape / TV Persistent Sidebar */}
+      <aside className="hidden lg:block lg:w-[260px] xl:w-[280px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-l border-[#9a7d52]/40 z-30">
         {sidebarContent}
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
+      {/* Mobile / Narrow Tablet Drawer */}
       {mobileOpen && (
         <div
           className="fixed inset-0 z-50 lg:hidden flex"
@@ -253,10 +187,10 @@ export function Sidebar({
           aria-label="القائمة الجانبية"
         >
           <div
-            className="fixed inset-0 bg-[#313a2d]/65"
+            className="fixed inset-0 bg-[#232920]/70"
             onClick={onCloseMobile}
           />
-          <aside className="relative z-10 w-[280px] max-w-[84vw] h-full shadow-2xl border-l border-[#a88c62]/45">
+          <aside className="relative z-10 w-[290px] max-w-[85vw] h-full shadow-xl border-l border-[#9a7d52]/45">
             {sidebarContent}
           </aside>
         </div>

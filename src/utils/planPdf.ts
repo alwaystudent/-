@@ -487,7 +487,7 @@ export async function generatePlanPdfFile(
   }
 }
 
-function triggerBlobDownload(blob: Blob, fileName: string): void {
+export function triggerBlobDownload(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -498,32 +498,50 @@ function triggerBlobDownload(blob: Blob, fileName: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+export function canSharePdfFile(file: File): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+    return false;
+  }
+  if (typeof navigator.canShare !== 'function') {
+    return false;
+  }
+  try {
+    return navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
+export function formatPdfSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  return `${(kb / 1024).toFixed(1)} MB`;
+}
+
 export async function exportOrSharePlanPdf(
   plan: SavedPlan,
   mode: 'download' | 'share',
-  onProgress?: (current: number, total: number) => void
+  onProgress?: (current: number, total: number) => void,
+  shareText?: string
 ): Promise<PlanPdfResult> {
   const { file, blob, fileName, pageCount } = await generatePlanPdfFile(plan, onProgress);
   const scope = resolveScopeSummary(plan.settings.scope);
   const displayTitle = plan.settings.customPlanTitle.trim() || scope.label;
 
-  if (mode === 'share' && typeof navigator !== 'undefined' && navigator.share) {
+  if (mode === 'share' && canSharePdfFile(file)) {
     try {
-      const canShareFiles =
-        typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
-      if (canShareFiles) {
-        await navigator.share({
-          title: displayTitle,
-          text: `ملف PDF لخطة: ${displayTitle}`,
-          files: [file],
-        });
-        return {
-          status: 'shared',
-          fileName,
-          pageCount,
-          message: `تمت مشاركة ملف PDF لخطة «${displayTitle}» بنجاح.`,
-        };
-      }
+      await navigator.share({
+        title: displayTitle,
+        text: shareText || `ملف PDF لخطة: ${displayTitle}`,
+        files: [file],
+      });
+      return {
+        status: 'shared',
+        fileName,
+        pageCount,
+        message: `تمت مشاركة ملف PDF لخطة «${displayTitle}» بنجاح.`,
+      };
     } catch (err) {
       // User cancelled share sheet
       if (err instanceof DOMException && err.name === 'AbortError') {
@@ -545,7 +563,7 @@ export async function exportOrSharePlanPdf(
     pageCount,
     message:
       mode === 'share'
-        ? `تم تنزيل ملف PDF (${pageCount} صفحات) — يمكنك إرساله مباشرة عبر واتساب أو تيليجرام.`
+        ? `تم تنزيل ملف PDF (${pageCount} صفحات) — يمكنك إرفاقه مباشرة في واتساب أو تيليجرام أو أي منصة تواصل.`
         : `تم تصدير ملف PDF للخطة بنجاح (${pageCount} صفحات).`,
   };
 }

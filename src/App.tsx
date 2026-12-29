@@ -11,12 +11,14 @@ import {
   SessionReminderBanner,
 } from './components/SessionReminderBanner';
 import { Sidebar } from './components/Sidebar';
-import { SplashScreen } from './components/SplashScreen';
 import { TodayView } from './components/TodayView';
 import { APP_INFO } from './config/appInfo';
 import { usePlanState } from './hooks/usePlanState';
 import { useSessionReminders } from './hooks/useSessionReminders';
-import { ActiveTab } from './types/plan';
+import { useWakeLock } from './hooks/useWakeLock';
+import { MUTASHABIHAT_DATA, PLAN_DAYS } from './data/planData';
+import { buildCustomPlanDays, resolveScopeSummary } from './data/quranIndex';
+import { ActiveTab, DayPlan, SavedPlan } from './types/plan';
 
 // Lazy-load secondary views and modals so initial mobile startup stays small and fast
 const AboutView = lazy(() =>
@@ -143,9 +145,12 @@ export default function App() {
     resetAll,
   } = usePlanState();
 
+  // Keep the mobile screen awake throughout the app session
+  useWakeLock(true, 'app');
+
   const [activeTab, setActiveTab] = useState<ActiveTab>('today');
   const [selectedDay, setSelectedDay] = useState<number>(() => stats.firstIncompleteDay);
-  const [shareOpen, setShareOpen] = useState(false);
+  const [sharePlanId, setSharePlanId] = useState<string | null>(null);
   const [createPlanModalOpen, setCreatePlanModalOpen] = useState(false);
   const [highlightedSessionKey, setHighlightedSessionKey] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -171,40 +176,6 @@ export default function App() {
   useEffect(() => {
     setSelectedDay(stats.firstIncompleteDay);
   }, [activePlanId]);
-
-  // Defer Firebase/visitor stats loading until the browser is idle so older phones stay responsive
-  useEffect(() => {
-    let cancelled = false;
-    const run = () => {
-      if (cancelled) return;
-      import('./utils/visitorStats')
-        .then((mod) => {
-          if (!cancelled) void mod.recordUniqueVisitorOnce();
-        })
-        .catch(() => {
-          // Non-critical background analytics
-        });
-    };
-
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-
-    if (typeof win.requestIdleCallback === 'function') {
-      const idleId = win.requestIdleCallback(run, { timeout: 4000 });
-      return () => {
-        cancelled = true;
-        win.cancelIdleCallback?.(idleId);
-      };
-    }
-
-    const timerId = window.setTimeout(run, 3000);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timerId);
-    };
-  }, []);
 
   const currentDayPlan =
     effectivePlanDays.find((d) => d.day === selectedDay) ?? effectivePlanDays[0];
@@ -285,12 +256,16 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openShareForPlan = (planId?: string) => {
+    setSharePlanId(planId ?? activePlanId);
+  };
+
   const handleExportActivePdf = async () => {
     if (isExportingActivePdf) return;
     setIsExportingActivePdf(true);
     try {
       const { exportOrSharePlanPdf } = await import('./utils/planPdf');
-      const result = await exportOrSharePlanPdf(activePlan, 'share');
+      const result = await exportOrSharePlanPdf(activePlan, 'download');
       showToast(result.message);
     } catch {
       showToast('تعذر إنشاء ملف PDF للخطة. حاول مرة أخرى.');
@@ -336,8 +311,7 @@ export default function App() {
   const isMushafTab = activeTab === 'mushaf';
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip flex text-[#30332b]">
-      <SplashScreen />
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex text-[#1f241c]">
       {/* Right-Hand RTL Sidebar (persistent on desktop, drawer on mobile) */}
       <Sidebar
         activeTab={activeTab}
@@ -356,21 +330,21 @@ export default function App() {
       {/* Main Column */}
       <div className="flex-1 min-w-0 w-full max-w-full flex flex-col">
         {/* Clean Alabaster Top Bar */}
-        <header className="sticky top-0 z-20 h-12 sm:h-14 w-full max-w-full bg-gradient-to-l from-[#fffdf8] via-[#f5f3ec] to-[#fffdf8] border-t-[3px] border-t-[#a88c62] shadow-[0_2px_12px_-4px_rgba(78,92,72,0.08)] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="sticky top-0 z-20 min-h-[56px] sm:min-h-[60px] w-full bg-[#fffdf8] border-b border-[#d6d1c3] border-t-[3px] border-t-[#9a7d52] px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="فتح القائمة الجانبية"
-              className="lg:hidden w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#ece8de] border border-[#d2cdbd] text-[#5b6b54] hover:bg-[#dcd9cc] transition-colors shrink-0 cursor-pointer"
+              className="lg:hidden w-10 h-10 rounded-lg inline-flex items-center justify-center bg-[#edeae0] border border-[#c8c2b0] text-[#2c3828] hover:bg-[#e1dcd0] transition-colors shrink-0 cursor-pointer"
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="w-5 h-5" />
             </button>
             <button
               type="button"
               onClick={() => handleNavClick('today')}
               aria-label={APP_INFO.name}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg overflow-hidden border border-[#c7b899] bg-[#64745d] shadow-xs shrink-0 cursor-pointer hover:brightness-105 transition"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden border border-[#c7b899] bg-[#5b6b54] shrink-0 cursor-pointer hover:brightness-105 transition"
             >
               <img
                 src="/logo.png"
@@ -379,10 +353,10 @@ export default function App() {
               />
             </button>
             <div className="min-w-0">
-              <h2 className="text-sm font-bold text-[#30332b] truncate leading-tight">
+              <h2 className="text-base font-bold text-[#1f241c] truncate leading-tight">
                 {currentMeta.title}
               </h2>
-              <p className="hidden sm:block text-[11px] text-[#5c5b4f] truncate">
+              <p className="hidden md:block text-xs text-[#464b40] truncate">
                 {currentMeta.subtitle}
               </p>
             </div>
@@ -412,8 +386,8 @@ export default function App() {
         <main
           className={
             isMushafTab
-              ? 'flex-1 w-full max-w-full min-w-0 px-2 sm:px-3 py-2 sm:py-2.5 flex flex-col'
-              : 'flex-1 w-full max-w-[1080px] min-w-0 mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 pb-24 lg:pt-5 lg:pb-8 space-y-6'
+              ? 'flex-1 w-full max-w-full min-w-0 px-2 sm:px-4 py-2 sm:py-3 flex flex-col'
+              : 'flex-1 w-full min-w-0 px-3 sm:px-5 lg:px-8 xl:px-10 2xl:px-12 pt-4 pb-24 lg:pt-6 lg:pb-10 space-y-6'
           }
         >
         {isMushafTab && (
@@ -434,8 +408,8 @@ export default function App() {
               onSelectPlan={handleSelectPlanWithGuide}
               onOpenNewPlan={handleOpenNewPlan}
               onEditActivePlan={handleEditActivePlan}
-              onExportActivePdf={handleExportActivePdf}
-              isExportingPdf={isExportingActivePdf}
+              onExportActivePdf={() => openShareForPlan(activePlanId)}
+              isExportingPdf={false}
               stageSummary={{
                 scopeLabel: stats.scopeLabel,
                 totalPages: stats.totalPages,
@@ -498,7 +472,7 @@ export default function App() {
               stats={stats}
               onJumpToDay={handleJumpToDay}
               onSelectPlan={selectPlan}
-              onOpenShare={() => setShareOpen(true)}
+              onOpenShare={() => openShareForPlan(activePlanId)}
               onOpenMutashabihat={() => handleNavClick('mutashabihat')}
             />
           </Suspense>
@@ -580,7 +554,8 @@ export default function App() {
               onImportState={importState}
               onResetProgressOnly={resetProgressOnly}
               onResetAll={resetAll}
-              onOpenShare={() => setShareOpen(true)}
+              onOpenShare={() => openShareForPlan(activePlanId)}
+              onOpenSharePlan={(planId) => openShareForPlan(planId)}
             />
           </Suspense>
         )}
@@ -598,9 +573,9 @@ export default function App() {
 
         {/* Quiet Footer (hidden on Mushaf tab so reader fills screen height) */}
         {!isMushafTab && (
-          <footer className="border-t border-[#d2cdbd] bg-[#fffdf8] w-full max-w-full mb-16 lg:mb-0">
-            <div className="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#5a5a4e]">
-              <span>
+          <footer className="border-t border-[#d2cdbd] bg-[#fffdf8] w-full mb-16 lg:mb-0">
+            <div className="w-full px-3 sm:px-5 lg:px-8 xl:px-10 2xl:px-12 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm text-[#464b40]">
+              <span className="font-semibold text-[#1f241c]">
                 {state.settings.customPlanTitle.trim() || stats.scopeLabel}
                 {state.settings.ownerName.trim() ? ` · ${state.settings.ownerName.trim()}` : ''}
               </span>
@@ -608,15 +583,15 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavClick('about')}
-                  className="text-[#5b6b54] font-medium hover:underline cursor-pointer tabular-nums"
+                  className="text-[#4f5e48] font-bold hover:underline cursor-pointer tabular-nums"
                 >
                   الإصدار {APP_INFO.version}
                 </button>
-                <span className="text-[#c6b093]" aria-hidden="true">·</span>
+                <span aria-hidden="true">·</span>
                 <span>
                   {state.settings.storageMode === 'session'
-                    ? 'وضع الذاكرة العشوائية المؤقتة (الجلسة)'
-                    : 'يُحفظ التقدم تلقائياً في ذاكرة المتصفح'}
+                    ? 'حفظ مؤقت للجلسة'
+                    : 'حفظ تلقائي على الجهاز'}
                 </span>
               </div>
             </div>
@@ -632,19 +607,100 @@ export default function App() {
         />
       )}
 
-      {shareOpen && (
-        <Suspense fallback={null}>
-          <ShareModal
-            isOpen={shareOpen}
-            onClose={() => setShareOpen(false)}
-            activePlan={activePlan}
-            ownerName={state.settings.ownerName}
-            planTitle={state.settings.customPlanTitle}
-            currentDayPlan={currentDayPlan}
-            stats={stats}
-          />
-        </Suspense>
-      )}
+      {sharePlanId !== null &&
+        (() => {
+          const targetPlan: SavedPlan =
+            store.plans.find((p) => p.id === sharePlanId) ?? activePlan;
+          const isTargetActive = targetPlan.id === activePlanId;
+
+          let shareDayPlan: DayPlan = currentDayPlan;
+          let shareStats = stats;
+
+          if (!isTargetActive) {
+            const baseList =
+              targetPlan.settings.scope.mode === 'default'
+                ? PLAN_DAYS
+                : buildCustomPlanDays(targetPlan.settings.scope);
+            const effectiveDays: DayPlan[] = baseList.map((baseDay) => {
+              const ov = targetPlan.dayOverrides[baseDay.day];
+              if (!ov) return baseDay;
+              const mergedSessions: DayPlan['sessions'] = { ...baseDay.sessions };
+              if (ov.sessions) {
+                for (const [k, sOv] of Object.entries(ov.sessions)) {
+                  if (!sOv) continue;
+                  const baseSession = baseDay.sessions[k] ?? { newText: '' };
+                  mergedSessions[k] = { ...baseSession, ...sOv };
+                }
+              }
+              return {
+                ...baseDay,
+                pageRange: ov.pageRange ?? baseDay.pageRange,
+                sessions: mergedSessions,
+              };
+            });
+            const allKeys = Object.keys(targetPlan.settings.sessions);
+            const enabledKeys = allKeys.filter((k) => targetPlan.settings.sessions[k]?.enabled);
+            const sessionKeys = enabledKeys.length > 0 ? enabledKeys : allKeys.length > 0 ? [allKeys[0]] : ['fajr'];
+            const scopeSummary = resolveScopeSummary(targetPlan.settings.scope);
+
+            let completedDays = 0;
+            let completedSessions = 0;
+            let firstIncompleteDay = 1;
+            let foundIncomplete = false;
+            const totalSessions = effectiveDays.length * sessionKeys.length;
+
+            for (const d of effectiveDays) {
+              const p = targetPlan.days[d.day];
+              const count = sessionKeys.reduce((acc, k) => acc + (p?.completed[k] ? 1 : 0), 0);
+              completedSessions += count;
+              if (count === sessionKeys.length) {
+                completedDays += 1;
+              } else if (!foundIncomplete) {
+                firstIncompleteDay = d.day;
+                foundIncomplete = true;
+              }
+            }
+            if (!foundIncomplete) firstIncompleteDay = effectiveDays.length;
+
+            const targetMutashabihat = [...MUTASHABIHAT_DATA, ...(targetPlan.customMutashabihat ?? [])];
+            const masteredMutashabihat = targetMutashabihat.filter((m) =>
+              Boolean(targetPlan.mutashabihatMastered[m.id])
+            ).length;
+
+            shareDayPlan =
+              effectiveDays.find((d) => d.day === firstIncompleteDay) ?? effectiveDays[0];
+            shareStats = {
+              ...stats,
+              completedDays,
+              totalDays: effectiveDays.length,
+              completedSessions,
+              totalSessions,
+              memorizedPages: Math.round(
+                (completedSessions / Math.max(1, totalSessions)) * scopeSummary.totalPages
+              ),
+              totalPages: scopeSummary.totalPages,
+              planPercent:
+                totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0,
+              masteredMutashabihat,
+              totalMutashabihat: targetMutashabihat.length,
+              scopeLabel: scopeSummary.label,
+            };
+          }
+
+          return (
+            <Suspense fallback={null}>
+              <ShareModal
+                isOpen={true}
+                onClose={() => setSharePlanId(null)}
+                activePlan={targetPlan}
+                ownerName={targetPlan.settings.ownerName}
+                planTitle={targetPlan.settings.customPlanTitle}
+                currentDayPlan={shareDayPlan}
+                stats={shareStats}
+              />
+            </Suspense>
+          );
+        })()}
 
       {createPlanModalOpen && (
         <Suspense fallback={null}>

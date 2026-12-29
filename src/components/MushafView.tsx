@@ -18,6 +18,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { useWakeLock } from '../hooks/useWakeLock';
+import { refreshWakeLockNow, setMediaSessionPlaybackState } from '../utils/wakeLock';
 import { ALL_JUZ, ALL_SURAHS, getSurahsOnPageRange } from '../data/quranIndex';
 
 export type MushafSource = 'kfgqpc' | 'text';
@@ -317,6 +319,14 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
   const [audioLoading, setAudioLoading] = useState<boolean>(false);
   const [audioError, setAudioError] = useState<string | null>(null);
 
+  useWakeLock(isPlaying, 'mushaf-audio');
+  useEffect(() => {
+    setMediaSessionPlaybackState(isPlaying ? 'playing' : 'paused');
+    return () => {
+      if (isPlaying) setMediaSessionPlaybackState('none');
+    };
+  }, [isPlaying]);
+
   // Active ayah and range bounds (0-indexed within current pageAyahs)
   const [activeAyahIdx, setActiveAyahIdx] = useState<number>(0);
   const [rangeStartIdx, setRangeStartIdx] = useState<number>(0);
@@ -591,6 +601,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
       setIsPlaying(false);
       return;
     }
+
+    refreshWakeLockNow();
 
     let list = ayahsCache[currentPage];
     if (!list || list.length === 0) {

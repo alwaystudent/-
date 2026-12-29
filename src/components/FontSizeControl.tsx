@@ -4,10 +4,10 @@ import { Minus, Plus } from 'lucide-react';
 const STORAGE_KEY = 'quran_app_font_scale_v1';
 
 const SCALE_PRESETS = [
-  { value: 88, label: 'صغير' },
   { value: 100, label: 'عادي' },
-  { value: 112, label: 'كبير' },
-  { value: 124, label: 'أكبر' },
+  { value: 118, label: 'كبير' },
+  { value: 134, label: 'أكبر' },
+  { value: 150, label: 'ضخم' },
 ];
 
 function readInitialScale(): number {
@@ -15,7 +15,7 @@ function readInitialScale(): number {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const n = Number(raw);
-      if (Number.isFinite(n) && n >= 80 && n <= 135) {
+      if (Number.isFinite(n) && n >= 88 && n <= 160) {
         return Math.round(n);
       }
     }
@@ -57,8 +57,8 @@ export function FontSizeControl() {
     };
   }, [open]);
 
-  const stepDown = () => setScale((s) => Math.max(84, s - 6));
-  const stepUp = () => setScale((s) => Math.min(130, s + 6));
+  const stepDown = () => setScale((s) => Math.max(90, s - 8));
+  const stepUp = () => setScale((s) => Math.min(154, s + 8));
 
   return (
     <div ref={wrapRef} className="relative shrink-0">
@@ -68,61 +68,61 @@ export function FontSizeControl() {
         aria-label="التحكم في حجم الخط"
         aria-expanded={open}
         title="حجم الخط"
-        className={`h-8 px-2 rounded-lg border inline-flex items-center justify-center gap-0.5 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+        className={`h-10 px-2.5 sm:px-3 rounded-lg border inline-flex items-center justify-center gap-1 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
           open || scale !== 100
-            ? 'bg-[#f0ede2] border-[#a88c62] text-[#5b6b54]'
-            : 'bg-[#ece8de] border-[#d2cdbd] text-[#5b6b54] hover:bg-[#dcd9cc]'
+            ? 'bg-[#efeade] border-[#9a7d52] text-[#2c3828]'
+            : 'bg-[#edeae0] border-[#c8c2b0] text-[#2c3828] hover:bg-[#e1dcd0]'
         }`}
       >
-        <span className="text-[12px] leading-none font-bold">ع</span>
-        <span className="text-[9px] leading-none opacity-80">±</span>
+        <span className="text-base leading-none font-bold">ع</span>
+        <span className="hidden sm:inline text-xs font-bold">الخط</span>
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="ضبط حجم الخط"
-          className="absolute left-0 top-full mt-2 z-40 w-52 bg-[#fffdf8] app-frame-subtle rounded-xl p-2.5 space-y-2"
+          className="absolute left-0 top-full mt-2 z-40 w-64 bg-[#fffdf8] app-frame-subtle rounded-xl p-3.5 space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-[#5b6b54]">حجم الخط</span>
-            <div className="inline-flex items-center gap-1">
+            <span className="text-sm font-bold text-[#1f241c]">حجم الخط</span>
+            <div className="inline-flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={stepDown}
                 aria-label="تصغير الخط"
-                disabled={scale <= 84}
-                className="w-6 h-6 rounded-md bg-[#ece8de] hover:bg-[#e2d1b8] text-[#5b6b54] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                disabled={scale <= 90}
+                className="w-9 h-9 rounded-lg bg-[#ece8de] hover:bg-[#ded7c7] text-[#1f241c] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
               >
-                <Minus className="w-3 h-3" />
+                <Minus className="w-4 h-4" />
               </button>
-              <span className="min-w-[34px] text-center text-[11px] font-bold text-[#5f4e35] tabular-nums">
+              <span className="min-w-[44px] text-center text-sm font-bold text-[#4a3c28] tabular-nums">
                 {scale}%
               </span>
               <button
                 type="button"
                 onClick={stepUp}
                 aria-label="تكبير الخط"
-                disabled={scale >= 130}
-                className="w-6 h-6 rounded-md bg-[#ece8de] hover:bg-[#e2d1b8] text-[#5b6b54] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                disabled={scale >= 154}
+                className="w-9 h-9 rounded-lg bg-[#ece8de] hover:bg-[#ded7c7] text-[#1f241c] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-2 gap-1.5">
             {SCALE_PRESETS.map((p) => {
-              const active = Math.abs(scale - p.value) <= 3;
+              const active = Math.abs(scale - p.value) <= 4;
               return (
                 <button
                   key={p.value}
                   type="button"
                   onClick={() => setScale(p.value)}
-                  className={`h-7 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
+                  className={`h-10 rounded-lg text-sm font-bold cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[#5b6b54] text-[#ece1c8]'
-                      : 'bg-[#eeebe2] text-[#4a372a] hover:bg-[#dcd9cc]'
+                      ? 'bg-[#4f5e48] text-[#faf8f1]'
+                      : 'bg-[#eeebe2] text-[#2c3328] hover:bg-[#e1dcd0]'
                   }`}
                 >
                   {p.label}

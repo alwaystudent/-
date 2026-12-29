@@ -16,7 +16,6 @@ import {
   Share2,
   Trash2,
   Upload,
-  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -38,9 +37,8 @@ import { getDaySessionDetail } from '../utils/sessionSchedule';
 import { PlanSummaryItem, PlansManagerSection } from './PlansManagerSection';
 import { ScopeBuilderSection } from './ScopeBuilderSection';
 import { SessionScheduleEditor } from './SessionScheduleEditor';
-import { VisitorStatsSection } from './VisitorStatsSection';
 
-type SettingsTab = 'current' | 'schedule' | 'plans' | 'data' | 'visitors';
+type SettingsTab = 'current' | 'schedule' | 'plans' | 'data';
 
 interface ControlPanelViewProps {
   store: PlansStore;
@@ -98,6 +96,7 @@ interface ControlPanelViewProps {
   onResetProgressOnly: () => void;
   onResetAll: () => void;
   onOpenShare: () => void;
+  onOpenSharePlan?: (planId: string) => void;
 }
 
 const TARGET_FIELDS: {
@@ -121,7 +120,6 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; icon: React.ComponentType
   { id: 'schedule', label: 'المواعيد والتكرار', icon: Clock },
   { id: 'plans', label: 'إدارة الخطط', icon: Layers },
   { id: 'data', label: 'البيانات والذاكرة', icon: HardDrive },
-  { id: 'visitors', label: 'الزوار', icon: Users },
 ];
 
 export function ControlPanelView({
@@ -160,6 +158,7 @@ export function ControlPanelView({
   onResetProgressOnly,
   onResetAll,
   onOpenShare,
+  onOpenSharePlan,
 }: ControlPanelViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -287,7 +286,7 @@ export function ControlPanelView({
               if (!target || isExportingPdf) return;
               setIsExportingPdf(true);
               try {
-                const res = await exportOrSharePlanPdf(target, 'share');
+                const res = await exportOrSharePlanPdf(target, 'download');
                 showNotice(res.message);
               } catch {
                 showNotice('تعذر إنشاء ملف PDF للخطة.', 'err');
@@ -331,10 +330,10 @@ export function ControlPanelView({
         </div>
       )}
 
-      {/* Clean 5-Category Navigation Tabs */}
+      {/* Clean 4-Category Navigation Tabs */}
       <nav
         aria-label="أقسام الإعدادات"
-        className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-[#e7e4da] border border-[#d6d1c2]"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#e7e4da] border border-[#d6d1c2]"
       >
         {SETTINGS_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -346,8 +345,6 @@ export function ControlPanelView({
               onClick={() => setActiveTab(tab.id)}
               aria-current={active ? 'page' : undefined}
               className={`h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                tab.id === 'visitors' ? 'col-span-2 sm:col-span-1' : ''
-              } ${
                 active
                   ? 'bg-[#fffdf8] text-[#4a5844] shadow-xs font-bold'
                   : 'text-[#5c5a4e] hover:text-[#30332b] hover:bg-[#eeebe2]/60'
@@ -815,6 +812,7 @@ export function ControlPanelView({
           onDeletePlan={onDeletePlan}
           onNotify={(msg, type) => showNotice(msg, type)}
           onFormModeChange={setManagerFormMode}
+          onOpenSharePlan={onOpenSharePlan}
         />
       )}
 
@@ -979,11 +977,8 @@ export function ControlPanelView({
         </div>
       )}
 
-      {/* === TAB 5: UNIQUE VISITOR STATS === */}
-      {activeTab === 'visitors' && <VisitorStatsSection />}
-
       {/* Single Bottom Save Bar (after all options) */}
-      {activeTab !== 'visitors' && !(activeTab === 'plans' && managerFormMode !== 'closed') && (
+      {!(activeTab === 'plans' && managerFormMode !== 'closed') && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#d8d3c4]">
           <span className="text-xs text-[#666457] tabular-nums">
             {formattedTime ? `آخر حفظ الساعة ${formattedTime}` : 'تُحفظ التغييرات تلقائياً'}

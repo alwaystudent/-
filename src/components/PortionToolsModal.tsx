@@ -31,6 +31,8 @@ import {
   DEFAULT_STUDIO_AUDIO_SETTINGS,
   StudioAudioSession,
 } from '../utils/studioAudio';
+import { useWakeLock } from '../hooks/useWakeLock';
+import { refreshWakeLockNow, setMediaSessionPlaybackState } from '../utils/wakeLock';
 
 export type PortionToolMode = 'listen' | 'tafsir' | 'record';
 
@@ -142,6 +144,22 @@ export function PortionToolsModal({
   const [reviewDuration, setReviewDuration] = useState(0);
   const [showTextInRecord, setShowTextInRecord] = useState(false);
   const [recordStepCredited, setRecordStepCredited] = useState(false);
+
+  const isAnyAudioPlaying = isOpen && (isPlayingListen || tafsirAudioPlaying || isPlayingReview);
+  useWakeLock(isOpen && isPlayingListen, 'portion-listen');
+  useWakeLock(isOpen && (tafsirAudioPlaying || mode === 'tafsir'), 'portion-tafsir');
+  useWakeLock(
+    isOpen && (recordStage === 'recording' || isPlayingReview),
+    'portion-recording'
+  );
+
+  useEffect(() => {
+    if (!isAnyAudioPlaying) return;
+    setMediaSessionPlaybackState('playing');
+    return () => {
+      setMediaSessionPlaybackState('paused');
+    };
+  }, [isAnyAudioPlaying]);
 
   // --- RAM cleanup helpers ---
   const stopMicHardware = useCallback(() => {
@@ -277,6 +295,7 @@ export function PortionToolsModal({
 
   // --- Start RAM recording automatically ---
   const startRamRecording = useCallback(async () => {
+    refreshWakeLockNow();
     purgeRamRecording(false);
     stopRecordingImmediately(true);
     setRecordError(null);
@@ -527,6 +546,7 @@ export function PortionToolsModal({
       setIsPlayingListen(false);
       return;
     }
+    refreshWakeLockNow();
     if (audio.src && audio.currentTime > 0 && !audio.ended) {
       audio.playbackRate = speed;
       void audio.play().then(() => setIsPlayingListen(true));
@@ -543,6 +563,7 @@ export function PortionToolsModal({
       setIsPlayingReview(false);
       return;
     }
+    refreshWakeLockNow();
     void audio
       .play()
       .then(() => setIsPlayingReview(true))
@@ -566,6 +587,7 @@ export function PortionToolsModal({
       setTafsirAudioPlaying(false);
       return;
     }
+    refreshWakeLockNow();
     const isNewSrc = audio.src !== track.url;
     if (isNewSrc) {
       audio.src = track.url;

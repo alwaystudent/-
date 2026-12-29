@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, Loader2, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
+import { Check, Copy, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
 import {
   ALL_JUZ,
   ALL_SURAHS,
@@ -10,7 +10,6 @@ import {
 } from '../data/quranIndex';
 import type { SavedPlan, SessionConfig, SessionKey } from '../types/plan';
 import { getTodayISO } from '../utils/dateUtils';
-import { exportOrSharePlanPdf } from '../utils/planPdf';
 import {
   ALL_DAYS,
   DEFAULT_SESSION_SCHEDULE,
@@ -64,6 +63,7 @@ interface PlansManagerSectionProps {
   onDeletePlan: (id: string) => void;
   onNotify: (msg: string, type?: 'ok' | 'err') => void;
   onFormModeChange?: (mode: 'closed' | 'create' | 'edit') => void;
+  onOpenSharePlan?: (planId: string) => void;
 }
 
 const SCOPE_TABS: { id: Exclude<ScopeMode, 'default'>; label: string }[] = [
@@ -168,6 +168,7 @@ export function PlansManagerSection({
   onDeletePlan,
   onNotify,
   onFormModeChange,
+  onOpenSharePlan,
 }: PlansManagerSectionProps) {
   const initialEditPlan = initialEditPlanId
     ? savedPlans.find((sp) => sp.id === initialEditPlanId) ?? null
@@ -180,7 +181,6 @@ export function PlansManagerSection({
     initialEditPlan ? initialEditPlan.id : null
   );
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [exportingPlanId, setExportingPlanId] = useState<string | null>(null);
 
   const [newTitle, setNewTitle] = useState(
     initialEditPlan ? initialEditPlan.settings.customPlanTitle : ''
@@ -331,20 +331,6 @@ export function PlansManagerSection({
     setNewOwner('');
     setNewStartDate('');
     closeForm();
-  };
-
-  const handleExportPdf = async (planId: string) => {
-    const target = savedPlans.find((sp) => sp.id === planId);
-    if (!target || exportingPlanId) return;
-    setExportingPlanId(planId);
-    try {
-      const result = await exportOrSharePlanPdf(target, 'share');
-      onNotify(result.message);
-    } catch {
-      onNotify('تعذر إنشاء ملف PDF للخطة. حاول مرة أخرى.', 'err');
-    } finally {
-      setExportingPlanId(null);
-    }
   };
 
   return (
@@ -897,7 +883,6 @@ export function PlansManagerSection({
           const isActive = p.id === activePlanId;
           const isEditingThis = formMode === 'edit' && editingPlanId === p.id;
           const isConfirmingDelete = confirmDeleteId === p.id;
-          const isExportingThis = exportingPlanId === p.id;
 
           return (
             <article
@@ -1001,20 +986,17 @@ export function PlansManagerSection({
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      disabled={exportingPlanId !== null}
-                      onClick={() => handleExportPdf(p.id)}
-                      title="مشاركة الخطة (PDF)"
-                      aria-label="مشاركة الخطة PDF"
-                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#e7e6dc] text-[#5b6b54] hover:bg-[#5b6b54] hover:text-[#e7d9ba] disabled:opacity-40 transition-colors cursor-pointer"
-                    >
-                      {isExportingThis ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
+                    {onOpenSharePlan && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenSharePlan(p.id)}
+                        title="مشاركة الخطة بصيغة PDF"
+                        aria-label="مشاركة الخطة بصيغة PDF"
+                        className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#e7e6dc] text-[#5b6b54] hover:bg-[#5b6b54] hover:text-[#e7d9ba] transition-colors cursor-pointer"
+                      >
                         <Share2 className="w-4 h-4" strokeWidth={2.25} />
-                      )}
-                    </button>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
