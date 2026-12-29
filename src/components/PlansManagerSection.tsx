@@ -202,7 +202,6 @@ export function PlansManagerSection({
       ? cloneSessionsMap(initialEditPlan.settings.sessions)
       : createDefaultSessionsDraft()
   );
-  const [showSessionsEditor, setShowSessionsEditor] = useState(false);
 
   const fromSurahMeta = useMemo(() => getSurahByNumber(draft.fromSurah), [draft.fromSurah]);
   const toSurahMeta = useMemo(() => getSurahByNumber(draft.toSurah), [draft.toSurah]);
@@ -217,7 +216,6 @@ export function PlansManagerSection({
     updateFormMode('closed');
     setEditingPlanId(null);
     setResetOnEdit(false);
-    setShowSessionsEditor(false);
   };
 
   const openCreateForm = () => {
@@ -232,7 +230,6 @@ export function PlansManagerSection({
     setResetOnEdit(false);
     setDraft({ ...INITIAL_DRAFT_SCOPE });
     setSessionsDraft(createDefaultSessionsDraft());
-    setShowSessionsEditor(false);
     updateFormMode('create');
   };
 
@@ -246,7 +243,6 @@ export function PlansManagerSection({
     setResetOnEdit(false);
     setDraft(toEditableScope(target.settings.scope));
     setSessionsDraft(cloneSessionsMap(target.settings.sessions));
-    setShowSessionsEditor(false);
     updateFormMode('edit');
     setConfirmDeleteId(null);
   };
@@ -801,43 +797,25 @@ export function PlansManagerSection({
             </div>
           </div>
 
-          {/* Collapsible Sessions, Schedule & Reminders (hidden until pencil clicked) */}
+          {/* Sessions, Schedule & Reminders (always visible) */}
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2 rounded-xl bg-[#fffdf8] border border-[#d2cdbd] px-3 py-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xs font-bold text-[#5b6b54] truncate">
-                  الجلسات والمواعيد والتذكير
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowSessionsEditor((v) => !v)}
-                  title={showSessionsEditor ? 'إخفاء الجلسات والمواعيد' : 'تعديل الجلسات والمواعيد والتذكير'}
-                  aria-label="تعديل الجلسات والمواعيد والتذكير"
-                  aria-expanded={showSessionsEditor}
-                  className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                    showSessionsEditor
-                      ? 'bg-[#5b6b54] text-[#faf8f1]'
-                      : 'bg-[#e9e5d8] text-[#5b6b54] hover:bg-[#ddd8c8]'
-                  }`}
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <span className="text-xs font-bold text-[#5b6b54] truncate">
+                الجلسات والمواعيد والتذكير
+              </span>
               <span className="text-[11px] text-[#636156] whitespace-nowrap shrink-0 tabular-nums">
                 {Object.keys(sessionsDraft).length} جلسات ·{' '}
                 {Object.values(sessionsDraft).filter((s) => s.enabled && s.reminderEnabled !== false).length} تذكير
               </span>
             </div>
 
-            {showSessionsEditor && (
-              <SessionScheduleEditor
-                sessions={sessionsDraft}
-                onUpdateSession={handleUpdateDraftSession}
-                onAddSession={handleAddDraftSession}
-                onRemoveSession={handleRemoveDraftSession}
-                compact
-              />
-            )}
+            <SessionScheduleEditor
+              sessions={sessionsDraft}
+              onUpdateSession={handleUpdateDraftSession}
+              onAddSession={handleAddDraftSession}
+              onRemoveSession={handleRemoveDraftSession}
+              compact
+            />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#d1ccbc]">
