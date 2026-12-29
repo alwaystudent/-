@@ -708,7 +708,7 @@ export function PortionToolsModal({
       role="dialog"
       aria-modal="true"
       aria-label={headerMeta.title}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#313a2d]/65 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#313a2d]/70"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

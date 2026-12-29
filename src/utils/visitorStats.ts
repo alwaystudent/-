@@ -137,6 +137,99 @@ function collectStableDeviceHints() {
   };
 }
 
+const CLIENT_TZ_COUNTRY: Record<string, string> = {
+  'Asia/Riyadh': 'SA',
+  'Asia/Dubai': 'AE',
+  'Asia/Kuwait': 'KW',
+  'Asia/Qatar': 'QA',
+  'Asia/Bahrain': 'BH',
+  'Asia/Muscat': 'OM',
+  'Asia/Amman': 'JO',
+  'Asia/Baghdad': 'IQ',
+  'Asia/Damascus': 'SY',
+  'Asia/Beirut': 'LB',
+  'Asia/Jerusalem': 'PS',
+  'Asia/Gaza': 'PS',
+  'Asia/Hebron': 'PS',
+  'Asia/Aden': 'YE',
+  'Africa/Cairo': 'EG',
+  'Africa/Khartoum': 'SD',
+  'Africa/Tripoli': 'LY',
+  'Africa/Tunis': 'TN',
+  'Africa/Algiers': 'DZ',
+  'Africa/Casablanca': 'MA',
+  'Africa/Nouakchott': 'MR',
+  'Africa/Mogadishu': 'SO',
+  'Africa/Djibouti': 'DJ',
+  'Indian/Comoro': 'KM',
+  'Europe/Istanbul': 'TR',
+  'Asia/Istanbul': 'TR',
+  'Asia/Karachi': 'PK',
+  'Asia/Jakarta': 'ID',
+  'Asia/Kuala_Lumpur': 'MY',
+  'Europe/London': 'GB',
+  'Europe/Paris': 'FR',
+  'Europe/Berlin': 'DE',
+  'America/New_York': 'US',
+  'America/Chicago': 'US',
+  'America/Denver': 'US',
+  'America/Los_Angeles': 'US',
+  'America/Toronto': 'CA',
+};
+
+async function resolveVisitorClientFallback(hints: ReturnType<typeof collectStableDeviceHints>): Promise<{
+  visitorId: string;
+  countryCode: string;
+  deviceKey: DeviceKey;
+  categoryKey: DeviceCategoryKey;
+} | null> {
+  try {
+    const ua = (typeof navigator !== 'undefined' ? navigator.userAgent : '').toLowerCase();
+    const plat = hints.platform.toLowerCase();
+    let deviceKey: DeviceKey = 'other';
+    let categoryKey: DeviceCategoryKey = 'other';
+
+    if (ua.includes('ipad') || (plat.includes('mac') && hints.touchPoints > 1)) {
+      deviceKey = 'ipad';
+      categoryKey = 'tablet';
+    } else if (ua.includes('iphone') || ua.includes('ipod')) {
+      deviceKey = 'iphone';
+      categoryKey = 'mobile';
+    } else if (ua.includes('android')) {
+      deviceKey = ua.includes('mobile') ? 'android_phone' : 'android_tablet';
+      categoryKey = ua.includes('mobile') ? 'mobile' : 'tablet';
+    } else if (ua.includes('windows')) {
+      deviceKey = 'windows_pc';
+      categoryKey = 'desktop';
+    } else if (ua.includes('macintosh') || ua.includes('mac os x')) {
+      deviceKey = 'mac_pc';
+      categoryKey = 'desktop';
+    } else if (ua.includes('linux') || ua.includes('x11') || ua.includes('cros')) {
+      deviceKey = 'linux_pc';
+      categoryKey = 'desktop';
+    }
+
+    let countryCode = CLIENT_TZ_COUNTRY[hints.timezone] || '';
+    if (!countryCode) {
+      const m = /[-_]([A-Za-z]{2})$/.exec(hints.language);
+      if (m) countryCode = m[1].toUpperCase();
+    }
+    if (!/^[A-Z]{2}$/.test(countryCode)) countryCode = 'UN';
+
+    if (typeof crypto === 'undefined' || !crypto.subtle) return null;
+    const raw = `quran-itqan-fallback-v1|${deviceKey}|${hints.screen}|${hints.timezone || 'tz'}|${hints.cores}|${hints.touchPoints}`;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+    const hex = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+      .slice(0, 32);
+
+    return { visitorId: hex, countryCode, deviceKey, categoryKey };
+  } catch {
+    return null;
+  }
+}
+
 let inFlightRecord: Promise<void> | null = null;
 
 /**
@@ -160,24 +253,38 @@ export function recordUniqueVisitorOnce(): Promise<void> {
   inFlightRecord = (async () => {
     try {
       const hints = collectStableDeviceHints();
-      const resp = await fetch('/api/visitors/resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(hints),
-      });
-      if (!resp.ok) return;
-
-      const resolved = (await resp.json()) as {
+      let resolved: {
         visitorId?: string;
         countryCode?: string;
         deviceKey?: DeviceKey;
         categoryKey?: DeviceCategoryKey;
-      };
+      } | null = null;
 
-      const visitorId = resolved.visitorId ?? '';
-      const countryCode = (resolved.countryCode ?? 'UN').toUpperCase();
-      const deviceKey = resolved.deviceKey ?? 'other';
-      const categoryKey = resolved.categoryKey ?? 'other';
+      try {
+        const resp = await fetch('/api/visitors/resolve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(hints),
+        });
+        const contentType = resp.headers.get('content-type') || '';
+        if (resp.ok && contentType.includes('application/json')) {
+          const text = await resp.text();
+          if (text.trim()) {
+            resolved = JSON.parse(text);
+          }
+        }
+      } catch {
+        resolved = null;
+      }
+
+      if (!resolved) {
+        resolved = await resolveVisitorClientFallback(hints);
+      }
+
+      const visitorId = resolved?.visitorId ?? '';
+      const countryCode = (resolved?.countryCode ?? 'UN').toUpperCase();
+      const deviceKey = resolved?.deviceKey ?? 'other';
+      const categoryKey = resolved?.categoryKey ?? 'other';
 
       if (!/^[a-f0-9]{32}$/.test(visitorId) || !/^[A-Z]{2}$/.test(countryCode)) {
         return;

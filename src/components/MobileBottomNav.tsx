@@ -32,7 +32,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="التنقل السريع على الجوال"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8]/98 backdrop-blur-md border-t border-[#d2cdbd] shadow-[0_-2px_12px_rgba(78,92,72,0.06)] pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8] border-t border-[#d2cdbd] shadow-[0_-2px_12px_rgba(78,92,72,0.06)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="grid grid-cols-5 h-13 w-full max-w-full">
         {items.map((item) => {

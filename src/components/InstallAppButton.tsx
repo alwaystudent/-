@@ -165,7 +165,7 @@ export function InstallAppButton({
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#313a2d]/55 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#313a2d]/65"
           role="dialog"
           aria-modal="true"
           aria-labelledby="direct-install-title"

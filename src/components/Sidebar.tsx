@@ -253,7 +253,7 @@ export function Sidebar({
           aria-label="القائمة الجانبية"
         >
           <div
-            className="fixed inset-0 bg-[#313a2d]/55 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#313a2d]/65"
             onClick={onCloseMobile}
           />
           <aside className="relative z-10 w-[280px] max-w-[84vw] h-full shadow-2xl border-l border-[#a88c62]/45">

@@ -1,33 +1,64 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Menu } from 'lucide-react';
-import { AboutView } from './components/AboutView';
-import { ControlPanelView } from './components/ControlPanelView';
 import { FontSizeControl } from './components/FontSizeControl';
 import { InstallAppButton } from './components/InstallAppButton';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { MushafView } from './components/MushafView';
-import { MutashabihatView } from './components/MutashabihatView';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { PlanCreatorModal } from './components/PlanCreatorModal';
 import { PlanSwitcherBar } from './components/PlanSwitcherBar';
 import { PlanVerseHeader } from './components/PlanVerseHeader';
-import { RecitationTestView } from './components/RecitationTestView';
-import { ScheduleView } from './components/ScheduleView';
-import { ShareModal } from './components/ShareModal';
 import {
   ReminderBellControl,
   SessionReminderBanner,
 } from './components/SessionReminderBanner';
 import { Sidebar } from './components/Sidebar';
 import { SplashScreen } from './components/SplashScreen';
-import { StatsView } from './components/StatsView';
 import { TodayView } from './components/TodayView';
 import { APP_INFO } from './config/appInfo';
 import { usePlanState } from './hooks/usePlanState';
 import { useSessionReminders } from './hooks/useSessionReminders';
 import { ActiveTab } from './types/plan';
-import { exportOrSharePlanPdf } from './utils/planPdf';
-import { recordUniqueVisitorOnce } from './utils/visitorStats';
+
+// Lazy-load secondary views and modals so initial mobile startup stays small and fast
+const AboutView = lazy(() =>
+  import('./components/AboutView').then((m) => ({ default: m.AboutView }))
+);
+const ControlPanelView = lazy(() =>
+  import('./components/ControlPanelView').then((m) => ({ default: m.ControlPanelView }))
+);
+const MushafView = lazy(() =>
+  import('./components/MushafView').then((m) => ({ default: m.MushafView }))
+);
+const MutashabihatView = lazy(() =>
+  import('./components/MutashabihatView').then((m) => ({ default: m.MutashabihatView }))
+);
+const PlanCreatorModal = lazy(() =>
+  import('./components/PlanCreatorModal').then((m) => ({ default: m.PlanCreatorModal }))
+);
+const RecitationTestView = lazy(() =>
+  import('./components/RecitationTestView').then((m) => ({ default: m.RecitationTestView }))
+);
+const ScheduleView = lazy(() =>
+  import('./components/ScheduleView').then((m) => ({ default: m.ScheduleView }))
+);
+const ShareModal = lazy(() =>
+  import('./components/ShareModal').then((m) => ({ default: m.ShareModal }))
+);
+const StatsView = lazy(() =>
+  import('./components/StatsView').then((m) => ({ default: m.StatsView }))
+);
+
+function ViewFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="w-full py-12 flex flex-col items-center justify-center gap-2.5 text-[#5c5b4f]"
+    >
+      <div className="w-6 h-6 rounded-full border-2 border-[#d3cebe] border-t-[#5b6b54] animate-spin" />
+      <span className="text-xs font-medium">جارٍ فتح الصفحة...</span>
+    </div>
+  );
+}
 
 const PAGE_META: Record<ActiveTab, { title: string; subtitle: string }> = {
   today: {
@@ -141,9 +172,38 @@ export default function App() {
     setSelectedDay(stats.firstIncompleteDay);
   }, [activePlanId]);
 
-  // Quietly record unique anonymous visitor once per session (deduplicated server-side + Firestore)
+  // Defer Firebase/visitor stats loading until the browser is idle so older phones stay responsive
   useEffect(() => {
-    void recordUniqueVisitorOnce();
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      import('./utils/visitorStats')
+        .then((mod) => {
+          if (!cancelled) void mod.recordUniqueVisitorOnce();
+        })
+        .catch(() => {
+          // Non-critical background analytics
+        });
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(run, { timeout: 4000 });
+      return () => {
+        cancelled = true;
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+
+    const timerId = window.setTimeout(run, 3000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
   }, []);
 
   const currentDayPlan =
@@ -229,6 +289,7 @@ export default function App() {
     if (isExportingActivePdf) return;
     setIsExportingActivePdf(true);
     try {
+      const { exportOrSharePlanPdf } = await import('./utils/planPdf');
       const result = await exportOrSharePlanPdf(activePlan, 'share');
       showToast(result.message);
     } catch {
@@ -295,7 +356,7 @@ export default function App() {
       {/* Main Column */}
       <div className="flex-1 min-w-0 w-full max-w-full flex flex-col">
         {/* Clean Alabaster Top Bar */}
-        <header className="sticky top-0 z-20 h-12 sm:h-14 w-full max-w-full bg-gradient-to-l from-[#fffdf8]/95 via-[#f5f3ec]/95 to-[#fffdf8]/95 backdrop-blur-sm border-t-[3px] border-t-[#a88c62] shadow-[0_2px_12px_-4px_rgba(78,92,72,0.08)] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
+        <header className="sticky top-0 z-20 h-12 sm:h-14 w-full max-w-full bg-gradient-to-l from-[#fffdf8] via-[#f5f3ec] to-[#fffdf8] border-t-[3px] border-t-[#a88c62] shadow-[0_2px_12px_-4px_rgba(78,92,72,0.08)] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -356,11 +417,13 @@ export default function App() {
           }
         >
         {isMushafTab && (
-          <MushafView
-            todayStartPage={currentDayPlan.startPage}
-            todayDayNumber={currentDayPlan.day}
-            jumpRequest={mushafJump}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <MushafView
+              todayStartPage={currentDayPlan.startPage}
+              todayDayNumber={currentDayPlan.day}
+              jumpRequest={mushafJump}
+            />
+          </Suspense>
         )}
         {(activeTab === 'today' || activeTab === 'schedule') && (
           <div className="space-y-2.5 w-full max-w-full min-w-0">
@@ -408,116 +471,128 @@ export default function App() {
         )}
 
         {activeTab === 'test' && (
-          <RecitationTestView
-            planDays={effectivePlanDays}
-            currentDayPlan={currentDayPlan}
-            planTitle={state.settings.customPlanTitle}
-            scopeLabel={stats.scopeLabel}
-            examHistory={state.examHistory}
-            onAddExamRecord={addExamRecord}
-            onMarkExamResult={markExamResult}
-            onClearExamHistory={clearExamHistory}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <RecitationTestView
+              planDays={effectivePlanDays}
+              currentDayPlan={currentDayPlan}
+              planTitle={state.settings.customPlanTitle}
+              scopeLabel={stats.scopeLabel}
+              examHistory={state.examHistory}
+              onAddExamRecord={addExamRecord}
+              onMarkExamResult={markExamResult}
+              onClearExamHistory={clearExamHistory}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'stats' && (
-          <StatsView
-            planDays={effectivePlanDays}
-            activeSessionKeys={activeSessionKeys}
-            settings={state.settings}
-            daysProgress={state.days}
-            plansSummaries={plansSummaries}
-            activePlanId={activePlanId}
-            examHistory={state.examHistory}
-            stats={stats}
-            onJumpToDay={handleJumpToDay}
-            onSelectPlan={selectPlan}
-            onOpenShare={() => setShareOpen(true)}
-            onOpenMutashabihat={() => handleNavClick('mutashabihat')}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <StatsView
+              planDays={effectivePlanDays}
+              activeSessionKeys={activeSessionKeys}
+              settings={state.settings}
+              daysProgress={state.days}
+              plansSummaries={plansSummaries}
+              activePlanId={activePlanId}
+              examHistory={state.examHistory}
+              stats={stats}
+              onJumpToDay={handleJumpToDay}
+              onSelectPlan={selectPlan}
+              onOpenShare={() => setShareOpen(true)}
+              onOpenMutashabihat={() => handleNavClick('mutashabihat')}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'schedule' && (
-          <ScheduleView
-            startDate={state.startDate}
-            planDays={effectivePlanDays}
-            activeSessionKeys={activeSessionKeys}
-            settings={state.settings}
-            daysProgress={state.days}
-            onToggleSession={toggleSession}
-            onSelectDay={handleJumpToDay}
-            onUpdateDayNote={updateDayNote}
-            onExportPdf={handleExportActivePdf}
-            isExportingPdf={isExportingActivePdf}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <ScheduleView
+              startDate={state.startDate}
+              planDays={effectivePlanDays}
+              activeSessionKeys={activeSessionKeys}
+              settings={state.settings}
+              daysProgress={state.days}
+              onToggleSession={toggleSession}
+              onSelectDay={handleJumpToDay}
+              onUpdateDayNote={updateDayNote}
+              onExportPdf={handleExportActivePdf}
+              isExportingPdf={isExportingActivePdf}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'mutashabihat' && (
-          <MutashabihatView
-            items={allMutashabihat}
-            mastered={state.mutashabihatMastered}
-            onToggleMastered={toggleMutashabih}
-            onAddCustom={addCustomMutashabih}
-            onRemoveCustom={removeCustomMutashabih}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <MutashabihatView
+              items={allMutashabihat}
+              mastered={state.mutashabihatMastered}
+              onToggleMastered={toggleMutashabih}
+              onAddCustom={addCustomMutashabih}
+              onRemoveCustom={removeCustomMutashabih}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'settings' && (
-          <ControlPanelView
-            store={store}
-            plansSummaries={plansSummaries}
-            activePlanId={activePlanId}
-            defaultOpenCreator={openCreatorOnSettings}
-            initialEditPlanId={editPlanIdOnSettings}
-            state={state}
-            effectivePlanDays={effectivePlanDays}
-            storageBytes={storageBytes}
-            lastSavedAt={lastSavedAt}
-            onSelectPlan={selectPlan}
-            onAddPlan={(payload) => {
-              addPlan(payload);
-              setOpenCreatorOnSettings(false);
-              setEditPlanIdOnSettings(null);
-            }}
-            onUpdatePlan={(id, payload) => {
-              updatePlan(id, payload);
-              setEditPlanIdOnSettings(null);
-            }}
-            onDuplicatePlan={duplicatePlan}
-            onDeletePlan={deletePlan}
-            onUpdateOwnerInfo={updateOwnerInfo}
-            onApplyScope={(scope, reset) => {
-              applyPlanScope(scope, reset);
-              setSelectedDay(1);
-            }}
-            onSetStartDate={setStartDate}
-            onUpdateTargets={updateTargets}
-            onResetTargets={resetTargetsToDefault}
-            onUpdateSessionConfig={updateSessionConfig}
-            onAddSession={addSession}
-            onRemoveSession={removeSession}
-            onResetSessions={resetSessionsToDefault}
-            onUpdateReminderSettings={updateReminderSettings}
-            onTestReminder={triggerTestReminder}
-            onToggleBrowserNotifications={handleToggleBrowserNotifications}
-            onUpdateDayOverride={updateDayOverride}
-            onResetDayOverride={resetDayOverride}
-            onResetAllDayOverrides={resetAllDayOverrides}
-            onSetStorageMode={setStorageMode}
-            onManualSaveNow={manualSaveNow}
-            onImportState={importState}
-            onResetProgressOnly={resetProgressOnly}
-            onResetAll={resetAll}
-            onOpenShare={() => setShareOpen(true)}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <ControlPanelView
+              store={store}
+              plansSummaries={plansSummaries}
+              activePlanId={activePlanId}
+              defaultOpenCreator={openCreatorOnSettings}
+              initialEditPlanId={editPlanIdOnSettings}
+              state={state}
+              effectivePlanDays={effectivePlanDays}
+              storageBytes={storageBytes}
+              lastSavedAt={lastSavedAt}
+              onSelectPlan={selectPlan}
+              onAddPlan={(payload) => {
+                addPlan(payload);
+                setOpenCreatorOnSettings(false);
+                setEditPlanIdOnSettings(null);
+              }}
+              onUpdatePlan={(id, payload) => {
+                updatePlan(id, payload);
+                setEditPlanIdOnSettings(null);
+              }}
+              onDuplicatePlan={duplicatePlan}
+              onDeletePlan={deletePlan}
+              onUpdateOwnerInfo={updateOwnerInfo}
+              onApplyScope={(scope, reset) => {
+                applyPlanScope(scope, reset);
+                setSelectedDay(1);
+              }}
+              onSetStartDate={setStartDate}
+              onUpdateTargets={updateTargets}
+              onResetTargets={resetTargetsToDefault}
+              onUpdateSessionConfig={updateSessionConfig}
+              onAddSession={addSession}
+              onRemoveSession={removeSession}
+              onResetSessions={resetSessionsToDefault}
+              onUpdateReminderSettings={updateReminderSettings}
+              onTestReminder={triggerTestReminder}
+              onToggleBrowserNotifications={handleToggleBrowserNotifications}
+              onUpdateDayOverride={updateDayOverride}
+              onResetDayOverride={resetDayOverride}
+              onResetAllDayOverrides={resetAllDayOverrides}
+              onSetStorageMode={setStorageMode}
+              onManualSaveNow={manualSaveNow}
+              onImportState={importState}
+              onResetProgressOnly={resetProgressOnly}
+              onResetAll={resetAll}
+              onOpenShare={() => setShareOpen(true)}
+            />
+          </Suspense>
         )}
         {activeTab === 'about' && (
-          <AboutView
-            totalPlans={plansSummaries.length}
-            storageMode={state.settings.storageMode}
-            onOpenSettings={() => handleNavClick('settings')}
-            onSelectTab={(tab) => handleNavClick(tab)}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <AboutView
+              totalPlans={plansSummaries.length}
+              storageMode={state.settings.storageMode}
+              onOpenSettings={() => handleNavClick('settings')}
+              onSelectTab={(tab) => handleNavClick(tab)}
+            />
+          </Suspense>
         )}
         </main>
 
@@ -557,26 +632,34 @@ export default function App() {
         />
       )}
 
-      <ShareModal
-        isOpen={shareOpen}
-        onClose={() => setShareOpen(false)}
-        activePlan={activePlan}
-        ownerName={state.settings.ownerName}
-        planTitle={state.settings.customPlanTitle}
-        currentDayPlan={currentDayPlan}
-        stats={stats}
-      />
+      {shareOpen && (
+        <Suspense fallback={null}>
+          <ShareModal
+            isOpen={shareOpen}
+            onClose={() => setShareOpen(false)}
+            activePlan={activePlan}
+            ownerName={state.settings.ownerName}
+            planTitle={state.settings.customPlanTitle}
+            currentDayPlan={currentDayPlan}
+            stats={stats}
+          />
+        </Suspense>
+      )}
 
-      <PlanCreatorModal
-        isOpen={createPlanModalOpen}
-        onClose={() => setCreatePlanModalOpen(false)}
-        onCreatePlan={(payload) => {
-          addPlan(payload);
-          setSelectedDay(1);
-          setActiveTab('today');
-          showToast(`تم إنشاء خطة «${payload.customPlanTitle}» وتفعيلها`);
-        }}
-      />
+      {createPlanModalOpen && (
+        <Suspense fallback={null}>
+          <PlanCreatorModal
+            isOpen={createPlanModalOpen}
+            onClose={() => setCreatePlanModalOpen(false)}
+            onCreatePlan={(payload) => {
+              addPlan(payload);
+              setSelectedDay(1);
+              setActiveTab('today');
+              showToast(`تم إنشاء خطة «${payload.customPlanTitle}» وتفعيلها`);
+            }}
+          />
+        </Suspense>
+      )}
 
       <SessionReminderBanner
         alert={activeReminder}

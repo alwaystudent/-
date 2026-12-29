@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KHATMAH_DAYS, MUTASHABIHAT_DATA, PLAN_DAYS, SESSION_LABELS } from '../data/planData';
 import {
   PlanScopeConfig,
@@ -567,6 +567,10 @@ export function usePlanState() {
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [storageBytes, setStorageBytes] = useState<number>(0);
 
+  const storeRef = useRef<PlansStore>(store);
+  const persistTimerRef = useRef<number | null>(null);
+  const hasPendingPersistRef = useRef(false);
+
   const persistStore = useCallback((next: PlansStore) => {
     try {
       const serialized = JSON.stringify(next);
@@ -581,16 +585,58 @@ export function usePlanState() {
       window.localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
       window.sessionStorage.removeItem(LEGACY_STORAGE_KEY_V1);
 
-      setStorageBytes(new Blob([serialized]).size);
+      hasPendingPersistRef.current = false;
+      setStorageBytes(serialized.length);
       setLastSavedAt(new Date().toISOString());
     } catch {
       // Storage unavailable or full
     }
   }, []);
 
+  // Debounce synchronous JSON serialization + localStorage writes to prevent UI jank on older phones
   useEffect(() => {
-    persistStore(store);
+    storeRef.current = store;
+    hasPendingPersistRef.current = true;
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current);
+    }
+    persistTimerRef.current = window.setTimeout(() => {
+      persistTimerRef.current = null;
+      persistStore(storeRef.current);
+    }, 350);
+
+    return () => {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+    };
   }, [store, persistStore]);
+
+  // Flush any pending save immediately when the user switches apps or closes the tab
+  useEffect(() => {
+    const flushPending = () => {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      if (hasPendingPersistRef.current) {
+        persistStore(storeRef.current);
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPending();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', flushPending);
+    window.addEventListener('beforeunload', flushPending);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', flushPending);
+      window.removeEventListener('beforeunload', flushPending);
+      flushPending();
+    };
+  }, [persistStore]);
 
   const activePlan = useMemo(
     () => store.plans.find((p) => p.id === store.activePlanId) ?? store.plans[0],
@@ -767,8 +813,12 @@ export function usePlanState() {
   }, []);
 
   const manualSaveNow = useCallback(() => {
-    persistStore(store);
-  }, [store, persistStore]);
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    persistStore(storeRef.current);
+  }, [persistStore]);
 
   const setStorageMode = useCallback((mode: StorageMode) => {
     setStore((prev) => ({

@@ -307,7 +307,7 @@ export function ShareModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#23150e]/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#23150e]/55"
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-modal-title"

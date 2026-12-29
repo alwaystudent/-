@@ -204,7 +204,7 @@ export function PlanCreatorModal({
       role="dialog"
       aria-modal="true"
       aria-label="إضافة خطة جديدة"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-[#313a2d]/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-[#313a2d]/68"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

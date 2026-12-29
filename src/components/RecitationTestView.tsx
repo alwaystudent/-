@@ -576,7 +576,11 @@ export function RecitationTestView({
     async (pageNum: number): Promise<PageAyah[]> => {
       if (ayahsCache[pageNum]) return ayahsCache[pageNum];
       const res = await fetch(`https://api.alquran.cloud/v1/page/${pageNum}/quran-uthmani`);
-      if (!res.ok) throw new Error('HTTP error');
+      if (!res.ok) throw new Error('تعذر تحميل نص الصفحة حالياً.');
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) {
+        throw new Error('تعذر قراءة بيانات الصفحة من المصدر.');
+      }
       const json = await res.json();
       const raw: Array<{
         surah: { number: number; name: string };
@@ -1550,7 +1554,9 @@ export function RecitationTestView({
         }),
       });
 
-      const data = (await response.json()) as {
+      const contentType = response.headers.get('content-type') || '';
+      const rawText = await response.text();
+      let data: {
         error?: string;
         transcript?: string;
         score?: number;
@@ -1563,7 +1569,29 @@ export function RecitationTestView({
           note: string;
         }>;
         correctIndices?: number[];
-      };
+      } | null = null;
+
+      if (contentType.includes('application/json') && rawText.trim()) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = null;
+        }
+      }
+
+      if (!data) {
+        if (response.status === 413) {
+          throw new Error('حجم التسجيل الصوتي كبير جداً للتحليل السريع. حاول تسجيل مقطع أقصر.');
+        }
+        if (response.status === 404 || /page could not be found|not found/i.test(rawText)) {
+          throw new Error(
+            'خدمة رصد الأخطاء بالذكاء الاصطناعي غير متاحة على هذا الرابط حالياً. يمكنك استخدام التقييم الذاتي أو مراجعة الآيات يدوياً.'
+          );
+        }
+        throw new Error(
+          'تعذر الاتصال بخدمة رصد الأخطاء حالياً (استجابة غير صالحة من الخادم). حاول مرة أخرى لاحقاً.'
+        );
+      }
 
       if (!response.ok) {
         throw new Error(data.error || 'تعذر إتمام التحليل بالذكاء الاصطناعي.');

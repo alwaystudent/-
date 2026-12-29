@@ -1,9 +1,28 @@
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 
-// Automatically register and update the offline service worker
-registerSW({ immediate: true });
+// Defer offline service worker registration until after initial render settles
+const scheduleSW = () => {
+  window.setTimeout(() => {
+    try {
+      registerSW({ immediate: true });
+    } catch {
+      // Older browsers without full service worker support continue normally
+    }
+  }, 1500);
+};
 
-createRoot(document.getElementById('root')!).render(<App />);
+if (document.readyState === 'complete') {
+  scheduleSW();
+} else {
+  window.addEventListener('load', scheduleSW, { once: true });
+}
+
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+);
