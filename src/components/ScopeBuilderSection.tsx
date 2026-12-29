@@ -9,6 +9,13 @@ import {
   resolveScopeSummary,
 } from '../data/quranIndex';
 import { DEFAULT_SCOPE } from '../hooks/usePlanState';
+import {
+  translateJuzLabel,
+  translateQuranRefText,
+  translateSurahName,
+  useI18n,
+  type TranslationKey,
+} from '../i18n';
 
 interface ScopeBuilderSectionProps {
   currentScope: PlanScopeConfig;
@@ -16,11 +23,11 @@ interface ScopeBuilderSectionProps {
   onNotify: (msg: string) => void;
 }
 
-const MODE_TABS: { id: Exclude<ScopeMode, 'default'>; label: string }[] = [
-  { id: 'surahs', label: 'حسب السور' },
-  { id: 'juz', label: 'حسب الأجزاء' },
-  { id: 'pages', label: 'حسب الصفحات' },
-  { id: 'ayahs', label: 'حسب الآيات' },
+const MODE_TABS: { id: Exclude<ScopeMode, 'default'>; labelKey: TranslationKey }[] = [
+  { id: 'surahs', labelKey: 'scope.modeSurahs' },
+  { id: 'juz', labelKey: 'scope.modeJuz' },
+  { id: 'pages', labelKey: 'scope.modePages' },
+  { id: 'ayahs', labelKey: 'scope.modeAyahs' },
 ];
 
 export function ScopeBuilderSection({
@@ -28,6 +35,7 @@ export function ScopeBuilderSection({
   onApplyScope,
   onNotify,
 }: ScopeBuilderSectionProps) {
+  const { t, lang } = useI18n();
   const [draft, setDraft] = useState<PlanScopeConfig>(() => ({
     ...currentScope,
     mode: currentScope.mode === 'default' ? 'surahs' : currentScope.mode,
@@ -47,7 +55,11 @@ export function ScopeBuilderSection({
   const handleApply = () => {
     onApplyScope(draft, resetOnApply);
     onNotify(
-      `تم إنشاء وتطبيق خطة جديدة: ${previewSummary.label} (${previewSummary.totalPages} صفحة في ${previewSummary.estimatedDays} يوماً).`
+      t('scope.appliedNotice', {
+        label: translateQuranRefText(lang, previewSummary.label),
+        pages: previewSummary.totalPages,
+        days: previewSummary.estimatedDays,
+      })
     );
   };
 
@@ -55,7 +67,7 @@ export function ScopeBuilderSection({
     const def = { ...DEFAULT_SCOPE };
     setDraft({ ...def, mode: 'surahs' });
     onApplyScope(def, false);
-    onNotify('تمت استعادة خطة غافر - الناس الأصلية (138 صفحة في 23 يوماً).');
+    onNotify(t('scope.restoredNotice'));
   };
 
   return (
@@ -64,11 +76,15 @@ export function ScopeBuilderSection({
         <div>
           <h2 className="text-base font-bold text-[#30332b] inline-flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#5b6b54]" />
-            <span>تحديد مقدار المحفوظ (السور، الأجزاء، الصفحات، الآيات)</span>
+            <span>{t('scope.heading')}</span>
           </h2>
           <p className="text-xs text-[#5c5b4f] mt-0.5 tabular-nums">
-            النطاق الحالي: <strong className="text-[#5b6b54]">{activeSummary.label}</strong> ·{' '}
-            {activeSummary.totalPages} صفحة · {activeSummary.estimatedDays} يوماً
+            {t('scope.currentLabel')}{' '}
+            <strong className="text-[#5b6b54]">
+              {translateQuranRefText(lang, activeSummary.label)}
+            </strong>{' '}
+            · {t('common.pagesCount', { n: activeSummary.totalPages })} ·{' '}
+            {t('common.daysCount', { n: activeSummary.estimatedDays })}
           </p>
         </div>
 
@@ -79,7 +95,7 @@ export function ScopeBuilderSection({
             className="text-xs font-medium text-[#5c5b4f] hover:text-[#5b6b54] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
-            <span>استعادة خطة غافر - الناس الأصلية</span>
+            <span>{t('scope.restoreDefault')}</span>
           </button>
         )}
       </div>
@@ -88,7 +104,7 @@ export function ScopeBuilderSection({
       <div
         className="inline-flex flex-wrap items-center p-1 bg-[#dcd9cc] rounded-lg gap-1"
         role="tablist"
-        aria-label="طريقة اختيار مقدار المحفوظ"
+        aria-label={t('scope.modeAria')}
       >
         {MODE_TABS.map((tab) => {
           const active = draft.mode === tab.id;
@@ -105,7 +121,7 @@ export function ScopeBuilderSection({
                   : 'text-[#5a5a4e] hover:text-[#30332b]'
               }`}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </button>
           );
         })}
@@ -115,7 +131,7 @@ export function ScopeBuilderSection({
       {draft.mode === 'surahs' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#3f4238]">من سورة</span>
+            <span className="text-xs font-semibold text-[#3f4238]">{t('scope.fromSurah')}</span>
             <select
               value={draft.fromSurah}
               onChange={(e) => {
@@ -130,14 +146,14 @@ export function ScopeBuilderSection({
             >
               {ALL_SURAHS.map((s) => (
                 <option key={s.number} value={s.number}>
-                  {s.number}. {s.name} (ص {s.startPage})
+                  {s.number}. {translateSurahName(lang, s.number, s.name)} ({t('common.pageShort', { range: s.startPage })})
                 </option>
               ))}
             </select>
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#3f4238]">إلى سورة</span>
+            <span className="text-xs font-semibold text-[#3f4238]">{t('scope.toSurah')}</span>
             <select
               value={draft.toSurah}
               onChange={(e) =>
@@ -147,7 +163,7 @@ export function ScopeBuilderSection({
             >
               {ALL_SURAHS.map((s) => (
                 <option key={s.number} value={s.number}>
-                  {s.number}. {s.name} ({s.ayahs} آية)
+                  {s.number}. {translateSurahName(lang, s.number, s.name)} ({translateQuranRefText(lang, `${s.ayahs} آية`)})
                 </option>
               ))}
             </select>
@@ -158,7 +174,7 @@ export function ScopeBuilderSection({
       {draft.mode === 'juz' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#3f4238]">من الجزء</span>
+            <span className="text-xs font-semibold text-[#3f4238]">{t('scope.fromJuz')}</span>
             <select
               value={draft.fromJuz}
               onChange={(e) => {
@@ -173,14 +189,14 @@ export function ScopeBuilderSection({
             >
               {ALL_JUZ.map((j) => (
                 <option key={j.number} value={j.number}>
-                  {j.name} (ص {j.startPage}–{j.endPage})
+                  {translateJuzLabel(lang, j.number)} ({t('common.pageShort', { range: `${j.startPage}–${j.endPage}` })})
                 </option>
               ))}
             </select>
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#3f4238]">إلى الجزء</span>
+            <span className="text-xs font-semibold text-[#3f4238]">{t('scope.toJuz')}</span>
             <select
               value={draft.toJuz}
               onChange={(e) =>
@@ -190,7 +206,7 @@ export function ScopeBuilderSection({
             >
               {ALL_JUZ.map((j) => (
                 <option key={j.number} value={j.number}>
-                  {j.name} (ص {j.startPage}–{j.endPage})
+                  {translateJuzLabel(lang, j.number)} ({t('common.pageShort', { range: `${j.startPage}–${j.endPage}` })})
                 </option>
               ))}
             </select>
@@ -201,7 +217,7 @@ export function ScopeBuilderSection({
       {draft.mode === 'pages' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#3f4238]">من صفحة (1 - 604)</span>
+            <span className="text-xs font-semibold text-[#3f4238]">{t('scope.fromPageRange')}</span>
             <input
               type="number"
               min={1}
@@ -216,7 +232,7 @@ export function ScopeBuilderSection({
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#3f4238]">إلى صفحة (1 - 604)</span>
+            <span className="text-xs font-semibold text-[#3f4238]">{t('scope.toPageRange')}</span>
             <input
               type="number"
               min={1}
@@ -235,7 +251,7 @@ export function ScopeBuilderSection({
       {draft.mode === 'ayahs' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#3f4238]">من سورة</span>
+            <span className="text-xs font-semibold text-[#3f4238]">{t('scope.fromSurah')}</span>
             <select
               value={draft.fromSurah}
               onChange={(e) => {
@@ -259,7 +275,7 @@ export function ScopeBuilderSection({
             >
               {ALL_SURAHS.map((s) => (
                 <option key={s.number} value={s.number}>
-                  {s.number}. {s.name}
+                  {s.number}. {translateSurahName(lang, s.number, s.name)}
                 </option>
               ))}
             </select>
@@ -267,7 +283,7 @@ export function ScopeBuilderSection({
 
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold text-[#3f4238] tabular-nums">
-              من آية (1 - {fromSurahMeta.ayahs})
+              {t('scope.fromAyahRange', { max: fromSurahMeta.ayahs })}
             </span>
             <select
               value={Math.min(draft.fromAyah, fromSurahMeta.ayahs)}
@@ -286,14 +302,14 @@ export function ScopeBuilderSection({
             >
               {Array.from({ length: fromSurahMeta.ayahs }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
-                  آية {n}
+                  {t('scope.ayahNum', { n })}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[#3f4238]">إلى سورة</span>
+            <span className="text-xs font-semibold text-[#3f4238]">{t('scope.toSurah')}</span>
             <select
               value={draft.toSurah}
               onChange={(e) => {
@@ -309,7 +325,7 @@ export function ScopeBuilderSection({
             >
               {ALL_SURAHS.map((s) => (
                 <option key={s.number} value={s.number}>
-                  {s.number}. {s.name}
+                  {s.number}. {translateSurahName(lang, s.number, s.name)}
                 </option>
               ))}
             </select>
@@ -317,7 +333,7 @@ export function ScopeBuilderSection({
 
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold text-[#3f4238] tabular-nums">
-              إلى آية (1 - {toSurahMeta.ayahs})
+              {t('scope.toAyahRange', { max: toSurahMeta.ayahs })}
             </span>
             <select
               value={Math.min(draft.toAyah, toSurahMeta.ayahs)}
@@ -336,7 +352,7 @@ export function ScopeBuilderSection({
             >
               {Array.from({ length: toSurahMeta.ayahs }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
-                  آية {n}
+                  {t('scope.ayahNum', { n })}
                 </option>
               ))}
             </select>
@@ -347,7 +363,7 @@ export function ScopeBuilderSection({
       {/* Distribution Controls */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-[#e5e2d6] items-end">
         <div className="md:col-span-5 space-y-1.5">
-          <span className="text-xs font-semibold text-[#3f4238]">طريقة توزيع المقدار</span>
+          <span className="text-xs font-semibold text-[#3f4238]">{t('scope.distMode')}</span>
           <div className="inline-flex w-full p-1 bg-[#f0e4d4] rounded-lg">
             <button
               type="button"
@@ -360,7 +376,7 @@ export function ScopeBuilderSection({
                   : 'text-[#5a5a4e]'
               }`}
             >
-              صفحات يومياً
+              {t('scope.pagesPerDay')}
             </button>
             <button
               type="button"
@@ -373,7 +389,7 @@ export function ScopeBuilderSection({
                   : 'text-[#5a5a4e]'
               }`}
             >
-              عدد الأيام المستهدف
+              {t('scope.totalDays')}
             </button>
           </div>
         </div>
@@ -381,7 +397,7 @@ export function ScopeBuilderSection({
         <div className="md:col-span-3">
           {draft.distributionMode === 'pagesPerDay' ? (
             <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[#3f4238]">المقدار اليومي (صفحة)</span>
+              <span className="text-xs font-semibold text-[#3f4238]">{t('scope.dailyAmount')}</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -407,7 +423,7 @@ export function ScopeBuilderSection({
             </label>
           ) : (
             <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[#3f4238]">عدد الأيام الكلي</span>
+              <span className="text-xs font-semibold text-[#3f4238]">{t('scope.allDaysInput')}</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -436,12 +452,12 @@ export function ScopeBuilderSection({
 
         <div className="md:col-span-4 bg-[#ebe7dd] rounded-lg px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
           <div>
-            <span className="text-[#5c5b4f]">المعاينة: </span>
-            <strong className="text-[#30332b]">{previewSummary.totalPages} صفحة</strong>
+            <span className="text-[#5c5b4f]">{t('scope.preview')} </span>
+            <strong className="text-[#30332b]">{t('common.pagesCount', { n: previewSummary.totalPages })}</strong>
           </div>
           <span className="text-[#bfb9a4]" aria-hidden="true">·</span>
           <div>
-            <strong className="text-[#5b6b54]">{previewSummary.estimatedDays} يوماً</strong>
+            <strong className="text-[#5b6b54]">{t('common.daysCount', { n: previewSummary.estimatedDays })}</strong>
           </div>
         </div>
       </div>
@@ -455,7 +471,7 @@ export function ScopeBuilderSection({
             onChange={(e) => setResetOnApply(e.target.checked)}
             className="w-4 h-4 rounded border-[#c6b093] accent-[#5b6b54]"
           />
-          <span>تصفير علامات الإنجاز القديمة عند تطبيق الخطة الجديدة</span>
+          <span>{t('scope.resetOnApply')}</span>
         </label>
 
         <button
@@ -464,7 +480,7 @@ export function ScopeBuilderSection({
           className="h-10 px-5 rounded-lg bg-[#5b6b54] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#4a5844] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Check className="w-4 h-4" />
-          <span>إنشاء وتطبيق الخطة الجديدة</span>
+          <span>{t('scope.applyBtn')}</span>
         </button>
       </div>
     </section>

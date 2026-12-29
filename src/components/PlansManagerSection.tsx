@@ -8,6 +8,14 @@ import {
   getSurahByNumber,
   resolveScopeSummary,
 } from '../data/quranIndex';
+import {
+  translateJuzLabel,
+  translatePlanOrScopeTitle,
+  translateQuranRefText,
+  translateSurahName,
+  useI18n,
+  type TranslationKey,
+} from '../i18n';
 import type { SavedPlan, SessionConfig, SessionKey } from '../types/plan';
 import { getTodayISO } from '../utils/dateUtils';
 import {
@@ -66,11 +74,11 @@ interface PlansManagerSectionProps {
   onOpenSharePlan?: (planId: string) => void;
 }
 
-const SCOPE_TABS: { id: Exclude<ScopeMode, 'default'>; label: string }[] = [
-  { id: 'juz', label: 'حسب الأجزاء' },
-  { id: 'surahs', label: 'حسب السور' },
-  { id: 'pages', label: 'حسب الصفحات' },
-  { id: 'ayahs', label: 'حسب الآيات' },
+const SCOPE_TABS: { id: Exclude<ScopeMode, 'default'>; labelKey: TranslationKey }[] = [
+  { id: 'juz', labelKey: 'scope.modeJuz' },
+  { id: 'surahs', labelKey: 'scope.modeSurahs' },
+  { id: 'pages', labelKey: 'scope.modePages' },
+  { id: 'ayahs', labelKey: 'scope.modeAyahs' },
 ];
 
 const INITIAL_DRAFT_SCOPE: PlanScopeConfig = {
@@ -170,6 +178,7 @@ export function PlansManagerSection({
   onFormModeChange,
   onOpenSharePlan,
 }: PlansManagerSectionProps) {
+  const { t, lang, isRTL } = useI18n();
   const initialEditPlan = initialEditPlanId
     ? savedPlans.find((sp) => sp.id === initialEditPlanId) ?? null
     : null;
@@ -306,7 +315,11 @@ export function PlansManagerSection({
         sessions: sessionsDraft,
       });
       onNotify(
-        `تم تحديث خطة «${finalTitle}» (${preview.totalPages} صفحة في ${preview.estimatedDays} يوماً).`
+        t('plans.updatedNotice', {
+          title: translateQuranRefText(lang, translatePlanOrScopeTitle(lang, finalTitle)),
+          pages: preview.totalPages,
+          days: preview.estimatedDays,
+        })
       );
       closeForm();
       return;
@@ -321,7 +334,11 @@ export function PlansManagerSection({
       sessions: sessionsDraft,
     });
     onNotify(
-      `تمت إضافة خطة «${finalTitle}» (${preview.totalPages} صفحة في ${preview.estimatedDays} يوماً) وتفعيلها.`
+      t('plans.addedNotice', {
+        title: translateQuranRefText(lang, translatePlanOrScopeTitle(lang, finalTitle)),
+        pages: preview.totalPages,
+        days: preview.estimatedDays,
+      })
     );
     setNewTitle('');
     setNewOwner('');
@@ -334,11 +351,9 @@ export function PlansManagerSection({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
         <div>
           <h2 className="text-base font-bold text-[#30332b] tabular-nums">
-            خططي المتعددة ({plans.length})
+            {t('plans.heading', { n: plans.length })}
           </h2>
-          <p className="text-xs text-[#5c5b4f] mt-0.5">
-            أضف خططاً مستقلة لحفظ أو مراجعة أجزاء أو سور أو صفحات أو آيات محددة وتنقّل بينها بسهولة.
-          </p>
+          <p className="text-xs text-[#5c5b4f] mt-0.5">{t('plans.sub')}</p>
         </div>
 
         <button
@@ -351,7 +366,7 @@ export function PlansManagerSection({
           }`}
         >
           {formMode === 'create' ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          <span>{formMode === 'create' ? 'إغلاق النموذج' : 'إضافة خطة جديدة'}</span>
+          <span>{formMode === 'create' ? t('plans.closeForm') : t('plans.addBtn')}</span>
         </button>
       </div>
 
@@ -370,18 +385,16 @@ export function PlansManagerSection({
                   formMode === 'edit' ? 'text-[#69563a]' : 'text-[#5b6b54]'
                 }`}
               >
-                {formMode === 'edit' ? 'تعديل الخطة' : 'إنشاء خطة جديدة'}
+                {formMode === 'edit' ? t('plans.editHeading') : t('plans.createHeading')}
               </h3>
               <p className="text-xs text-[#5a5a4e]">
-                {formMode === 'edit'
-                  ? 'عدّل اسم الخطة أو صاحبها أو تاريخ البداية أو مقدارها المحفوظ مع الحفاظ على سجل إنجازك.'
-                  : 'تُضاف الخطة بسجل إنجاز مستقل تماماً عن خططك الأخرى.'}
+                {formMode === 'edit' ? t('plans.editSub') : t('plans.createSub')}
               </p>
             </div>
             <button
               type="button"
               onClick={closeForm}
-              aria-label="إغلاق النموذج"
+              aria-label={t('plans.closeForm')}
               className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#5a5a4e] hover:bg-[#d1ccbc]/70 cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
@@ -391,29 +404,29 @@ export function PlansManagerSection({
           {/* Plan Name, Owner, Start Date */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#3f4238]">اسم الخطة (اختياري)</span>
+              <span className="text-xs font-semibold text-[#3f4238]">{t('plans.nameOpt')}</span>
               <input
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder={`مثال: ${preview.label}`}
+                placeholder={t('plans.namePh', { label: translateQuranRefText(lang, preview.label) })}
                 className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-3 text-sm focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#3f4238]">اسم صاحب الخطة</span>
+              <span className="text-xs font-semibold text-[#3f4238]">{t('ctrl.ownerName')}</span>
               <input
                 type="text"
                 value={newOwner}
                 onChange={(e) => setNewOwner(e.target.value)}
-                placeholder="مثال: أحمد / سارة"
+                placeholder={t('plans.ownerPh')}
                 className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-3 text-sm focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
 
             <div className="space-y-1">
-              <span className="text-xs font-semibold text-[#3f4238] block">تاريخ البداية</span>
+              <span className="text-xs font-semibold text-[#3f4238] block">{t('ctrl.startDate')}</span>
               <div className="flex items-center gap-2">
                 <input
                   type="date"
@@ -426,7 +439,7 @@ export function PlansManagerSection({
                   onClick={() => setNewStartDate(getTodayISO())}
                   className="h-10 px-3 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] text-xs font-semibold whitespace-nowrap hover:bg-[#e7e6dc] cursor-pointer"
                 >
-                  اليوم
+                  {t('sessEd.today')}
                 </button>
               </div>
             </div>
@@ -435,7 +448,7 @@ export function PlansManagerSection({
           {/* Scope Mode Tabs */}
           <div className="space-y-3">
             <span className="text-xs font-semibold text-[#3f4238] block">
-              اختر مقدار المحفوظ للخطة الجديدة
+              {t('plans.chooseScope')}
             </span>
             <div className="inline-flex flex-wrap items-center p-1 bg-[#d1ccbc] rounded-lg gap-1">
               {SCOPE_TABS.map((tab) => {
@@ -451,7 +464,7 @@ export function PlansManagerSection({
                         : 'text-[#5a5a4e] hover:text-[#30332b]'
                     }`}
                   >
-                    {tab.label}
+                    {t(tab.labelKey)}
                   </button>
                 );
               })}
@@ -461,7 +474,7 @@ export function PlansManagerSection({
             {draft.mode === 'juz' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">من الجزء</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.fromJuz')}</span>
                   <select
                     value={draft.fromJuz}
                     onChange={(e) => {
@@ -476,14 +489,14 @@ export function PlansManagerSection({
                   >
                     {ALL_JUZ.map((j) => (
                       <option key={j.number} value={j.number}>
-                        {j.name} (ص {j.startPage}–{j.endPage})
+                        {translateJuzLabel(lang, j.number)} ({t('common.pageAbbr')} {j.startPage}–{j.endPage})
                       </option>
                     ))}
                   </select>
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">إلى الجزء</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.toJuz')}</span>
                   <select
                     value={draft.toJuz}
                     onChange={(e) =>
@@ -493,7 +506,7 @@ export function PlansManagerSection({
                   >
                     {ALL_JUZ.map((j) => (
                       <option key={j.number} value={j.number}>
-                        {j.name} (ص {j.startPage}–{j.endPage})
+                        {translateJuzLabel(lang, j.number)} ({t('common.pageAbbr')} {j.startPage}–{j.endPage})
                       </option>
                     ))}
                   </select>
@@ -505,7 +518,7 @@ export function PlansManagerSection({
             {draft.mode === 'surahs' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">من سورة</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.fromSurah')}</span>
                   <select
                     value={draft.fromSurah}
                     onChange={(e) => {
@@ -520,14 +533,14 @@ export function PlansManagerSection({
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
-                        {s.number}. {s.name} (ص {s.startPage})
+                        {s.number}. {translateSurahName(lang, s.number)} ({t('common.pageAbbr')} {s.startPage})
                       </option>
                     ))}
                   </select>
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">إلى سورة</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.toSurah')}</span>
                   <select
                     value={draft.toSurah}
                     onChange={(e) =>
@@ -537,7 +550,7 @@ export function PlansManagerSection({
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
-                        {s.number}. {s.name} ({s.ayahs} آية)
+                        {s.number}. {translateSurahName(lang, s.number)} ({s.ayahs} {t('common.ayah')})
                       </option>
                     ))}
                   </select>
@@ -549,7 +562,7 @@ export function PlansManagerSection({
             {draft.mode === 'pages' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">من صفحة (1 - 604)</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.fromPageRange')}</span>
                   <input
                     type="number"
                     min={1}
@@ -566,7 +579,7 @@ export function PlansManagerSection({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">إلى صفحة (1 - 604)</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.toPageRange')}</span>
                   <input
                     type="number"
                     min={1}
@@ -588,7 +601,7 @@ export function PlansManagerSection({
             {draft.mode === 'ayahs' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">من سورة</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.fromSurah')}</span>
                   <select
                     value={draft.fromSurah}
                     onChange={(e) => {
@@ -612,7 +625,7 @@ export function PlansManagerSection({
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
-                        {s.number}. {s.name}
+                        {s.number}. {translateSurahName(lang, s.number)}
                       </option>
                     ))}
                   </select>
@@ -620,7 +633,7 @@ export function PlansManagerSection({
 
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-[#3f4238] tabular-nums">
-                    من آية (1 - {fromSurahMeta.ayahs})
+                    {t('scope.fromAyahRange', { max: fromSurahMeta.ayahs })}
                   </span>
                   <select
                     value={Math.min(draft.fromAyah, fromSurahMeta.ayahs)}
@@ -639,14 +652,14 @@ export function PlansManagerSection({
                   >
                     {Array.from({ length: fromSurahMeta.ayahs }, (_, i) => i + 1).map((n) => (
                       <option key={n} value={n}>
-                        آية {n}
+                        {t('scope.ayahNum', { n })}
                       </option>
                     ))}
                   </select>
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">إلى سورة</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.toSurah')}</span>
                   <select
                     value={draft.toSurah}
                     onChange={(e) => {
@@ -662,7 +675,7 @@ export function PlansManagerSection({
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
-                        {s.number}. {s.name}
+                        {s.number}. {translateSurahName(lang, s.number)}
                       </option>
                     ))}
                   </select>
@@ -670,7 +683,7 @@ export function PlansManagerSection({
 
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-[#3f4238] tabular-nums">
-                    إلى آية (1 - {toSurahMeta.ayahs})
+                    {t('scope.toAyahRange', { max: toSurahMeta.ayahs })}
                   </span>
                   <select
                     value={Math.min(draft.toAyah, toSurahMeta.ayahs)}
@@ -689,7 +702,7 @@ export function PlansManagerSection({
                   >
                     {Array.from({ length: toSurahMeta.ayahs }, (_, i) => i + 1).map((n) => (
                       <option key={n} value={n}>
-                        آية {n}
+                        {t('scope.ayahNum', { n })}
                       </option>
                     ))}
                   </select>
@@ -701,7 +714,7 @@ export function PlansManagerSection({
           {/* Distribution & Live Summary */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
             <div className="md:col-span-5 space-y-1">
-              <span className="text-xs font-semibold text-[#3f4238] block">توزيع المقدار</span>
+              <span className="text-xs font-semibold text-[#3f4238] block">{t('scope.distMode')}</span>
               <div className="inline-flex w-full p-1 bg-[#d1ccbc] rounded-lg">
                 <button
                   type="button"
@@ -714,7 +727,7 @@ export function PlansManagerSection({
                       : 'text-[#5a5a4e]'
                   }`}
                 >
-                  صفحات يومياً
+                  {t('scope.pagesPerDay')}
                 </button>
                 <button
                   type="button"
@@ -727,7 +740,7 @@ export function PlansManagerSection({
                       : 'text-[#5a5a4e]'
                   }`}
                 >
-                  عدد الأيام
+                  {t('scope.totalDaysShort')}
                 </button>
               </div>
             </div>
@@ -735,7 +748,7 @@ export function PlansManagerSection({
             <div className="md:col-span-3">
               {draft.distributionMode === 'pagesPerDay' ? (
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">صفحة / يوم</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.dailyShort')}</span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -761,7 +774,7 @@ export function PlansManagerSection({
                 </label>
               ) : (
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">الأيام الكلية</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.allDaysShort')}</span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -790,10 +803,10 @@ export function PlansManagerSection({
 
             <div className="md:col-span-4 bg-[#fffdf8] border border-[#d3bda0] rounded-lg px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
               <span className="text-[#505246]">
-                <strong>{preview.totalPages}</strong> صفحة
+                <strong>{preview.totalPages}</strong> {t('common.page')}
               </span>
               <span className="text-[#bfb9a4]" aria-hidden="true">·</span>
-              <span className="text-[#5b6b54] font-bold">{preview.estimatedDays} يوماً</span>
+              <span className="text-[#5b6b54] font-bold">{preview.estimatedDays} {t('common.day')}</span>
             </div>
           </div>
 
@@ -801,11 +814,15 @@ export function PlansManagerSection({
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2 rounded-xl bg-[#fffdf8] border border-[#d2cdbd] px-3 py-2.5">
               <span className="text-xs font-bold text-[#5b6b54] truncate">
-                الجلسات والمواعيد والتذكير
+                {t('ctrl.sessionsTitle')}
               </span>
               <span className="text-[11px] text-[#636156] whitespace-nowrap shrink-0 tabular-nums">
-                {Object.keys(sessionsDraft).length} جلسات ·{' '}
-                {Object.values(sessionsDraft).filter((s) => s.enabled && s.reminderEnabled !== false).length} تذكير
+                {t('plans.sessionsSummary', {
+                  sessions: Object.keys(sessionsDraft).length,
+                  reminders: Object.values(sessionsDraft).filter(
+                    (s) => s.enabled && s.reminderEnabled !== false
+                  ).length,
+                })}
               </span>
             </div>
 
@@ -827,11 +844,11 @@ export function PlansManagerSection({
                   onChange={(e) => setResetOnEdit(e.target.checked)}
                   className="w-4 h-4 rounded accent-[#9c2f2f]"
                 />
-                <span>إعادة تعيين سجل التقدم لهذه الخطة</span>
+                <span>{t('plans.resetOnEdit')}</span>
               </label>
             ) : (
               <span className="text-[11px] text-[#5c5b4f]">
-                تُنشأ الخطة بإعداداتها المستقلة الخاصة.
+                {t('plans.independentHint')}
               </span>
             )}
 
@@ -841,14 +858,14 @@ export function PlansManagerSection({
                 onClick={closeForm}
                 className="h-10 px-4 rounded-lg text-xs font-medium text-[#5a5a4e] hover:bg-[#e9dcc8] cursor-pointer"
               >
-                إلغاء
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
                 className="h-10 px-5 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#4a5844] cursor-pointer"
               >
                 <Check className="w-4 h-4" />
-                <span>{formMode === 'edit' ? 'حفظ التعديلات' : 'إنشاء وإضافة الخطة'}</span>
+                <span>{formMode === 'edit' ? t('plans.saveEdits') : t('plans.createAndAdd')}</span>
               </button>
             </div>
           </div>
@@ -861,6 +878,8 @@ export function PlansManagerSection({
           const isActive = p.id === activePlanId;
           const isEditingThis = formMode === 'edit' && editingPlanId === p.id;
           const isConfirmingDelete = confirmDeleteId === p.id;
+          const dispTitle = translateQuranRefText(lang, translatePlanOrScopeTitle(lang, p.title));
+          const dispScope = translateQuranRefText(lang, translatePlanOrScopeTitle(lang, p.scopeLabel));
 
           return (
             <article
@@ -876,15 +895,15 @@ export function PlansManagerSection({
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-[#30332b] truncate">{p.title}</h3>
+                    <h3 className="text-sm font-bold text-[#30332b] truncate">{dispTitle}</h3>
                     <p className="text-xs text-[#5c5b4f] truncate">
                       {p.ownerName ? `${p.ownerName} · ` : ''}
-                      {p.scopeLabel}
+                      {dispScope}
                     </p>
                   </div>
                   {isActive && (
                     <span className="text-[11px] font-bold text-[#5b6b54] whitespace-nowrap shrink-0">
-                      مفعّلة
+                      {t('plans.activeLabel')}
                     </span>
                   )}
                 </div>
@@ -892,13 +911,19 @@ export function PlansManagerSection({
                 <div className="space-y-1.5 pt-1">
                   <div className="flex items-center justify-between text-xs tabular-nums">
                     <span className="text-[#5a5a4e]">
-                      {p.completedDays} / {p.totalDays} يوماً · {p.totalPages} ص
+                      {t('plans.summaryLine', {
+                        done: p.completedDays,
+                        total: p.totalDays,
+                        pages: p.totalPages,
+                      })}
                     </span>
                     <span className="font-bold text-[#5b6b54]">{p.percent}%</span>
                   </div>
                   <div className="h-1.5 w-full bg-[#d4cfbf] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#5b6b54] rounded-full transition-transform duration-200 origin-right"
+                      className={`h-full bg-[#5b6b54] rounded-full transition-transform duration-200 ${
+                        isRTL ? 'origin-right' : 'origin-left'
+                      }`}
                       style={{ transform: `scaleX(${Math.max(0.01, p.percent / 100)})` }}
                     />
                   </div>
@@ -908,7 +933,7 @@ export function PlansManagerSection({
               {isConfirmingDelete ? (
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#e8d2d2]">
                   <span className="text-[11px] font-medium text-[#8b2626] truncate">
-                    حذف «{p.title}»؟
+                    {t('plans.confirmDelete', { title: dispTitle })}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
@@ -916,7 +941,7 @@ export function PlansManagerSection({
                       onClick={() => setConfirmDeleteId(null)}
                       className="h-7 px-2.5 rounded text-[11px] bg-[#fffdf8] text-[#43453b] cursor-pointer"
                     >
-                      إلغاء
+                      {t('common.cancel')}
                     </button>
                     <button
                       type="button"
@@ -924,11 +949,11 @@ export function PlansManagerSection({
                         if (editingPlanId === p.id) closeForm();
                         onDeletePlan(p.id);
                         setConfirmDeleteId(null);
-                        onNotify(`تم حذف خطة «${p.title}».`);
+                        onNotify(t('plans.deletedNotice', { title: dispTitle }));
                       }}
                       className="h-7 px-2.5 rounded text-[11px] font-semibold bg-[#9c2f2f] text-white cursor-pointer"
                     >
-                      تأكيد
+                      {t('ctrl.confirmBtn')}
                     </button>
                   </div>
                 </div>
@@ -938,7 +963,7 @@ export function PlansManagerSection({
                     type="button"
                     onClick={() => {
                       onSelectPlan(p.id);
-                      onNotify(`تم الانتقال إلى خطة «${p.title}».`);
+                      onNotify(t('plans.switchedNotice', { title: dispTitle }));
                     }}
                     disabled={isActive}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:cursor-default whitespace-nowrap ${
@@ -947,15 +972,15 @@ export function PlansManagerSection({
                         : 'bg-[#5b6b54] text-white hover:bg-[#4a5844]'
                     }`}
                   >
-                    {isActive ? 'الحالية' : 'تفعيل'}
+                    {isActive ? t('plans.currentBtn') : t('plans.activateBtn')}
                   </button>
 
                   <div className="flex items-center gap-0.5">
                     <button
                       type="button"
                       onClick={() => openEditForm(p.id)}
-                      title="تعديل الخطة"
-                      aria-label="تعديل الخطة"
+                      title={t('plans.editTitle')}
+                      aria-label={t('plans.editTitle')}
                       className={`w-8 h-8 rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer ${
                         isEditingThis
                           ? 'bg-[#a88c62] text-[#2b2e26]'
@@ -968,8 +993,8 @@ export function PlansManagerSection({
                       <button
                         type="button"
                         onClick={() => onOpenSharePlan(p.id)}
-                        title="مشاركة الخطة بصيغة PDF"
-                        aria-label="مشاركة الخطة بصيغة PDF"
+                        title={t('plans.sharePdfTitle')}
+                        aria-label={t('plans.sharePdfTitle')}
                         className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#e7e6dc] text-[#5b6b54] hover:bg-[#5b6b54] hover:text-[#e7d9ba] transition-colors cursor-pointer"
                       >
                         <Share2 className="w-4 h-4" strokeWidth={2.25} />
@@ -979,10 +1004,10 @@ export function PlansManagerSection({
                       type="button"
                       onClick={() => {
                         onDuplicatePlan(p.id);
-                        onNotify(`تم إنشاء نسخة جديدة من «${p.title}».`);
+                        onNotify(t('plans.duplicatedNotice', { title: dispTitle }));
                       }}
-                      title="تكرار الخطة"
-                      aria-label="تكرار الخطة"
+                      title={t('plans.duplicateTitle')}
+                      aria-label={t('plans.duplicateTitle')}
                       className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#5a5a4e] hover:bg-[#e3dfd3] hover:text-[#5b6b54] cursor-pointer"
                     >
                       <Copy className="w-3.5 h-3.5" />
@@ -993,10 +1018,10 @@ export function PlansManagerSection({
                       onClick={() => setConfirmDeleteId(p.id)}
                       title={
                         plans.length <= 1
-                          ? 'يجب بقاء خطة واحدة على الأقل'
-                          : 'حذف الخطة'
+                          ? t('plans.keepOneTitle')
+                          : t('plans.deleteTitle')
                       }
-                      aria-label="حذف الخطة"
+                      aria-label={t('plans.deleteTitle')}
                       className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#6e5b4c] hover:bg-[#faeded] hover:text-[#9c2f2f] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

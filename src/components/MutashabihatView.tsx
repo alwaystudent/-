@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Eye, EyeOff, Plus, Search, Trash2, X } from 'lucide-react';
+import { translateQuranRefText, useI18n } from '../i18n';
 import { MutashabihItem } from '../types/plan';
 
 interface MutashabihatViewProps {
@@ -20,6 +21,7 @@ export function MutashabihatView({
   onAddCustom,
   onRemoveCustom,
 }: MutashabihatViewProps) {
+  const { t, lang } = useI18n();
   const [mode, setMode] = useState<Mode>('study');
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -75,26 +77,26 @@ export function MutashabihatView({
   const handleSubmitCustom = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !verse1Text.trim() || !mnemonic.trim()) {
-      setFormError('يرجى إدخال عنوان الموضع ونص الآية الأولى والضابط الذهني.');
+      setFormError(t('muta.formError'));
       return;
     }
 
     const verses = [
       {
-        reference: verse1Ref.trim() || 'الموضع الأول',
+        reference: verse1Ref.trim() || t('muta.firstSpot'),
         segments: [{ text: verse1Text.trim() }],
       },
     ];
     if (verse2Text.trim()) {
       verses.push({
-        reference: verse2Ref.trim() || 'الموضع الثاني',
+        reference: verse2Ref.trim() || t('muta.secondSpot'),
         segments: [{ text: verse2Text.trim() }],
       });
     }
 
     onAddCustom({
       title: title.trim(),
-      scope: scope.trim() || 'موضع مضاف يدوياً',
+      scope: scope.trim() || t('muta.customScope'),
       surahs: scope
         .split(/[-،,]/)
         .map((s) => s.trim())
@@ -119,12 +121,11 @@ export function MutashabihatView({
       {/* Header & Progress */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-[#5b6b54]">ملحق (1)</p>
           <h1 className="text-2xl font-bold tracking-tight text-[#30332b]">
-            أهم المتشابهات اللفظية وضوابطها
+            {t('nav.mutashabihat.title')}
           </h1>
           <p className="text-sm text-[#5a5a4e] tabular-nums">
-            من سورة غافر إلى سورة الناس · أُتقن {masteredCount} من {items.length} موضعاً
+            {t('nav.mutashabihat.sub')} · {masteredCount} / {items.length}
           </p>
         </div>
 
@@ -140,7 +141,7 @@ export function MutashabihatView({
                   : 'text-[#5a5a4e] hover:text-[#30332b]'
               }`}
             >
-              عرض المراجعة
+              {t('muta.studyMode')}
             </button>
             <button
               type="button"
@@ -151,7 +152,7 @@ export function MutashabihatView({
                   : 'text-[#5a5a4e] hover:text-[#30332b]'
               }`}
             >
-              وضع الاختبار الذاتي
+              {t('muta.quizMode')}
             </button>
           </div>
 
@@ -161,7 +162,7 @@ export function MutashabihatView({
             className="h-9 px-3.5 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#4a5844] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {showAddForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-            <span>{showAddForm ? 'إلغاء الإضافة' : 'إضافة متشابه خاص'}</span>
+            <span>{showAddForm ? t('common.cancel') : t('muta.addCustom')}</span>
           </button>
         </div>
       </div>
@@ -173,79 +174,79 @@ export function MutashabihatView({
           className="bg-[#fffdf8] app-frame-gold rounded-xl p-5 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#30332b]">إضافة موضع متشابه جديد</h2>
+            <h2 className="text-base font-bold text-[#30332b]">{t('muta.addFormTitle')}</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#43453b]">عنوان التشابه *</span>
+              <span className="text-xs font-medium text-[#43453b]">{t('muta.fieldTitle')}</span>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="مثال: فواتح السور أو خاتمة آية"
+                placeholder={t('muta.phTitle')}
                 className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#43453b]">السور / النطاق</span>
+              <span className="text-xs font-medium text-[#43453b]">{t('muta.fieldScope')}</span>
               <input
                 type="text"
                 value={scope}
                 onChange={(e) => setScope(e.target.value)}
-                placeholder="مثال: الزخرف - الدخان"
+                placeholder={t('muta.phScope')}
                 className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#43453b]">مرجع الآية الأولى</span>
+              <span className="text-xs font-medium text-[#43453b]">{t('muta.fieldRef1')}</span>
               <input
                 type="text"
                 value={verse1Ref}
                 onChange={(e) => setVerse1Ref(e.target.value)}
-                placeholder="مثال: غافر (12)"
+                placeholder={t('muta.phRef1')}
                 className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#43453b]">مرجع الآية الثانية</span>
+              <span className="text-xs font-medium text-[#43453b]">{t('muta.fieldRef2')}</span>
               <input
                 type="text"
                 value={verse2Ref}
                 onChange={(e) => setVerse2Ref(e.target.value)}
-                placeholder="مثال: فصلت (18)"
+                placeholder={t('muta.phRef2')}
                 className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#43453b]">نص الآية الأولى *</span>
+              <span className="text-xs font-medium text-[#43453b]">{t('muta.fieldVerse1')}</span>
               <textarea
                 rows={2}
                 value={verse1Text}
                 onChange={(e) => setVerse1Text(e.target.value)}
-                placeholder="اكتب الآية الأولى..."
+                placeholder={t('muta.phVerse1')}
                 className="w-full rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 py-2 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[#43453b]">نص الآية الثانية</span>
+              <span className="text-xs font-medium text-[#43453b]">{t('muta.fieldVerse2')}</span>
               <textarea
                 rows={2}
                 value={verse2Text}
                 onChange={(e) => setVerse2Text(e.target.value)}
-                placeholder="اكتب الآية الثانية..."
+                placeholder={t('muta.phVerse2')}
                 className="w-full rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 py-2 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
               />
             </label>
           </div>
 
           <label className="block space-y-1">
-            <span className="text-xs font-medium text-[#43453b]">الضابط الذهني للتمييز *</span>
+            <span className="text-xs font-medium text-[#43453b]">{t('muta.fieldMnemonic')}</span>
             <input
               type="text"
               value={mnemonic}
               onChange={(e) => setMnemonic(e.target.value)}
-              placeholder="كيف تتذكر الفرق بين الموضعين؟"
+              placeholder={t('muta.phMnemonic')}
               className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
             />
           </label>
@@ -258,13 +259,13 @@ export function MutashabihatView({
               onClick={() => setShowAddForm(false)}
               className="px-4 py-2 rounded-lg text-sm font-medium text-[#5f4c3d] hover:bg-[#e3dfd3] cursor-pointer"
             >
-              إلغاء
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="px-4 py-2 rounded-lg text-sm font-semibold bg-[#5b6b54] text-white hover:bg-[#4a5844] cursor-pointer"
             >
-              حفظ المتشابه
+              {t('muta.saveBtn')}
             </button>
           </div>
         </form>
@@ -273,22 +274,22 @@ export function MutashabihatView({
       {/* Search & Filter Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[#69665a] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#69665a] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ابحث باسم السورة أو لفظ من الآية..."
-            className="w-full h-10 pr-9 pl-3 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-sm text-[#30332b] placeholder:text-[#7d7a6e] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
+            placeholder={t('muta.searchPlaceholder')}
+            className="w-full h-10 ps-9 pe-3 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-sm text-[#30332b] placeholder:text-[#7d7a6e] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
           />
         </div>
 
         <div className="inline-flex items-center p-1 bg-[#dcd9cc] rounded-lg self-start">
           {(
             [
-              { id: 'all', label: `الكل (${items.length})` },
-              { id: 'pending', label: `بحاجة لضبط (${items.length - masteredCount})` },
-              { id: 'mastered', label: `تم ضبطه (${masteredCount})` },
+              { id: 'all', label: t('muta.filterAllCount', { n: items.length }) },
+              { id: 'pending', label: t('muta.filterPendingCount', { n: items.length - masteredCount }) },
+              { id: 'mastered', label: t('muta.filterMasteredCount', { n: masteredCount }) },
             ] as const
           ).map((tab) => (
             <button
@@ -311,7 +312,7 @@ export function MutashabihatView({
       {filtered.length === 0 ? (
         <div className="bg-[#fffdf8] app-frame rounded-xl p-10 text-center space-y-3">
           <p className="text-sm font-medium text-[#3d4036]">
-            لا توجد مواضع متشابهة مطابقة لخيار البحث الحالي.
+            {t('muta.noResults')}
           </p>
           <button
             type="button"
@@ -321,7 +322,7 @@ export function MutashabihatView({
             }}
             className="px-4 py-2 text-sm font-medium text-[#5b6b54] bg-[#ece4d7] rounded-lg hover:bg-[#ddd0bf] cursor-pointer"
           >
-            إظهار الكل
+            {t('muta.showAll')}
           </button>
         </div>
       ) : (
@@ -342,14 +343,14 @@ export function MutashabihatView({
                   <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#e5e2d6]">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-base font-bold text-[#30332b]">{item.title}</h2>
+                        <h2 className="text-base font-bold text-[#30332b]">{translateQuranRefText(lang, item.title)}</h2>
                         {item.isCustom && (
                           <span className="text-[11px] font-medium text-[#704820]">
-                            · إضافة شخصية
+                            {t('muta.personalBadge')}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-[#5c5b4f]">{item.scope}</p>
+                      <p className="text-xs text-[#5c5b4f]">{translateQuranRefText(lang, item.scope)}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -357,7 +358,7 @@ export function MutashabihatView({
                         <button
                           type="button"
                           onClick={() => onRemoveCustom(item.id)}
-                          aria-label="حذف المتشابه"
+                          aria-label={t('muta.deleteAria')}
                           className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[#7d6a5a] hover:text-[#9c2f2f] hover:bg-[#faeded] transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -373,7 +374,7 @@ export function MutashabihatView({
                         }`}
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>{isMastered ? 'تم الضبط' : 'ضبط'}</span>
+                        <span>{isMastered ? t('muta.doneBtn') : t('muta.markBtn')}</span>
                       </button>
                     </div>
                   </div>
@@ -382,8 +383,8 @@ export function MutashabihatView({
                   <div className="space-y-3">
                     {item.verses.map((verse, idx) => (
                       <div key={idx} className="space-y-1">
-                        <p className="text-xs font-semibold text-[#1f3b6e]">{verse.reference}</p>
-                        <p className="font-quran text-xl text-[#30332b] bg-[#f3f0e8] rounded-lg px-4 py-2.5">
+                        <p className="text-xs font-semibold text-[#1f3b6e]">{translateQuranRefText(lang, verse.reference)}</p>
+                        <p dir="rtl" className="font-quran text-xl text-[#30332b] bg-[#f3f0e8] rounded-lg px-4 py-2.5 text-right">
                           {verse.segments.map((seg, sIdx) => {
                             if (seg.highlight && !isRevealed) {
                               return (
@@ -391,7 +392,7 @@ export function MutashabihatView({
                                   key={sIdx}
                                   className="inline-block mx-1 px-3 py-0.5 rounded bg-[#d4cfbf] text-[#695647] text-sm font-sans align-middle"
                                 >
-                                  [ موضع التمييز ]
+                                  {t('muta.hiddenSpot')}
                                 </span>
                               );
                             }
@@ -420,7 +421,7 @@ export function MutashabihatView({
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-[#5b6b54]">
-                          الضابط الذهني للتمييز
+                          {t('muta.mnemonicHeading')}
                         </span>
                         {mode === 'quiz' && (
                           <button
@@ -429,11 +430,11 @@ export function MutashabihatView({
                             className="inline-flex items-center gap-1 text-xs text-[#5c5b4f] hover:text-[#30332b] cursor-pointer"
                           >
                             <EyeOff className="w-3.5 h-3.5" />
-                            <span>إخفاء</span>
+                            <span>{t('muta.hideBtn')}</span>
                           </button>
                         )}
                       </div>
-                      <p className="text-sm text-[#3d4036] leading-relaxed">{item.mnemonic}</p>
+                      <p className="text-sm text-[#3d4036] leading-relaxed">{translateQuranRefText(lang, item.mnemonic)}</p>
                     </div>
                   ) : (
                     <button
@@ -442,7 +443,7 @@ export function MutashabihatView({
                       className="w-full h-10 rounded-lg bg-[#f1e6d8] text-[#603c1b] text-xs font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#e7d8c3] transition-colors cursor-pointer"
                     >
                       <Eye className="w-4 h-4" />
-                      <span>إظهار موضع التمييز والضابط الذهني</span>
+                      <span>{t('muta.revealBtn')}</span>
                     </button>
                   )}
                 </div>

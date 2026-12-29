@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { APP_INFO } from '../config/appInfo';
+import { useI18n } from '../i18n';
 import { ActiveTab } from '../types/plan';
 
 interface SidebarProps {
@@ -40,10 +41,12 @@ export function Sidebar({
   completedDays,
   totalDays,
 }: SidebarProps) {
+  const { t, isRTL } = useI18n();
+
   const mainItems: NavEntry[] = [
-    { id: 'today', label: 'الرئيسية', icon: CalendarCheck },
-    { id: 'mutashabihat', label: 'المتشابهات', icon: BookOpenCheck },
-    { id: 'test', label: 'اختبار التسميع', icon: Mic },
+    { id: 'today', label: t('nav.today'), icon: CalendarCheck },
+    { id: 'mutashabihat', label: t('nav.mutashabihat'), icon: BookOpenCheck },
+    { id: 'test', label: t('nav.test'), icon: Mic },
   ];
 
   const handleSelect = (tab: ActiveTab) => {
@@ -58,16 +61,16 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => handleSelect('today')}
-          className="flex items-center gap-3 min-w-0 text-right cursor-pointer rounded-lg"
+          className="flex items-center gap-3 min-w-0 text-start cursor-pointer rounded-lg"
         >
           <img
             src="/logo.png"
-            alt={APP_INFO.name}
+            alt={t('app.name')}
             className="w-10 h-10 rounded-lg border border-[#dccaa5]/60 object-cover shrink-0 bg-[#5b6b54]"
           />
           <div className="min-w-0">
             <p className="text-base font-bold text-[#faf8f1] truncate leading-tight">
-              {APP_INFO.name}
+              {t('app.name')}
             </p>
             {ownerName.trim() && (
               <p className="text-xs text-[#e3e0d4] truncate mt-0.5">
@@ -80,7 +83,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={onCloseMobile}
-          aria-label="إغلاق القائمة"
+          aria-label={t('common.closeMenu')}
           className="lg:hidden w-10 h-10 rounded-lg inline-flex items-center justify-center text-[#faf8f1] hover:bg-white/15 cursor-pointer shrink-0"
         >
           <X className="w-5 h-5" />
@@ -92,20 +95,22 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => handleSelect('stats')}
-          className="w-full text-right rounded-xl bg-white/10 hover:bg-white/15 border border-[#dccaa5]/35 p-3.5 space-y-2 transition-colors cursor-pointer"
+          className="w-full text-start rounded-xl bg-white/10 hover:bg-white/15 border border-[#dccaa5]/35 p-3.5 space-y-2 transition-colors cursor-pointer"
         >
           <div className="flex items-baseline justify-between gap-2 text-sm">
-            <span className="font-semibold text-[#faf8f1]">الإحصائيات</span>
+            <span className="font-semibold text-[#faf8f1]">{t('nav.stats')}</span>
             <span className="font-bold text-[#f0dfbd] tabular-nums">{planPercent}%</span>
           </div>
           <div className="h-2 w-full bg-white/20 rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#e3cfa6] rounded-full transition-transform duration-300 origin-right"
+              className={`h-full bg-[#e3cfa6] rounded-full transition-transform duration-300 ${
+                isRTL ? 'origin-right' : 'origin-left'
+              }`}
               style={{ transform: `scaleX(${Math.max(0.01, planPercent / 100)})` }}
             />
           </div>
           <p className="text-xs text-[#e7e4d8] tabular-nums">
-            أنجزت {completedDays} من {totalDays} يوماً
+            {t('sidebar.completedOf', { done: completedDays, total: totalDays })}
           </p>
         </button>
       </div>
@@ -113,7 +118,7 @@ export function Sidebar({
       {/* Simplified Navigation */}
       <nav
         className="flex-1 overflow-y-auto px-3 py-5 space-y-2"
-        aria-label="أقسام التطبيق"
+        aria-label={t('nav.sectionsAria')}
       >
         {mainItems.map((item) => {
           const Icon = item.icon;
@@ -146,7 +151,7 @@ export function Sidebar({
             }`}
           >
             <Settings className="w-5 h-5 shrink-0" />
-            <span className="truncate">الإعدادات</span>
+            <span className="truncate">{t('nav.settings')}</span>
           </button>
 
           <button
@@ -159,14 +164,14 @@ export function Sidebar({
             }`}
           >
             <Info className="w-5 h-5 shrink-0" />
-            <span className="truncate">حول التطبيق</span>
+            <span className="truncate">{t('nav.about')}</span>
           </button>
         </div>
       </nav>
 
       {/* Quiet Version Line */}
       <div className="px-4 py-3 border-t border-white/15 text-xs text-[#e0ddd0] tabular-nums">
-        الإصدار {APP_INFO.version}
+        {t('app.version', { version: APP_INFO.version })}
       </div>
     </div>
   );
@@ -174,7 +179,7 @@ export function Sidebar({
   return (
     <>
       {/* Desktop / Tablet-Landscape / TV Persistent Sidebar */}
-      <aside className="hidden lg:block lg:w-[260px] xl:w-[280px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-l border-[#9a7d52]/40 z-30">
+      <aside className="hidden lg:block lg:w-[260px] xl:w-[280px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-e border-[#9a7d52]/40 z-30">
         {sidebarContent}
       </aside>
 
@@ -184,13 +189,13 @@ export function Sidebar({
           className="fixed inset-0 z-50 lg:hidden flex"
           role="dialog"
           aria-modal="true"
-          aria-label="القائمة الجانبية"
+          aria-label={t('nav.sectionsAria')}
         >
           <div
             className="fixed inset-0 bg-[#232920]/70"
             onClick={onCloseMobile}
           />
-          <aside className="relative z-10 w-[290px] max-w-[85vw] h-full shadow-xl border-l border-[#9a7d52]/45">
+          <aside className="relative z-10 w-[290px] max-w-[85vw] h-full shadow-xl border-e border-[#9a7d52]/45">
             {sidebarContent}
           </aside>
         </div>

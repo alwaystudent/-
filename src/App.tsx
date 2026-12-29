@@ -1,7 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Menu, Undo2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Menu, Undo2, X } from 'lucide-react';
 import { FontSizeControl } from './components/FontSizeControl';
 import { InstallAppButton } from './components/InstallAppButton';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PlanSwitcherBar } from './components/PlanSwitcherBar';
@@ -13,6 +14,7 @@ import {
 import { Sidebar } from './components/Sidebar';
 import { TodayView } from './components/TodayView';
 import { APP_INFO } from './config/appInfo';
+import { translatePlanOrScopeTitle, translateUndoLabel, useI18n } from './i18n';
 import { usePlanState } from './hooks/usePlanState';
 import { useSessionReminders } from './hooks/useSessionReminders';
 import { useWakeLock } from './hooks/useWakeLock';
@@ -50,6 +52,7 @@ const StatsView = lazy(() =>
 );
 
 function ViewFallback() {
+  const { t } = useI18n();
   return (
     <div
       role="status"
@@ -57,47 +60,37 @@ function ViewFallback() {
       className="w-full py-12 flex flex-col items-center justify-center gap-2.5 text-[#5c5b4f]"
     >
       <div className="w-6 h-6 rounded-full border-2 border-[#d3cebe] border-t-[#5b6b54] animate-spin" />
-      <span className="text-xs font-medium">جارٍ فتح الصفحة...</span>
+      <span className="text-xs font-medium">{t('app.loadingPage')}</span>
     </div>
   );
 }
 
-const PAGE_META: Record<ActiveTab, { title: string; subtitle: string }> = {
-  today: {
-    title: 'الرئيسية',
-    subtitle: 'المتابعة اليومية وتكرار المحفوظ',
-  },
-  mushaf: {
-    title: 'المصحف الشريف',
-    subtitle: 'مجمع الملك فهد والنص التفاعلي مع التلاوة والتكرار التراكمي',
-  },
-  test: {
-    title: 'اختبار التسميع',
-    subtitle: 'إخفاء وكشف تدريجي من الخطة مع تسجيل مؤقت اختياري',
-  },
-  stats: {
-    title: 'إحصائيات التقدم',
-    subtitle: 'متابعة الإنجاز وسلاسل الالتزام وخريطة الأيام',
-  },
-  schedule: {
-    title: 'جدول الخطة',
-    subtitle: 'استعراض جميع الأيام وتصفية الحالة',
-  },
-  mutashabihat: {
-    title: 'المتشابهات اللفظية',
-    subtitle: 'الضوابط الذهنية ووضع الاختبار الذاتي',
-  },
-  settings: {
-    title: 'الإعدادات',
-    subtitle: 'إدارة الخطط والتكرارات والذاكرة',
-  },
-  about: {
-    title: 'حول التطبيق',
-    subtitle: `المميزات والخصوصية · الإصدار ${APP_INFO.version}`,
-  },
-};
+const VALID_TABS = new Set<ActiveTab>([
+  'today',
+  'mushaf',
+  'test',
+  'stats',
+  'schedule',
+  'mutashabihat',
+  'settings',
+  'about',
+]);
 
 export default function App() {
+  const { t, lang, isRTL } = useI18n();
+  const pageMeta: Record<ActiveTab, { title: string; subtitle: string }> = {
+    today: { title: t('nav.today'), subtitle: t('nav.today.sub') },
+    mushaf: { title: t('nav.mushaf.title'), subtitle: t('nav.mushaf.sub') },
+    test: { title: t('nav.test'), subtitle: t('nav.test.sub') },
+    stats: { title: t('nav.stats.title'), subtitle: t('nav.stats.sub') },
+    schedule: { title: t('nav.schedule.title'), subtitle: t('nav.schedule.sub') },
+    mutashabihat: { title: t('nav.mutashabihat.title'), subtitle: t('nav.mutashabihat.sub') },
+    settings: { title: t('nav.settings'), subtitle: t('nav.settings.sub') },
+    about: {
+      title: t('nav.about'),
+      subtitle: t('nav.about.sub', { version: APP_INFO.version }),
+    },
+  };
   const {
     store,
     activePlan,
@@ -214,18 +207,23 @@ export default function App() {
       suppressNextUndoToastRef.current = false;
       return;
     }
-    showToast(`تم: ${lastUndoAction.label}`, { undoId: lastUndoAction.id, duration: 7000 });
-  }, [lastUndoAction, showToast]);
+    showToast(t('common.done', { label: translateUndoLabel(lang, lastUndoAction.label) }), {
+      undoId: lastUndoAction.id,
+      duration: 7000,
+    });
+  }, [lastUndoAction, showToast, t, lang]);
 
   const handleUndo = useCallback(() => {
     suppressNextUndoToastRef.current = true;
     const undone = undoLastAction();
     if (undone) {
-      showToast(`تم الإلغاء والتراجع عن: ${undone}`, { duration: 3500 });
+      showToast(t('common.undone', { label: translateUndoLabel(lang, undone) }), {
+        duration: 3500,
+      });
     } else {
       suppressNextUndoToastRef.current = false;
     }
-  }, [undoLastAction, showToast]);
+  }, [undoLastAction, showToast, t, lang]);
 
   // Sync browser/Android hardware Back button with in-app navigation history
   useEffect(() => {
@@ -241,7 +239,7 @@ export default function App() {
           setSelectedDay(target.day);
           return nextStack;
         }
-        if (stateTab && stateTab in PAGE_META) {
+        if (stateTab && VALID_TABS.has(stateTab)) {
           setActiveTab(stateTab);
           if (typeof stateDay === 'number') setSelectedDay(stateDay);
         } else {
@@ -339,34 +337,34 @@ export default function App() {
 
   const handleToggleBrowserNotifications = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
-      showToast('المتصفح لا يدعم إشعارات سطح المكتب.');
+      showToast(t('reminder.notifUnsupported'));
       return;
     }
     if (state.settings.browserNotificationsEnabled && Notification.permission === 'granted') {
       updateReminderSettings({ browserNotificationsEnabled: false });
-      showToast('تم إيقاف إشعارات المتصفح.');
+      showToast(t('reminder.notifDisabled'));
       return;
     }
     if (Notification.permission === 'granted') {
       updateReminderSettings({ browserNotificationsEnabled: true });
-      showToast('تم تفعيل إشعارات المتصفح للمواعيد.');
+      showToast(t('reminder.notifEnabled'));
       return;
     }
     if (Notification.permission === 'denied') {
-      showToast('إشعارات المتصفح مرفوضة — يمكنك تفعيلها من إعدادات الموقع.');
+      showToast(t('reminder.notifDenied'));
       return;
     }
     try {
       const result = await Notification.requestPermission();
       if (result === 'granted') {
         updateReminderSettings({ browserNotificationsEnabled: true });
-        showToast('تم تفعيل إشعارات المتصفح بنجاح.');
+        showToast(t('reminder.notifGranted'));
       } else {
         updateReminderSettings({ browserNotificationsEnabled: false });
-        showToast('سيستمر التذكير السلس داخل التطبيق.');
+        showToast(t('reminder.notifFallback'));
       }
     } catch {
-      showToast('سيستمر التذكير السلس داخل التطبيق.');
+      showToast(t('reminder.notifFallback'));
     }
   };
 
@@ -406,10 +404,10 @@ export default function App() {
     setIsExportingActivePdf(true);
     try {
       const { exportOrSharePlanPdf } = await import('./utils/planPdf');
-      const result = await exportOrSharePlanPdf(activePlan, 'download');
+      const result = await exportOrSharePlanPdf(activePlan, 'download', undefined, undefined, lang);
       showToast(result.message);
     } catch {
-      showToast('تعذر إنشاء ملف PDF للخطة. حاول مرة أخرى.');
+      showToast(t('toast.pdfError'));
     } finally {
       setIsExportingActivePdf(false);
     }
@@ -436,12 +434,13 @@ export default function App() {
     navigateTo(id);
   };
 
-  const currentMeta = PAGE_META[activeTab];
+  const currentMeta = pageMeta[activeTab];
   const prevNavEntry = navHistory[navHistory.length - 1];
   const canGoBack = activeTab !== 'today' || navHistory.length > 0;
   const backTargetLabel = prevNavEntry
-    ? PAGE_META[prevNavEntry.tab].title
-    : PAGE_META.today.title;
+    ? pageMeta[prevNavEntry.tab].title
+    : pageMeta.today.title;
+  const BackArrow = isRTL ? ArrowRight : ArrowLeft;
 
   const isMushafTab = activeTab === 'mushaf';
 
@@ -470,7 +469,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              aria-label="فتح القائمة الجانبية"
+              aria-label={t('common.openMenu')}
               className="lg:hidden w-10 h-10 rounded-lg inline-flex items-center justify-center bg-[#edeae0] border border-[#c8c2b0] text-[#2c3828] hover:bg-[#e1dcd0] transition-colors shrink-0 cursor-pointer"
             >
               <Menu className="w-5 h-5" />
@@ -480,24 +479,24 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleGoBack}
-                title={`رجوع إلى ${backTargetLabel}`}
-                aria-label={`رجوع إلى ${backTargetLabel}`}
+                title={t('common.backTo', { target: backTargetLabel })}
+                aria-label={t('common.backTo', { target: backTargetLabel })}
                 className="h-10 px-2.5 sm:px-3.5 rounded-lg inline-flex items-center gap-1.5 bg-[#f6f1e4] border border-[#b9a276] text-[#1f241c] hover:bg-[#ebe2cc] text-xs sm:text-sm font-bold transition-colors shrink-0 cursor-pointer whitespace-nowrap"
               >
-                <ArrowRight className="w-4 h-4 shrink-0" />
-                <span>رجوع</span>
+                <BackArrow className="w-4 h-4 shrink-0" />
+                <span>{t('common.back')}</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => handleNavClick('today')}
-              aria-label={APP_INFO.name}
+              aria-label={t('app.name')}
               className={`${canGoBack ? 'hidden sm:inline-flex' : 'inline-flex'} w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden border border-[#c7b899] bg-[#5b6b54] shrink-0 cursor-pointer hover:brightness-105 transition`}
             >
               <img
                 src="/logo.png"
-                alt={APP_INFO.name}
+                alt={t('app.name')}
                 className="w-full h-full object-cover"
               />
             </button>
@@ -516,12 +515,20 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleUndo}
-                title={lastUndoAction ? `إلغاء وتراجع عن: ${lastUndoAction.label}` : 'تراجع عن آخر إجراء'}
-                aria-label={lastUndoAction ? `تراجع عن ${lastUndoAction.label}` : 'تراجع عن آخر إجراء'}
+                title={
+                  lastUndoAction
+                    ? t('common.undoTooltip', { label: translateUndoLabel(lang, lastUndoAction.label) })
+                    : t('common.undoLast')
+                }
+                aria-label={
+                  lastUndoAction
+                    ? t('common.undoAction', { label: translateUndoLabel(lang, lastUndoAction.label) })
+                    : t('common.undoLast')
+                }
                 className="h-10 px-2.5 sm:px-3 rounded-lg inline-flex items-center gap-1.5 bg-[#fcf4f2] border border-[#c9928b] text-[#8f3228] hover:bg-[#f7e5e2] text-xs sm:text-sm font-bold transition-colors shrink-0 cursor-pointer whitespace-nowrap"
               >
                 <Undo2 className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline">تراجع</span>
+                <span className="hidden sm:inline">{t('common.undo')}</span>
               </button>
             )}
             <ReminderBellControl
@@ -539,7 +546,8 @@ export default function App() {
               onOpenSettings={() => handleNavClick('settings')}
             />
             <FontSizeControl />
-            <InstallAppButton variant="header" label="تثبيت" />
+            <InstallAppButton variant="header" label={t('common.install')} />
+            <LanguageSwitcher />
           </div>
         </header>
 
@@ -737,7 +745,10 @@ export default function App() {
           <footer className="border-t border-[#d2cdbd] bg-[#fffdf8] w-full mb-16 lg:mb-0">
             <div className="w-full px-3 sm:px-5 lg:px-8 xl:px-10 2xl:px-12 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm text-[#464b40]">
               <span className="font-semibold text-[#1f241c]">
-                {state.settings.customPlanTitle.trim() || stats.scopeLabel}
+                {translatePlanOrScopeTitle(
+                  lang,
+                  state.settings.customPlanTitle.trim() || stats.scopeLabel
+                )}
                 {state.settings.ownerName.trim() ? ` · ${state.settings.ownerName.trim()}` : ''}
               </span>
               <div className="flex items-center gap-3">
@@ -746,13 +757,13 @@ export default function App() {
                   onClick={() => handleNavClick('about')}
                   className="text-[#4f5e48] font-bold hover:underline cursor-pointer tabular-nums"
                 >
-                  الإصدار {APP_INFO.version}
+                  {t('app.version', { version: APP_INFO.version })}
                 </button>
                 <span aria-hidden="true">·</span>
                 <span>
                   {state.settings.storageMode === 'session'
-                    ? 'حفظ مؤقت للجلسة'
-                    : 'حفظ تلقائي على الجهاز'}
+                    ? t('app.sessionSaved')
+                    : t('app.autoSaved')}
                 </span>
               </div>
             </div>
@@ -872,7 +883,7 @@ export default function App() {
               addPlan(payload);
               setSelectedDay(1);
               setActiveTab('today');
-              showToast(`تم إنشاء خطة «${payload.customPlanTitle}» وتفعيلها`);
+              showToast(t('toast.planCreated', { title: payload.customPlanTitle }));
             }}
           />
         </Suspense>
@@ -883,7 +894,7 @@ export default function App() {
         onStartSession={handleStartFromReminder}
         onSnooze={(mins) => {
           snoozeReminder(mins);
-          showToast(`تم تأجيل التذكير لمدة ${mins} دقائق.`);
+          showToast(t('reminder.snoozedToast', { mins }));
         }}
         onDismiss={dismissReminder}
       />
@@ -902,13 +913,13 @@ export default function App() {
               className="min-h-[36px] px-3 rounded-lg bg-[#fffdf8] text-[#8f3228] hover:bg-[#fcf2f0] border border-[#d9b2ad] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
             >
               <Undo2 className="w-3.5 h-3.5 shrink-0" />
-              <span>إلغاء</span>
+              <span>{t('common.cancel')}</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => setAppToast(null)}
-            aria-label="إغلاق الإشعار"
+            aria-label={t('common.closeNotice')}
             className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#e0ddd1] hover:bg-white/15 shrink-0 cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />

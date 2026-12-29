@@ -8,6 +8,7 @@ import {
   Download,
   FileDown,
   HardDrive,
+  Languages,
   Layers,
   Loader2,
   Pencil,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { PLAN_DAYS } from '../data/planData';
 import type { PlanScopeConfig } from '../data/quranIndex';
+import { getLocaleForLang, translateSessionTitle, useI18n, type TranslationKey } from '../i18n';
 import {
   AppState,
   DayPlan,
@@ -34,6 +36,7 @@ import {
 import { getTodayISO } from '../utils/dateUtils';
 import { exportOrSharePlanPdf } from '../utils/planPdf';
 import { getDaySessionDetail } from '../utils/sessionSchedule';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { PlanSummaryItem, PlansManagerSection } from './PlansManagerSection';
 import { ScopeBuilderSection } from './ScopeBuilderSection';
 import { SessionScheduleEditor } from './SessionScheduleEditor';
@@ -101,25 +104,29 @@ interface ControlPanelViewProps {
 
 const TARGET_FIELDS: {
   key: keyof RepetitionTargets;
-  label: string;
-  hint: string;
+  labelKey: TranslationKey;
+  hintKey: TranslationKey;
   min: number;
   max: number;
 }[] = [
-  { key: 'repeat', label: 'تكرار الجديد غيباً', hint: 'الافتراضي 20', min: 1, max: 100 },
-  { key: 'yesterday', label: 'مراجعة الأمس القريب', hint: 'سرد الفجر', min: 0, max: 30 },
-  { key: 'listen', label: 'الاستماع', hint: 'لكل ورد جديد', min: 0, max: 10 },
-  { key: 'tafsir', label: 'التفسير', hint: 'قراءة المعاني', min: 0, max: 10 },
-  { key: 'record', label: 'التسجيل الغيبي', hint: 'للتحقق الذاتي', min: 0, max: 15 },
-  { key: 'far', label: 'المراجعة البعيدة', hint: 'للموعد الثاني', min: 0, max: 10 },
-  { key: 'nearLink', label: 'الربط القريب', hint: 'السرد التراكمي', min: 0, max: 10 },
+  { key: 'repeat', labelKey: 'target.repeat', hintKey: 'target.repeatHint', min: 1, max: 100 },
+  { key: 'yesterday', labelKey: 'target.yesterday', hintKey: 'target.yesterdayHint', min: 0, max: 30 },
+  { key: 'listen', labelKey: 'target.listen', hintKey: 'target.listenHint', min: 0, max: 10 },
+  { key: 'tafsir', labelKey: 'target.tafsir', hintKey: 'target.tafsirHint', min: 0, max: 10 },
+  { key: 'record', labelKey: 'target.record', hintKey: 'target.recordHint', min: 0, max: 15 },
+  { key: 'far', labelKey: 'target.far', hintKey: 'target.farHint', min: 0, max: 10 },
+  { key: 'nearLink', labelKey: 'target.nearLink', hintKey: 'target.nearLinkHint', min: 0, max: 10 },
 ];
 
-const SETTINGS_TABS: { id: SettingsTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'current', label: 'الخطة الحالية', icon: BookOpen },
-  { id: 'schedule', label: 'المواعيد والتكرار', icon: Clock },
-  { id: 'plans', label: 'إدارة الخطط', icon: Layers },
-  { id: 'data', label: 'البيانات والذاكرة', icon: HardDrive },
+const SETTINGS_TABS: {
+  id: SettingsTab;
+  labelKey: TranslationKey;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'current', labelKey: 'ctrl.tab.targets', icon: BookOpen },
+  { id: 'schedule', labelKey: 'ctrl.tab.sessions', icon: Clock },
+  { id: 'plans', labelKey: 'ctrl.tab.plans', icon: Layers },
+  { id: 'data', labelKey: 'ctrl.tab.storage', icon: HardDrive },
 ];
 
 export function ControlPanelView({
@@ -160,6 +167,7 @@ export function ControlPanelView({
   onOpenShare,
   onOpenSharePlan,
 }: ControlPanelViewProps) {
+  const { t, lang } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
@@ -224,7 +232,7 @@ export function ControlPanelView({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showNotice('تم تنزيل نسخة احتياطية لجميع خططك.');
+    showNotice(t('ctrl.exportedNotice'));
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -234,9 +242,9 @@ export function ControlPanelView({
     reader.onload = () => {
       const ok = onImportState(String(reader.result ?? ''));
       if (ok) {
-        showNotice('تم استيراد البيانات بنجاح.');
+        showNotice(t('ctrl.importedNotice'));
       } else {
-        showNotice('تعذر قراءة الملف. تأكد أنه ملف JSON صالح.', 'err');
+        showNotice(t('ctrl.importError'), 'err');
       }
       if (fileInputRef.current) fileInputRef.current.value = '';
     };
@@ -244,12 +252,12 @@ export function ControlPanelView({
   };
 
   const formatBytes = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} بايت`;
-    return `${(bytes / 1024).toFixed(1)} كيلوبايت`;
+    if (bytes < 1024) return t('ctrl.bytesUnit', { n: bytes });
+    return t('ctrl.kbUnit', { n: (bytes / 1024).toFixed(1) });
   };
 
   const formattedTime = lastSavedAt
-    ? new Intl.DateTimeFormat('ar-SA-u-nu-latn', {
+    ? new Intl.DateTimeFormat(getLocaleForLang(lang), {
         hour: '2-digit',
         minute: '2-digit',
       }).format(new Date(lastSavedAt))
@@ -259,8 +267,8 @@ export function ControlPanelView({
     onManualSaveNow();
     showNotice(
       state.settings.storageMode === 'session'
-        ? 'تم حفظ الإعدادات والتقدم في ذاكرة الجلسة.'
-        : 'تم حفظ جميع الإعدادات والتقدم بنجاح.'
+        ? t('ctrl.savedSessionNotice')
+        : t('ctrl.savedLocalNotice')
     );
   };
 
@@ -270,10 +278,10 @@ export function ControlPanelView({
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3.5 border-b border-[#d2cdbd]">
         <div className="space-y-0.5 min-w-0">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#30332b]">
-            الإعدادات
+            {t('nav.settings')}
           </h1>
           <p className="text-xs sm:text-sm text-[#5c5b4f]">
-            نظّم خطتك ومواعيدك وتكراراتك وبياناتك من مكان واحد بوضوح.
+            {t('nav.settings.sub')}
           </p>
         </div>
 
@@ -286,10 +294,10 @@ export function ControlPanelView({
               if (!target || isExportingPdf) return;
               setIsExportingPdf(true);
               try {
-                const res = await exportOrSharePlanPdf(target, 'download');
+                const res = await exportOrSharePlanPdf(target, 'download', undefined, undefined, lang);
                 showNotice(res.message);
               } catch {
-                showNotice('تعذر إنشاء ملف PDF للخطة.', 'err');
+                showNotice(t('ctrl.pdfError'), 'err');
               } finally {
                 setIsExportingPdf(false);
               }
@@ -310,7 +318,7 @@ export function ControlPanelView({
             className="h-8 px-3 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#4a5844] transition-colors cursor-pointer"
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span>مشاركة</span>
+            <span>{t('common.share')}</span>
           </button>
         </div>
       </header>
@@ -330,9 +338,18 @@ export function ControlPanelView({
         </div>
       )}
 
+      {/* Language Selector Card */}
+      <section className="bg-[#fffdf8] app-frame-gold rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-2 text-[#2c3828]">
+          <Languages className="w-4 h-4 text-[#7a6544] shrink-0" />
+          <h2 className="text-sm font-bold">{t('lang.choose')}</h2>
+        </div>
+        <LanguageSwitcher variant="inline" />
+      </section>
+
       {/* Clean 4-Category Navigation Tabs */}
       <nav
-        aria-label="أقسام الإعدادات"
+        aria-label={t('nav.settings')}
         className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#e7e4da] border border-[#d6d1c2]"
       >
         {SETTINGS_TABS.map((tab) => {
@@ -351,7 +368,7 @@ export function ControlPanelView({
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{tab.label}</span>
+              <span className="truncate">{t(tab.labelKey)}</span>
               {tab.id === 'plans' && (
                 <span className="text-[10px] opacity-70 tabular-nums">
                   ({plansSummaries.length})
@@ -368,32 +385,32 @@ export function ControlPanelView({
           {/* Basic Info */}
           <section className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-4">
             <h2 className="text-sm font-bold text-[#30332b] pb-2 border-b border-[#e8e5da]">
-              البيانات الأساسية
+              {t('ctrl.basicInfo')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-[#44473d]">اسم الخطة</span>
+                <span className="text-xs font-semibold text-[#44473d]">{t('ctrl.planTitle')}</span>
                 <input
                   type="text"
                   value={state.settings.customPlanTitle}
                   onChange={(e) =>
                     onUpdateOwnerInfo(state.settings.ownerName, e.target.value)
                   }
-                  placeholder="خطة تثبيت وإتقان القرآن"
+                  placeholder={t('ctrl.planNamePh')}
                   className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs sm:text-sm text-[#30332b] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-[#44473d]">صاحب الخطة</span>
+                <span className="text-xs font-semibold text-[#44473d]">{t('ctrl.ownerName')}</span>
                 <input
                   type="text"
                   value={state.settings.ownerName}
                   onChange={(e) =>
                     onUpdateOwnerInfo(e.target.value, state.settings.customPlanTitle)
                   }
-                  placeholder="الاسم (اختياري)"
+                  placeholder={t('ctrl.ownerPh')}
                   className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs sm:text-sm text-[#30332b] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                 />
               </label>
@@ -405,7 +422,7 @@ export function ControlPanelView({
                     className="text-xs font-semibold text-[#44473d] inline-flex items-center gap-1"
                   >
                     <Calendar className="w-3.5 h-3.5 text-[#5b6b54]" />
-                    <span>تاريخ البداية</span>
+                    <span>{t('ctrl.startDate')}</span>
                   </label>
                   {state.startDate && (
                     <button
@@ -413,7 +430,7 @@ export function ControlPanelView({
                       onClick={() => onSetStartDate('')}
                       className="text-[11px] text-[#787568] hover:text-[#30332b] cursor-pointer"
                     >
-                      مسح
+                      {t('ctrl.clearDate')}
                     </button>
                   )}
                 </div>
@@ -430,7 +447,7 @@ export function ControlPanelView({
                     onClick={() => onSetStartDate(getTodayISO())}
                     className="h-9 px-2.5 rounded-lg bg-[#ebe7dd] text-[#5b6b54] text-[11px] font-semibold whitespace-nowrap hover:bg-[#e0dcd0] cursor-pointer"
                   >
-                    اليوم
+                    {t('sessEd.today')}
                   </button>
                 </div>
               </div>
@@ -449,13 +466,13 @@ export function ControlPanelView({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <h2 className="text-sm font-bold text-[#30332b] truncate">
-                  تخصيص آيات يوم محدد
+                  {t('ctrl.overrideTitle')}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowDayOverride((v) => !v)}
-                  title={showDayOverride ? 'إخفاء التخصيص' : 'تخصيص يوم محدد'}
-                  aria-label="تخصيص آيات يوم محدد"
+                  title={showDayOverride ? t('ctrl.overrideHide') : t('ctrl.overrideTitle')}
+                  aria-label={t('ctrl.overrideTitle')}
                   aria-expanded={showDayOverride}
                   className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                     showDayOverride
@@ -467,7 +484,9 @@ export function ControlPanelView({
                 </button>
               </div>
               <span className="text-[11px] text-[#6a685b] tabular-nums shrink-0">
-                {overriddenCount > 0 ? `${overriddenCount} يوم معدّل` : 'اختياري'}
+                {overriddenCount > 0
+                  ? t('ctrl.overrideCount', { n: overriddenCount })
+                  : t('ctrl.overrideOptional')}
               </span>
             </div>
 
@@ -475,7 +494,7 @@ export function ControlPanelView({
               <div className="space-y-4 pt-3 border-t border-[#e8e5da]">
                 <div className="flex flex-wrap items-end gap-3">
                   <label className="block space-y-1 flex-1 min-w-[160px]">
-                    <span className="text-xs font-semibold text-[#44473d]">اليوم</span>
+                    <span className="text-xs font-semibold text-[#44473d]">{t('common.day')}</span>
                     <select
                       value={editingDay}
                       onChange={(e) => setEditingDay(Number(e.target.value))}
@@ -483,15 +502,15 @@ export function ControlPanelView({
                     >
                       {effectivePlanDays.map((d) => (
                         <option key={d.day} value={d.day}>
-                          اليوم {d.day} (ص {d.pageRange})
-                          {state.dayOverrides[d.day] ? ' — معدّل' : ''}
+                          {t('common.day')} {d.day} ({t('common.pageAbbr')} {d.pageRange})
+                          {state.dayOverrides[d.day] ? t('ctrl.overrideModified') : ''}
                         </option>
                       ))}
                     </select>
                   </label>
 
                   <label className="block space-y-1 w-36">
-                    <span className="text-xs font-semibold text-[#44473d]">الصفحات</span>
+                    <span className="text-xs font-semibold text-[#44473d]">{t('ctrl.overridePages')}</span>
                     <input
                       type="text"
                       value={currentDayPlan.pageRange}
@@ -512,11 +531,11 @@ export function ControlPanelView({
                         type="button"
                         onClick={() => {
                           onResetDayOverride(editingDay);
-                          showNotice(`تمت استعادة اليوم ${editingDay}.`);
+                          showNotice(t('ctrl.dayRestoredNotice', { day: editingDay }));
                         }}
                         className="text-xs font-medium text-[#7a6544] hover:underline cursor-pointer"
                       >
-                        إرجاع اليوم
+                        {t('ctrl.restoreDay')}
                       </button>
                     )}
                     {overriddenCount > 0 && (
@@ -524,11 +543,11 @@ export function ControlPanelView({
                         type="button"
                         onClick={() => {
                           onResetAllDayOverrides();
-                          showNotice('تمت استعادة جميع الأيام للأصل.');
+                          showNotice(t('ctrl.allDaysRestoredNotice'));
                         }}
                         className="text-xs font-medium text-[#9c2f2f] hover:underline cursor-pointer"
                       >
-                        إرجاع الكل
+                        {t('ctrl.restoreAll')}
                       </button>
                     )}
                   </div>
@@ -542,9 +561,11 @@ export function ControlPanelView({
                         key={key}
                         className="rounded-lg bg-[#f8f6f0] border border-[#e2ded1] p-3 space-y-2.5"
                       >
-                        <h3 className="text-xs font-bold text-[#5b6b54]">{cfg.title}</h3>
+                        <h3 className="text-xs font-bold text-[#5b6b54]">
+                          {translateSessionTitle(lang, key, cfg.title)}
+                        </h3>
                         <label className="block space-y-1">
-                          <span className="text-[11px] text-[#5c5b4f]">المقدار الجديد</span>
+                          <span className="text-[11px] text-[#5c5b4f]">{t('ctrl.newPortion')}</span>
                           <input
                             type="text"
                             value={detail.newText}
@@ -557,7 +578,7 @@ export function ControlPanelView({
 
                         {key === 'fajr' && (
                           <label className="block space-y-1">
-                            <span className="text-[11px] text-[#5c5b4f]">مراجعة الأمس القريب</span>
+                            <span className="text-[11px] text-[#5c5b4f]">{t('target.yesterday')}</span>
                             <input
                               type="text"
                               value={detail.yesterdayText ?? ''}
@@ -572,7 +593,7 @@ export function ControlPanelView({
                         {key === 'dhuhr' && (
                           <div className="grid grid-cols-3 gap-1.5">
                             <label className="col-span-2 block space-y-1">
-                              <span className="text-[11px] text-[#5c5b4f]">البعيد</span>
+                              <span className="text-[11px] text-[#5c5b4f]">{t('target.farShort')}</span>
                               <input
                                 type="text"
                                 value={detail.farText ?? ''}
@@ -583,7 +604,7 @@ export function ControlPanelView({
                               />
                             </label>
                             <label className="block space-y-1">
-                              <span className="text-[11px] text-[#5c5b4f]">صفحاتها</span>
+                              <span className="text-[11px] text-[#5c5b4f]">{t('ctrl.farPages')}</span>
                               <input
                                 type="text"
                                 value={detail.farPages ?? ''}
@@ -598,7 +619,7 @@ export function ControlPanelView({
 
                         {key === 'isha' && (
                           <label className="block space-y-1">
-                            <span className="text-[11px] text-[#5c5b4f]">الربط القريب</span>
+                            <span className="text-[11px] text-[#5c5b4f]">{t('target.nearLink')}</span>
                             <input
                               type="text"
                               value={detail.nearLinkText ?? ''}
@@ -632,17 +653,17 @@ export function ControlPanelView({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-bold text-[#30332b]">
-                    الجلسات والمواعيد والتذكير
+                    {t('ctrl.sessionsTitle')}
                   </h2>
                   <button
                     type="button"
                     onClick={() => setShowSessionsEditor((v) => !v)}
                     title={
                       showSessionsEditor
-                        ? 'إخفاء الجلسات والمواعيد'
-                        : 'تعديل الجلسات والمواعيد والتذكير'
+                        ? t('ctrl.sessionsHide')
+                        : t('ctrl.sessionsEdit')
                     }
-                    aria-label="تعديل الجلسات والمواعيد والتذكير"
+                    aria-label={t('ctrl.sessionsEdit')}
                     aria-expanded={showSessionsEditor}
                     className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                       showSessionsEditor
@@ -654,7 +675,10 @@ export function ControlPanelView({
                   </button>
                 </div>
                 <p className="text-xs text-[#636156] mt-0.5 tabular-nums">
-                  {sessionEntries.length} جلسات · {activeRemindersCount} تذكير مفعّل
+                  {t('ctrl.sessionsSummary', {
+                    sessions: sessionEntries.length,
+                    reminders: activeRemindersCount,
+                  })}
                 </p>
               </div>
 
@@ -663,12 +687,12 @@ export function ControlPanelView({
                   type="button"
                   onClick={() => {
                     onResetSessions();
-                    showNotice('تمت استعادة الجلسات الافتراضية.');
+                    showNotice(t('ctrl.sessionsRestored'));
                   }}
                   className="text-xs font-medium text-[#5c5b4f] hover:text-[#5b6b54] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>استعادة الأصل</span>
+                  <span>{t('ctrl.restoreOrigin')}</span>
                 </button>
               )}
             </div>
@@ -692,7 +716,11 @@ export function ControlPanelView({
                     ) : (
                       <VolumeX className="w-3.5 h-3.5" />
                     )}
-                    <span>النغمة: {soundOn ? 'مفعّلة' : 'صامت'}</span>
+                    <span>
+                      {t('ctrl.chimeState', {
+                        state: soundOn ? t('mushaf.on') : t('mushaf.off'),
+                      })}
+                    </span>
                   </button>
 
                   {typeof window !== 'undefined' && 'Notification' in window && (
@@ -707,12 +735,14 @@ export function ControlPanelView({
                     >
                       <BellRing className="w-3.5 h-3.5" />
                       <span>
-                        الإشعارات:{' '}
-                        {Notification.permission === 'denied'
-                          ? 'مرفوضة'
-                          : browserNotifOn && Notification.permission === 'granted'
-                            ? 'مفعّلة'
-                            : 'معطّلة'}
+                        {t('ctrl.notifState', {
+                          state:
+                            Notification.permission === 'denied'
+                              ? t('mushaf.off')
+                              : browserNotifOn && Notification.permission === 'granted'
+                                ? t('mushaf.on')
+                                : t('mushaf.off'),
+                        })}
                       </span>
                     </button>
                   )}
@@ -720,10 +750,10 @@ export function ControlPanelView({
                   <button
                     type="button"
                     onClick={onTestReminder}
-                    className="h-8 px-3 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer mr-auto"
+                    className="h-8 px-3 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer ms-auto"
                   >
                     <BellRing className="w-3.5 h-3.5" />
-                    <span>تجربة التذكير</span>
+                    <span>{t('ctrl.testReminder')}</span>
                   </button>
                 </div>
 
@@ -732,11 +762,11 @@ export function ControlPanelView({
                   onUpdateSession={onUpdateSessionConfig}
                   onAddSession={() => {
                     onAddSession();
-                    showNotice('تمت إضافة جلسة جديدة.');
+                    showNotice(t('ctrl.sessionAdded'));
                   }}
                   onRemoveSession={(key) => {
                     onRemoveSession(key);
-                    showNotice('تم حذف الجلسة.');
+                    showNotice(t('ctrl.sessionRemoved'));
                   }}
                 />
               </div>
@@ -747,51 +777,55 @@ export function ControlPanelView({
           <section className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e8e5da]">
               <h2 className="text-sm font-bold text-[#30332b]">
-                أعداد التكرار والمهام اليومية
+                {t('ctrl.targetsTitle')}
               </h2>
               <button
                 type="button"
                 onClick={() => {
                   onResetTargets();
-                  showNotice('تمت استعادة التكرارات الافتراضية.');
+                  showNotice(t('ctrl.targetsRestored'));
                 }}
                 className="text-xs font-medium text-[#5c5b4f] hover:text-[#5b6b54] inline-flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>الافتراضي</span>
+                <span>{t('ctrl.defaultBtn')}</span>
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {TARGET_FIELDS.map((field) => (
-                <div
-                  key={field.key}
-                  className="rounded-lg bg-[#f8f6f0] border border-[#e5e2d6] px-3 py-2 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#30332b] truncate">{field.label}</p>
-                    <p className="text-[11px] text-[#6d6a5d] truncate">{field.hint}</p>
+              {TARGET_FIELDS.map((field) => {
+                const label = t(field.labelKey);
+                const hint = t(field.hintKey);
+                return (
+                  <div
+                    key={field.key}
+                    className="rounded-lg bg-[#f8f6f0] border border-[#e5e2d6] px-3 py-2 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#30332b] truncate">{label}</p>
+                      <p className="text-[11px] text-[#6d6a5d] truncate">{hint}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <input
+                        type="number"
+                        min={field.min}
+                        max={field.max}
+                        aria-label={label}
+                        value={state.settings.targets[field.key]}
+                        onChange={(e) => {
+                          const v = Math.max(
+                            field.min,
+                            Math.min(field.max, Math.round(Number(e.target.value) || field.min))
+                          );
+                          onUpdateTargets({ [field.key]: v });
+                        }}
+                        className="w-16 h-8 rounded-md border border-[#c5c0ae] bg-[#fffdf8] px-2 text-center text-xs font-bold tabular-nums text-[#5b6b54] focus:border-[#5b6b54] focus:outline-none"
+                      />
+                      <span className="text-[11px] text-[#6e6b5e]">{t('target.timesUnit')}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <input
-                      type="number"
-                      min={field.min}
-                      max={field.max}
-                      aria-label={field.label}
-                      value={state.settings.targets[field.key]}
-                      onChange={(e) => {
-                        const v = Math.max(
-                          field.min,
-                          Math.min(field.max, Math.round(Number(e.target.value) || field.min))
-                        );
-                        onUpdateTargets({ [field.key]: v });
-                      }}
-                      className="w-16 h-8 rounded-md border border-[#c5c0ae] bg-[#fffdf8] px-2 text-center text-xs font-bold tabular-nums text-[#5b6b54] focus:border-[#5b6b54] focus:outline-none"
-                    />
-                    <span className="text-[11px] text-[#6e6b5e]">مرة</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>
@@ -822,9 +856,9 @@ export function ControlPanelView({
           {/* Storage Mode */}
           <section className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-3.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[#e8e5da]">
-              <h2 className="text-sm font-bold text-[#30332b]">مكان حفظ البيانات</h2>
+              <h2 className="text-sm font-bold text-[#30332b]">{t('ctrl.storageTitle')}</h2>
               <span className="text-[11px] text-[#666457] tabular-nums">
-                المساحة: {formatBytes(storageBytes)}
+                {t('ctrl.spaceLabel', { size: formatBytes(storageBytes) })}
               </span>
             </div>
 
@@ -833,9 +867,9 @@ export function ControlPanelView({
                 type="button"
                 onClick={() => {
                   onSetStorageMode('local');
-                  showNotice('تم التفعيل: الحفظ الدائم على جهازك.');
+                  showNotice(t('ctrl.storageLocalNotice'));
                 }}
-                className={`text-right p-3.5 rounded-xl border transition-colors cursor-pointer space-y-1 ${
+                className={`text-start p-3.5 rounded-xl border transition-colors cursor-pointer space-y-1 ${
                   state.settings.storageMode === 'local'
                     ? 'border-[#5b6b54] bg-[#eef2eb]'
                     : 'border-[#d2cdbd] bg-[#f8f6f0] hover:bg-[#f0ede4]'
@@ -843,14 +877,14 @@ export function ControlPanelView({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#30332b]">
-                    حفظ دائم على الجهاز (موصى به)
+                    {t('ctrl.storageLocalRec')}
                   </span>
                   {state.settings.storageMode === 'local' && (
                     <Check className="w-3.5 h-3.5 text-[#5b6b54] shrink-0" />
                   )}
                 </div>
                 <p className="text-[11px] text-[#5c5b4f]">
-                  تبقى خططك وتقدمك محفوظة حتى بعد إغلاق المتصفح.
+                  {t('ctrl.storageLocalDesc')}
                 </p>
               </button>
 
@@ -858,9 +892,9 @@ export function ControlPanelView({
                 type="button"
                 onClick={() => {
                   onSetStorageMode('session');
-                  showNotice('تم التفعيل: الحفظ المؤقت للجلسة الحالية.');
+                  showNotice(t('ctrl.storageSessionNotice'));
                 }}
-                className={`text-right p-3.5 rounded-xl border transition-colors cursor-pointer space-y-1 ${
+                className={`text-start p-3.5 rounded-xl border transition-colors cursor-pointer space-y-1 ${
                   state.settings.storageMode === 'session'
                     ? 'border-[#8d7550] bg-[#f5efe4]'
                     : 'border-[#d2cdbd] bg-[#f8f6f0] hover:bg-[#f0ede4]'
@@ -868,14 +902,14 @@ export function ControlPanelView({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#30332b]">
-                    حفظ مؤقت للجلسة فقط
+                    {t('ctrl.storageSessionOnly')}
                   </span>
                   {state.settings.storageMode === 'session' && (
                     <Check className="w-3.5 h-3.5 text-[#7a6544] shrink-0" />
                   )}
                 </div>
                 <p className="text-[11px] text-[#5c5b4f]">
-                  يُمحى التقدم تلقائياً عند إغلاق هذه النافذة.
+                  {t('ctrl.storageSessionDesc')}
                 </p>
               </button>
             </div>
@@ -884,7 +918,7 @@ export function ControlPanelView({
           {/* Backup & Restore */}
           <section className="bg-[#fffdf8] app-frame-subtle rounded-xl p-4 sm:p-5 space-y-3">
             <h2 className="text-sm font-bold text-[#30332b] pb-2 border-b border-[#e8e5da]">
-              النسخ الاحتياطي
+              {t('ctrl.backupTitle')}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -893,7 +927,7 @@ export function ControlPanelView({
                 className="h-9 px-3.5 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#4a5844] cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>تصدير نسخة (JSON)</span>
+                <span>{t('ctrl.exportJson')}</span>
               </button>
 
               <button
@@ -902,7 +936,7 @@ export function ControlPanelView({
                 className="h-9 px-3.5 rounded-lg bg-[#ebe7dd] border border-[#c5c0ae] text-[#373a30] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#e0dcd0] cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>استيراد نسخة</span>
+                <span>{t('ctrl.importJson')}</span>
               </button>
               <input
                 ref={fileInputRef}
@@ -917,7 +951,7 @@ export function ControlPanelView({
           {/* Reset & Delete */}
           <section className="bg-[#fdf9f8] border border-[#e8d5d3] rounded-xl p-4 sm:p-5 space-y-3">
             <h2 className="text-sm font-bold text-[#7a312c] pb-2 border-b border-[#eeddda]">
-              إعادة التعيين والحذف
+              {t('ctrl.dangerTitle')}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -926,7 +960,7 @@ export function ControlPanelView({
                 className="h-9 px-3.5 rounded-lg bg-[#f3ede2] border border-[#e2c89e] text-[#69563a] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#eadcc3] cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>تصفير التقدم فقط</span>
+                <span>{t('ctrl.resetProgress')}</span>
               </button>
 
               <button
@@ -935,7 +969,7 @@ export function ControlPanelView({
                 className="h-9 px-3.5 rounded-lg bg-[#fbf2f2] border border-[#e7c5c5] text-[#9c2f2f] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#f5e0e0] cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>حذف جميع البيانات</span>
+                <span>{t('ctrl.deleteAllBtn')}</span>
               </button>
             </div>
 
@@ -943,8 +977,8 @@ export function ControlPanelView({
               <div className="bg-[#fff7f7] border border-[#e6c3c3] rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs font-medium text-[#7b2323]">
                   {confirmMode === 'progress'
-                    ? 'سيتم مسح الإنجاز والتكرارات فقط مع بقاء أسماء الخطط وإعداداتها.'
-                    : 'سيتم حذف جميع الخطط والإعدادات نهائياً وإعادة ضبط التطبيق.'}
+                    ? t('ctrl.confirmProgress')
+                    : t('ctrl.confirmAll')}
                 </p>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -952,23 +986,23 @@ export function ControlPanelView({
                     onClick={() => setConfirmMode('none')}
                     className="h-8 px-3 rounded-md text-xs font-medium bg-[#fffdf8] border border-[#c5c0ae] text-[#43453b] cursor-pointer"
                   >
-                    إلغاء
+                    {t('common.cancel')}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       if (confirmMode === 'progress') {
                         onResetProgressOnly();
-                        showNotice('تم تصفير سجل التقدم.');
+                        showNotice(t('ctrl.progressResetNotice'));
                       } else {
                         onResetAll();
-                        showNotice('تم حذف جميع البيانات وإعادة الضبط.');
+                        showNotice(t('ctrl.allResetNotice'));
                       }
                       setConfirmMode('none');
                     }}
                     className="h-8 px-3 rounded-md text-xs font-semibold bg-[#9c2f2f] text-white hover:bg-[#822626] cursor-pointer"
                   >
-                    تأكيد
+                    {t('ctrl.confirmBtn')}
                   </button>
                 </div>
               </div>
@@ -981,7 +1015,7 @@ export function ControlPanelView({
       {!(activeTab === 'plans' && managerFormMode !== 'closed') && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#d8d3c4]">
           <span className="text-xs text-[#666457] tabular-nums">
-            {formattedTime ? `آخر حفظ الساعة ${formattedTime}` : 'تُحفظ التغييرات تلقائياً'}
+            {formattedTime ? t('ctrl.lastSaved', { time: formattedTime }) : t('ctrl.autoSaveHint')}
           </span>
           <button
             type="button"
@@ -989,7 +1023,7 @@ export function ControlPanelView({
             className="h-10 px-6 rounded-xl bg-[#5b6b54] hover:bg-[#4a5844] text-white text-sm font-bold inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            <span>حفظ</span>
+            <span>{t('common.save')}</span>
           </button>
         </div>
       )}

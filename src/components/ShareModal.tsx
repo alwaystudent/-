@@ -13,6 +13,13 @@ import {
   Share2,
   X,
 } from 'lucide-react';
+import {
+  getLocaleForLang,
+  translatePlanOrScopeTitle,
+  translateQuranRefText,
+  translateSessionTitle,
+  useI18n,
+} from '../i18n';
 import { DayPlan, SavedPlan } from '../types/plan';
 import {
   canSharePdfFile,
@@ -78,6 +85,7 @@ export function ShareModal({
   currentDayPlan,
   stats,
 }: ShareModalProps) {
+  const { t, lang, isRTL } = useI18n();
   const [scope, setScope] = useState<ShareScope>('overall');
   const [copied, setCopied] = useState(false);
   const [cardNotice, setCardNotice] = useState<{ text: string; tone?: 'ok' | 'err' } | null>(null);
@@ -89,8 +97,11 @@ export function ShareModal({
   const noticeTimerRef = useRef<number | null>(null);
   const genTokenRef = useRef(0);
 
-  const displayTitle = planTitle.trim() || 'خطة تثبيت وإتقان القرآن الكريم';
-  const ownerLine = ownerName.trim() ? `باسم: ${ownerName.trim()}` : '';
+  const displayTitle = translateQuranRefText(lang, translatePlanOrScopeTitle(lang, planTitle));
+  const displayScopeLabel = stats.scopeLabel
+    ? translateQuranRefText(lang, translatePlanOrScopeTitle(lang, stats.scopeLabel))
+    : '';
+  const ownerLine = ownerName.trim() ? t('share.byOwner', { name: ownerName.trim() }) : '';
   const appUrl = typeof window !== 'undefined' ? window.location.href : '';
 
   const showNotice = (text: string, tone: 'ok' | 'err' = 'ok', duration = 4500) => {
@@ -115,13 +126,13 @@ export function ShareModal({
   const preparePdf = async () => {
     const token = ++genTokenRef.current;
     setPdfStatus('generating');
-    setPdfProgress('جارٍ تجهيز الخطة...');
+    setPdfProgress(t('share.preparingDetail'));
     try {
       const result = await generatePlanPdfFile(activePlan, (curr, total) => {
         if (genTokenRef.current === token) {
-          setPdfProgress(`صفحة ${curr} من ${total}...`);
+          setPdfProgress(t('share.pageProgress', { curr, total }));
         }
-      });
+      }, lang);
       if (genTokenRef.current !== token) return;
       const ready: CachedPdf = {
         ...result,
@@ -134,7 +145,7 @@ export function ShareModal({
       if (genTokenRef.current !== token) return;
       setPdfStatus('error');
       setPdfProgress('');
-      showNotice('تعذر إنشاء ملف PDF للخطة. اضغط إعادة المحاولة.', 'err');
+      showNotice(t('share.pdfError'), 'err');
     }
   };
 
@@ -165,42 +176,51 @@ export function ShareModal({
       const sessionLines = Object.entries(activePlan.settings.sessions)
         .filter(([, cfg]) => cfg.enabled)
         .map(([key, cfg]) => {
-          const text =
-            currentDayPlan.sessions[key]?.newText ||
-            (currentDayPlan.pageRange ? `صفحات اليوم (${currentDayPlan.pageRange})` : 'مراجعة وتثبيت');
-          return `• ${cfg.title}: ${text}`;
+          const rawText = currentDayPlan.sessions[key]?.newText;
+          const text = rawText
+            ? translateQuranRefText(lang, rawText)
+            : currentDayPlan.pageRange
+              ? `${t('common.pagesCount', { n: currentDayPlan.pageRange })}`
+              : t('common.review');
+          return `• ${translateSessionTitle(lang, key, cfg.title)}: ${text}`;
         });
       return [
         `${displayTitle}${ownerName.trim() ? ` — ${ownerName.trim()}` : ''}`,
-        `مرفق ملف الخطة بصيغة PDF · إنجاز اليوم ${currentDayPlan.day} (ص ${currentDayPlan.pageRange}):`,
+        t('share.txtTodayHeader', { day: currentDayPlan.day, range: currentDayPlan.pageRange }),
         ...sessionLines,
-        `نسبة التقدم الكلية: ${stats.planPercent}% (${stats.completedDays}/${stats.totalDays} يوماً).`,
-        appUrl ? `\nرابط التطبيق: ${appUrl}` : '',
+        t('share.txtTotalPct', {
+          pct: stats.planPercent,
+          done: stats.completedDays,
+          total: stats.totalDays,
+        }),
+        appUrl ? `\n${t('share.txtAppLink', { url: appUrl })}` : '',
       ]
         .filter(Boolean)
         .join('\n');
     }
     if (scope === 'invite') {
       return [
-        `تطبيق تفاعلي مميز لـ ${displayTitle}${stats.scopeLabel ? ` (${stats.scopeLabel})` : ''}.`,
-        `مرفق جدول الخطة كاملاً بصيغة PDF للمتابعة اليومية والتكرار.`,
-        appUrl ? `\nافتح الخطة التفاعلية: ${appUrl}` : '',
+        t('share.txtInvite1', {
+          title: `${displayTitle}${displayScopeLabel ? ` (${displayScopeLabel})` : ''}`,
+        }),
+        t('share.txtInvite2'),
+        appUrl ? `\n${t('share.txtOpenPlan', { url: appUrl })}` : '',
       ]
         .filter(Boolean)
         .join('\n');
     }
     return [
       `${displayTitle}${ownerName.trim() ? ` — ${ownerName.trim()}` : ''}`,
-      `مرفق ملف الخطة كاملاً بصيغة PDF (${stats.totalDays} يوماً · ${stats.totalPages} صفحة).`,
-      `التقدم الحالي: ${stats.planPercent}%`,
-      `• الأيام المكتملة: ${stats.completedDays} من ${stats.totalDays} يوماً`,
-      `• الصفحات المُثبتة: ${stats.memorizedPages} من ${stats.totalPages} صفحة`,
-      `• المتشابهات المتقنة: ${stats.masteredMutashabihat} من ${stats.totalMutashabihat}`,
-      appUrl ? `\nرابط التطبيق: ${appUrl}` : '',
+      t('share.txtAllHeader', { days: stats.totalDays, pages: stats.totalPages }),
+      t('share.txtCurrPct', { pct: stats.planPercent }),
+      t('share.txtDays', { done: stats.completedDays, total: stats.totalDays }),
+      t('share.txtPages', { done: stats.memorizedPages, total: stats.totalPages }),
+      t('share.txtMuta', { done: stats.masteredMutashabihat, total: stats.totalMutashabihat }),
+      appUrl ? `\n${t('share.txtAppLink', { url: appUrl })}` : '',
     ]
       .filter(Boolean)
       .join('\n');
-  }, [scope, displayTitle, ownerName, activePlan.settings.sessions, currentDayPlan, stats, appUrl]);
+  }, [scope, displayTitle, displayScopeLabel, ownerName, activePlan.settings.sessions, currentDayPlan, stats, appUrl, lang, t]);
 
   if (!isOpen) return null;
 
@@ -212,42 +232,42 @@ export function ShareModal({
   const socialPlatforms = [
     {
       id: 'whatsapp',
-      name: 'واتساب',
+      name: t('share.platform.whatsapp'),
       href: `https://wa.me/?text=${encodedText}`,
       bg: 'bg-[#256b45] hover:bg-[#1e5738] text-white',
       icon: MessageCircle,
     },
     {
       id: 'telegram',
-      name: 'تيليجرام',
+      name: t('share.platform.telegram'),
       href: `https://t.me/share/url?url=${encodedUrl}&text=${encodeURIComponent(textWithoutUrl)}`,
       bg: 'bg-[#1b75a8] hover:bg-[#155f88] text-white',
       icon: Send,
     },
     {
       id: 'x',
-      name: 'إكس (تويتر)',
+      name: t('share.platform.x'),
       href: `https://twitter.com/intent/tweet?text=${encodedText}`,
       bg: 'bg-[#252822] hover:bg-[#151714] text-white',
       icon: Share2,
     },
     {
       id: 'facebook',
-      name: 'فيسبوك',
+      name: t('share.platform.facebook'),
       href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodedText}`,
       bg: 'bg-[#294f94] hover:bg-[#203f77] text-white',
       icon: Share2,
     },
     {
       id: 'linkedin',
-      name: 'لينكدإن',
+      name: t('share.platform.linkedin'),
       href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
       bg: 'bg-[#1f5c87] hover:bg-[#184a6d] text-white',
       icon: Share2,
     },
     {
       id: 'email',
-      name: 'البريد',
+      name: t('share.platform.email'),
       href: `mailto:?subject=${encodedTitle}&body=${encodedText}`,
       bg: 'bg-[#6b5a42] hover:bg-[#574935] text-white',
       icon: Mail,
@@ -267,18 +287,18 @@ export function ShareModal({
       .then(() => {
         showNotice(
           platformLabel
-            ? `تمت مشاركة ملف PDF عبر نافذة المشاركة — اختر ${platformLabel}.`
-            : `تمت مشاركة ملف PDF لخطة «${displayTitle}» بنجاح.`
+            ? t('share.nativeDonePlatform', { platform: platformLabel })
+            : t('share.nativeDone', { title: displayTitle })
         );
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') {
-          showNotice('تم إلغاء نافذة المشاركة.');
+          showNotice(t('share.nativeAborted'));
           return;
         }
         // Fallback: download PDF immediately if native share fails at runtime
         triggerBlobDownload(cachedPdf.blob, cachedPdf.fileName);
-        showNotice('تم تنزيل ملف PDF — يمكنك إرفاقه مباشرة في التطبيق المطلوب.');
+        showNotice(t('share.nativeFallback'));
       })
       .finally(() => {
         setIsSharingNative(false);
@@ -297,9 +317,7 @@ export function ShareModal({
       return;
     }
     triggerBlobDownload(cachedPdf.blob, cachedPdf.fileName);
-    showNotice(
-      `تم تنزيل ملف PDF (${cachedPdf.pageCount} صفحات). اختر موقع التواصل أدناه ثم أرفق الملف المُنزّل.`
-    );
+    showNotice(t('share.desktopDownloaded', { pages: cachedPdf.pageCount }));
   };
 
   const handleDownloadPdf = () => {
@@ -308,7 +326,7 @@ export function ShareModal({
       return;
     }
     triggerBlobDownload(cachedPdf.blob, cachedPdf.fileName);
-    showNotice(`تم تنزيل ملف PDF للخطة بنجاح (${cachedPdf.pageCount} صفحات).`);
+    showNotice(t('share.pdfDownloaded', { pages: cachedPdf.pageCount }));
   };
 
   const handleSocialClick = (
@@ -318,7 +336,7 @@ export function ShareModal({
     if (!cachedPdf) {
       // Allow web link to proceed while preparing PDF, or prompt politely
       if (pdfStatus === 'generating') {
-        showNotice(`تم فتح ${platformName} — سيكتمل تجهيز ملف PDF بعد لحظات للتنزيل.`);
+        showNotice(t('share.socialPreparing', { platform: platformName }));
       }
       return;
     }
@@ -334,11 +352,7 @@ export function ShareModal({
     // On desktop browsers where URL schemes cannot attach local PDFs,
     // immediately download the ready PDF AND let the anchor open the social platform naturally.
     triggerBlobDownload(cachedPdf.blob, cachedPdf.fileName);
-    showNotice(
-      `تم تنزيل ملف PDF وفتح ${platformName} — أرفق الملف المُنزّل داخل المنشور أو المحادثة.`,
-      'ok',
-      6000
-    );
+    showNotice(t('share.socialDownloaded', { platform: platformName }), 'ok', 6000);
   };
 
   const handleCopy = async () => {
@@ -353,7 +367,7 @@ export function ShareModal({
       document.body.removeChild(textarea);
     }
     setCopied(true);
-    showNotice('تم نسخ نص المشاركة بنجاح.');
+    showNotice(t('share.textCopied'));
     window.setTimeout(() => setCopied(false), 2500);
   };
 
@@ -379,12 +393,12 @@ export function ShareModal({
     drawRoundRect(ctx, 84, 84, 912, 912, 28);
     ctx.fill();
 
-    ctx.direction = 'rtl';
+    ctx.direction = isRTL ? 'rtl' : 'ltr';
     ctx.textAlign = 'center';
 
     ctx.fillStyle = '#5b6b54';
     ctx.font = '600 28px "IBM Plex Sans Arabic", sans-serif';
-    ctx.fillText(stats.scopeLabel || 'المصحف كاملاً (الفاتحة ← الناس)', 540, 190);
+    ctx.fillText(displayScopeLabel || t('common.allQuran'), 540, 190);
 
     ctx.fillStyle = '#30332b';
     ctx.font = '700 48px "IBM Plex Sans Arabic", sans-serif';
@@ -402,7 +416,7 @@ export function ShareModal({
 
     ctx.fillStyle = '#5a5a4e';
     ctx.font = '500 28px "IBM Plex Sans Arabic", sans-serif';
-    ctx.fillText('نسبة الإنجاز في خطة التثبيت والإتقان', 540, 575);
+    ctx.fillText(t('share.canvasSubtitle'), 540, 575);
 
     const barX = 160;
     const barY = 615;
@@ -414,15 +428,15 @@ export function ShareModal({
 
     const fillW = Math.max(26, Math.round((stats.planPercent / 100) * barW));
     ctx.fillStyle = '#5b6b54';
-    drawRoundRect(ctx, barX + (barW - fillW), barY, fillW, barH, 13);
+    drawRoundRect(ctx, isRTL ? barX + (barW - fillW) : barX, barY, fillW, barH, 13);
     ctx.fill();
 
     const boxY = 700;
     const boxes = [
-      { label: 'الأيام المكتملة', value: `${stats.completedDays} / ${stats.totalDays}` },
-      { label: 'الصفحات المُثبتة', value: `${stats.memorizedPages} / ${stats.totalPages}` },
+      { label: t('stats.completedDays'), value: `${stats.completedDays} / ${stats.totalDays}` },
+      { label: t('stats.pagesFixed'), value: `${stats.memorizedPages} / ${stats.totalPages}` },
       {
-        label: 'المتشابهات المتقنة',
+        label: t('stats.mutaMastered'),
         value: `${stats.masteredMutashabihat} / ${stats.totalMutashabihat}`,
       },
     ];
@@ -431,7 +445,7 @@ export function ShareModal({
       const gap = 20;
       const totalW = boxW * 3 + gap * 2;
       const startX = (1080 - totalW) / 2;
-      const x = startX + (2 - idx) * (boxW + gap);
+      const x = startX + (isRTL ? 2 - idx : idx) * (boxW + gap);
 
       ctx.fillStyle = '#ebe7dd';
       drawRoundRect(ctx, x, boxY, boxW, 150, 18);
@@ -446,7 +460,7 @@ export function ShareModal({
       ctx.fillText(b.label, x + boxW / 2, boxY + 118);
     });
 
-    const today = new Intl.DateTimeFormat('ar-SA-u-nu-latn', {
+    const today = new Intl.DateTimeFormat(getLocaleForLang(lang), {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -462,7 +476,7 @@ export function ShareModal({
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    showNotice('تم تنزيل بطاقة الإنجاز كصورة PNG جاهزة للنشر.');
+    showNotice(t('share.imageDownloaded'));
   };
 
   return (
@@ -480,16 +494,16 @@ export function ShareModal({
         <div className="px-5 py-4 flex items-start justify-between gap-3 border-b border-[#e5e2d6] bg-[#f9f5ec] shrink-0">
           <div className="min-w-0">
             <h2 id="share-modal-title" className="text-base sm:text-lg font-bold text-[#1f241c] truncate">
-              مشاركة الخطة بصيغة PDF
+              {t('share.title')}
             </h2>
             <p className="text-xs sm:text-sm text-[#464b40] mt-0.5 truncate">
-              {displayTitle} · {stats.totalDays} يوماً · {stats.totalPages} صفحة
+              {displayTitle} · {t('common.daysCount', { n: stats.totalDays })} · {t('common.pagesCount', { n: stats.totalPages })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق نافذة المشاركة"
+            aria-label={t('common.close')}
             className="w-10 h-10 rounded-lg inline-flex items-center justify-center text-[#3f4238] hover:bg-[#e7e1d1] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
@@ -510,19 +524,22 @@ export function ShareModal({
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold text-[#1f241c] truncate">
                   {pdfStatus === 'generating'
-                    ? 'جارٍ تجهيز ملف PDF للخطة...'
+                    ? t('share.preparingPdf')
                     : pdfStatus === 'ready' && cachedPdf
-                      ? 'ملف PDF جاهز للمشاركة'
+                      ? t('share.pdfReady')
                       : pdfStatus === 'error'
-                        ? 'تعذر تجهيز ملف PDF'
-                        : 'تجهيز ملف PDF'}
+                        ? t('toast.pdfError')
+                        : t('share.preparingPdf')}
                 </div>
                 <div className="text-xs text-[#464b40] tabular-nums truncate mt-0.5">
                   {pdfStatus === 'generating'
-                    ? pdfProgress || 'يرجى الانتظار لحظات...'
+                    ? pdfProgress || t('share.waitHint')
                     : pdfStatus === 'ready' && cachedPdf
-                      ? `${cachedPdf.pageCount} صفحات · ${formatPdfSize(cachedPdf.blob.size)}`
-                      : 'اضغط إعادة المحاولة لتجهيز الملف.'}
+                      ? t('share.pdfMeta', {
+                          pages: cachedPdf.pageCount,
+                          size: formatPdfSize(cachedPdf.blob.size),
+                        })
+                      : t('share.retryHint')}
                 </div>
               </div>
               {pdfStatus === 'error' && (
@@ -532,7 +549,7 @@ export function ShareModal({
                   className="h-9 px-3 rounded-lg bg-[#fffdf8] border border-[#b9a276] text-[#1f241c] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[#f2e8d2] cursor-pointer shrink-0"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>إعادة</span>
+                  <span>{t('mushaf.retry')}</span>
                 </button>
               )}
             </div>
@@ -551,10 +568,10 @@ export function ShareModal({
                 )}
                 <span>
                   {pdfStatus === 'generating'
-                    ? 'جارٍ التجهيز...'
+                    ? t('share.preparingPdf')
                     : cachedPdf?.canNativeShareFile
-                      ? 'مشاركة PDF الآن'
-                      : 'تنزيل ومشاركة PDF'}
+                      ? t('share.sharePdf')
+                      : t('share.downloadPdf')}
                 </span>
               </button>
 
@@ -565,7 +582,7 @@ export function ShareModal({
                 className="min-h-[46px] px-4 rounded-lg bg-[#fffdf8] border border-[#b9a276] text-[#1f241c] text-sm font-bold inline-flex items-center justify-center gap-2 hover:bg-[#f2e8d2] disabled:opacity-55 transition-colors cursor-pointer"
               >
                 <FileDown className="w-4 h-4 text-[#4f5e48]" />
-                <span>تنزيل ملف PDF</span>
+                <span>{t('share.downloadPdf')}</span>
               </button>
             </div>
           </div>
@@ -574,12 +591,12 @@ export function ShareModal({
           <div className="space-y-2.5">
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-bold text-[#1f241c]">
-                المشاركة على مواقع التواصل
+                {t('share.socialHeading')}
               </span>
               <span className="text-xs text-[#464b40] leading-relaxed">
                 {cachedPdf?.canNativeShareFile
-                  ? 'اضغط أي منصة لإرسال ملف PDF مرفقاً مباشرة عبر نافذة المشاركة في جهازك.'
-                  : 'عند الضغط على أي منصة يتم تنزيل ملف PDF تلقائياً وفتح المنصة لإرفاقه مباشرة.'}
+                  ? t('share.socialNativeHint')
+                  : t('share.socialDesktopHint')}
               </span>
             </div>
 
@@ -606,22 +623,22 @@ export function ShareModal({
           {/* Accompaniment Text Scope & Optional Preview */}
           <div className="space-y-2.5 pt-2 border-t border-[#e5e2d6]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#3f4238]">الرسالة المرفقة مع الملف</span>
+              <span className="text-xs font-bold text-[#3f4238]">{t('share.msgLabel')}</span>
               <button
                 type="button"
                 onClick={() => setShowTextPreview((v) => !v)}
                 className="text-xs font-semibold text-[#4f5e48] hover:underline cursor-pointer"
               >
-                {showTextPreview ? 'إخفاء النص' : 'معاينة النص'}
+                {showTextPreview ? t('share.hideText') : t('share.previewText')}
               </button>
             </div>
 
             <div className="inline-flex w-full items-center p-1 bg-[#e8e3d6] rounded-lg gap-1">
               {(
                 [
-                  { id: 'overall', label: 'التقدم الكلي' },
-                  { id: 'today', label: `اليوم ${currentDayPlan.day}` },
-                  { id: 'invite', label: 'دعوة للخطة' },
+                  { id: 'overall', label: t('share.scopeAll') },
+                  { id: 'today', label: t('share.scopeDay', { day: currentDayPlan.day }) },
+                  { id: 'invite', label: t('share.scopeInvite') },
                 ] as const
               ).map((opt) => (
                 <button
@@ -654,7 +671,7 @@ export function ShareModal({
               className="min-h-[44px] px-3 rounded-lg bg-[#edeae0] text-[#1f241c] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#ddd7c6] transition-colors cursor-pointer"
             >
               {copied ? <Check className="w-4 h-4 text-[#4f5e48]" /> : <Copy className="w-4 h-4" />}
-              <span>{copied ? 'تم النسخ' : 'نسخ النص'}</span>
+              <span>{copied ? t('common.copied') : t('share.copyText')}</span>
             </button>
 
             <button
@@ -663,7 +680,7 @@ export function ShareModal({
               className="min-h-[44px] px-3 rounded-lg bg-[#dfd2b6] text-[#1f241c] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#d3c29d] transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              <span>بطاقة صورة</span>
+              <span>{t('share.downloadImage')}</span>
             </button>
           </div>
 

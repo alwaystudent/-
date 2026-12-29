@@ -7,6 +7,7 @@ import {
   Plus,
   Share2,
 } from 'lucide-react';
+import { translatePlanOrScopeTitle, translateQuranRefText, useI18n } from '../i18n';
 import { PlanSummaryItem } from './PlansManagerSection';
 import { RepetitionTargets } from '../types/plan';
 
@@ -32,7 +33,11 @@ interface PlanSwitcherBarProps {
   stageSummary?: PlanStageSummaryData;
 }
 
-function shortenPlanTitle(raw: string): string {
+function shortenPlanTitle(raw: string, lang: ReturnType<typeof useI18n>['lang']): string {
+  const translated = translateQuranRefText(lang, translatePlanOrScopeTitle(lang, raw));
+  if (lang !== 'ar') {
+    return translated.length > 32 ? `${translated.slice(0, 31).trim()}…` : translated;
+  }
   let t = raw.trim();
   t = t
     .replace(/^خطة\s+تثبيت\s+وإتقان\s+القرآن\s+الكريم$/g, 'كامل القرآن')
@@ -63,7 +68,8 @@ export function PlanSwitcherBar({
   isExportingPdf = false,
   stageSummary,
 }: PlanSwitcherBarProps) {
-  const shortScope = stageSummary ? shortenPlanTitle(stageSummary.scopeLabel) : '';
+  const { t, lang } = useI18n();
+  const shortScope = stageSummary ? shortenPlanTitle(stageSummary.scopeLabel, lang) : '';
   const isDone = stageSummary
     ? stageSummary.totalDays > 0 && stageSummary.completedDays >= stageSummary.totalDays
     : false;
@@ -75,76 +81,84 @@ export function PlanSwitcherBar({
         className="absolute top-0 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1.5 px-5 py-1.5 rounded-full bg-[#f6f1e4] border-2 border-[#4f5e48] text-[#1f241c] text-base sm:text-lg font-bold shadow-sm whitespace-nowrap cursor-pointer"
       >
         <Layers className="w-5 h-5 shrink-0" />
-        <span>اختر الخطة</span>
+        <span>{t('switcher.label')}</span>
       </label>
 
       <div className="bg-[#f9f5ec] border-2 border-[#bdb39c] border-t-[3px] border-t-[#4f5e48] shadow-[0_2px_10px_-2px_rgba(47,56,43,0.08)] rounded-xl px-3 sm:px-4 pt-8 pb-3.5 sm:pb-4 flex flex-col gap-2.5 w-full min-w-0">
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full min-w-0">
           <div className="relative flex-1 min-w-[160px]">
-          <select
-            id="active-plan-select"
-            aria-label="اختر الخطة الفعّالة"
-            value={activePlanId}
-            onChange={(e) => onSelectPlan(e.target.value)}
-            className="w-full h-11 pl-9 pr-3 rounded-lg border border-[#d6cebc] bg-[#fffdf8] text-sm font-bold text-[#1f241c] appearance-none truncate focus:border-[#4f5e48] focus:bg-white cursor-pointer transition-colors"
-          >
-            {plans.map((p) => (
-              <option key={p.id} value={p.id}>
-                {shortenPlanTitle(p.title)} · {p.percent}%
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="w-4 h-4 text-[#3f4d39] pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-            aria-hidden="true"
-          />
+            <select
+              id="active-plan-select"
+              aria-label={t('switcher.selectAria')}
+              value={activePlanId}
+              onChange={(e) => onSelectPlan(e.target.value)}
+              className="w-full h-11 pe-9 ps-3 rounded-lg border border-[#d6cebc] bg-[#fffdf8] text-sm font-bold text-[#1f241c] appearance-none truncate focus:border-[#4f5e48] focus:bg-white cursor-pointer transition-colors"
+            >
+              {plans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {shortenPlanTitle(p.title, lang)} · {p.percent}%
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="w-4 h-4 text-[#3f4d39] pointer-events-none absolute end-3 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onEditActivePlan}
+              title={t('switcher.editPlan')}
+              aria-label={t('switcher.editPlan')}
+              className="h-11 w-11 rounded-lg text-[#1f241c] bg-[#fffaf0] border border-[#b9a276] hover:bg-[#f2e8d2] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              disabled={isExportingPdf}
+              onClick={onExportActivePdf}
+              title={t('switcher.sharePdf')}
+              aria-label={t('switcher.sharePdf')}
+              className="h-11 w-11 rounded-lg text-[#faf8f1] bg-[#4f5e48] hover:bg-[#3f4d39] disabled:opacity-55 inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            >
+              {isExportingPdf ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Share2 className="w-4 h-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenNewPlan}
+              title={t('switcher.addNewPlan')}
+              aria-label={t('switcher.addNewPlan')}
+              className="h-11 px-3.5 rounded-lg text-sm font-bold text-[#1f241c] bg-[#fffaf0] border border-[#b9a276] hover:bg-[#f2e8d2] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t('switcher.newPlan')}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onEditActivePlan}
-            title="تعديل الخطة الحالية"
-            aria-label="تعديل الخطة الحالية"
-            className="h-11 w-11 rounded-lg text-[#1f241c] bg-[#fffaf0] border border-[#b9a276] hover:bg-[#f2e8d2] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            disabled={isExportingPdf}
-            onClick={onExportActivePdf}
-            title="مشاركة الخطة (PDF)"
-            aria-label="مشاركة الخطة PDF"
-            className="h-11 w-11 rounded-lg text-[#faf8f1] bg-[#4f5e48] hover:bg-[#3f4d39] disabled:opacity-55 inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-          >
-            {isExportingPdf ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Share2 className="w-4 h-4" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenNewPlan}
-            title="أضف خطة جديدة"
-            aria-label="أضف خطة جديدة"
-            className="h-11 px-3.5 rounded-lg text-sm font-bold text-[#1f241c] bg-[#fffaf0] border border-[#b9a276] hover:bg-[#f2e8d2] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>خطة جديدة</span>
-          </button>
-        </div>
-      </div>
-
-      {stageSummary && (
-        <p className="text-sm font-medium text-[#2f352a] tabular-nums leading-relaxed">
-          {shortScope} · {stageSummary.totalPages} صفحة ·{' '}
-          {isDone
-            ? `مكتملة بالكامل (${stageSummary.completedDays}/${stageSummary.totalDays} يوماً)`
-            : `اليوم ${stageSummary.currentDay} — أنجزت ${stageSummary.completedDays} من ${stageSummary.totalDays} يوماً (${stageSummary.planPercent}%)`}
-        </p>
-      )}
+        {stageSummary && (
+          <p className="text-sm font-medium text-[#2f352a] tabular-nums leading-relaxed">
+            {shortScope} · {t('common.pagesCount', { n: stageSummary.totalPages })} ·{' '}
+            {isDone
+              ? t('switcher.completedAll', {
+                  done: stageSummary.completedDays,
+                  total: stageSummary.totalDays,
+                })
+              : t('switcher.progressSummary', {
+                  day: stageSummary.currentDay,
+                  done: stageSummary.completedDays,
+                  total: stageSummary.totalDays,
+                  percent: stageSummary.planPercent,
+                })}
+          </p>
+        )}
       </div>
     </div>
   );

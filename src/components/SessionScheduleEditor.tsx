@@ -8,13 +8,17 @@ import {
   Repeat,
   Trash2,
 } from 'lucide-react';
+import {
+  formatDaysSummaryLocalized,
+  formatTime12hLocalized,
+  useI18n,
+  type TranslationKey,
+} from '../i18n';
 import type { SessionConfig, SessionKey, WeekdayIndex } from '../types/plan';
 import { getTodayISO } from '../utils/dateUtils';
 import {
   ALL_DAYS,
   ALL_WEEKDAYS_ORDER,
-  formatSessionScheduleSummary,
-  formatTime12hAr,
   normalizeSessionDays,
   normalizeSessionTime,
   WEEKEND_DAYS,
@@ -54,6 +58,7 @@ export function SessionScheduleEditor({
   onRemoveSession,
   compact = false,
 }: SessionScheduleEditorProps) {
+  const { t, lang } = useI18n();
   const entries = Object.entries(sessions);
   const enabledCount = entries.filter(([, cfg]) => cfg.enabled).length;
 
@@ -76,7 +81,13 @@ export function SessionScheduleEditor({
           const daysList = normalizeSessionDays(cfg.days);
           const repeatWeekly = cfg.repeatWeekly !== false;
           const reminderOn = cfg.reminderEnabled !== false;
-          const summary = formatSessionScheduleSummary(cfg, key);
+          const timeLabel = formatTime12hLocalized(lang, timeValue);
+          const summary = `${timeLabel} · ${formatDaysSummaryLocalized(
+            lang,
+            daysList,
+            repeatWeekly,
+            cfg.onceDate
+          )}`;
 
           return (
             <div
@@ -97,9 +108,9 @@ export function SessionScheduleEditor({
                   <input
                     type="text"
                     value={cfg.title}
-                    aria-label={`اسم الجلسة ${idx + 1}`}
+                    aria-label={t('sessEd.nameAria', { n: idx + 1 })}
                     onChange={(e) => onUpdateSession(key, { title: e.target.value })}
-                    placeholder={`الجلسة ${idx + 1}`}
+                    placeholder={t('sessEd.namePh', { n: idx + 1 })}
                     className="flex-1 min-w-0 h-8 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-2.5 text-xs font-bold text-[#30332b] focus:border-[#5b6b54] focus:outline-none"
                   />
                 </div>
@@ -110,8 +121,8 @@ export function SessionScheduleEditor({
                     onClick={() =>
                       onUpdateSession(key, { reminderEnabled: !reminderOn })
                     }
-                    title={reminderOn ? 'إيقاف تذكير هذه الجلسة' : 'تفعيل تذكير هذه الجلسة'}
-                    aria-label={reminderOn ? 'إيقاف تذكير الجلسة' : 'تفعيل تذكير الجلسة'}
+                    title={reminderOn ? t('sessEd.disableRemTitle') : t('sessEd.enableRemTitle')}
+                    aria-label={reminderOn ? t('sessEd.disableRemTitle') : t('sessEd.enableRemTitle')}
                     className={`h-7 px-2 rounded-md text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
                       reminderOn
                         ? 'bg-[#ede5d2] text-[#695232] hover:bg-[#e5d9bc]'
@@ -123,7 +134,7 @@ export function SessionScheduleEditor({
                     ) : (
                       <BellOff className="w-3 h-3" />
                     )}
-                    <span className="hidden sm:inline">تذكير</span>
+                    <span className="hidden sm:inline">{t('sessEd.reminderWord')}</span>
                   </button>
 
                   <button
@@ -136,15 +147,15 @@ export function SessionScheduleEditor({
                         : 'bg-[#d4cfbf] text-[#505246] hover:bg-[#c8c2b0]'
                     }`}
                   >
-                    {cfg.enabled ? 'مفعّلة' : 'معطّلة'}
+                    {cfg.enabled ? t('sessEd.statusOn') : t('sessEd.statusOff')}
                   </button>
 
                   {canRemove && (
                     <button
                       type="button"
                       onClick={() => onRemoveSession(key)}
-                      title="حذف هذه الجلسة"
-                      aria-label={`حذف ${cfg.title}`}
+                      title={t('sessEd.deleteTitle')}
+                      aria-label={t('sessEd.deleteAria', { title: cfg.title })}
                       className="w-7 h-7 rounded-md bg-[#f6e8e6] text-[#9b3a30] hover:bg-[#edd6d3] inline-flex items-center justify-center cursor-pointer transition-colors"
                     >
                       <Trash2 className="w-3 h-3" />
@@ -158,7 +169,7 @@ export function SessionScheduleEditor({
                 <label className="sm:col-span-5 block space-y-1">
                   <span className="text-[11px] font-semibold text-[#505246] inline-flex items-center gap-1">
                     <Clock className="w-3 h-3 text-[#5b6b54]" />
-                    <span>الوقت ({formatTime12hAr(timeValue)})</span>
+                    <span>{t('sessEd.timeLabel', { time: timeLabel })}</span>
                   </span>
                   <input
                     type="time"
@@ -166,7 +177,7 @@ export function SessionScheduleEditor({
                     onChange={(e) =>
                       onUpdateSession(key, {
                         time: e.target.value,
-                        subtitle: formatTime12hAr(e.target.value),
+                        subtitle: formatTime12hLocalized(lang, e.target.value),
                       })
                     }
                     className="w-full h-8 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-2 text-xs font-semibold tabular-nums text-[#30332b] focus:border-[#5b6b54] focus:outline-none"
@@ -176,7 +187,7 @@ export function SessionScheduleEditor({
                 <div className="sm:col-span-7 space-y-1">
                   <span className="text-[11px] font-semibold text-[#505246] inline-flex items-center gap-1">
                     <Repeat className="w-3 h-3 text-[#7a6544]" />
-                    <span>نمط التكرار</span>
+                    <span>{t('sessEd.repeatMode')}</span>
                   </span>
                   <div className="grid grid-cols-2 p-0.5 bg-[#e5e2d6] rounded-lg gap-0.5">
                     <button
@@ -190,7 +201,7 @@ export function SessionScheduleEditor({
                           : 'text-[#505246]'
                       }`}
                     >
-                      تكرار أسبوعياً
+                      {t('sessEd.repeatWeekly')}
                     </button>
                     <button
                       type="button"
@@ -206,7 +217,7 @@ export function SessionScheduleEditor({
                           : 'text-[#505246]'
                       }`}
                     >
-                      مرة واحدة
+                      {t('sessEd.repeatOnce')}
                     </button>
                   </div>
                 </div>
@@ -218,7 +229,7 @@ export function SessionScheduleEditor({
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-[10px] font-semibold text-[#5f5e52] inline-flex items-center gap-1">
                       <CalendarDays className="w-3 h-3 text-[#5b6b54]" />
-                      <span>أيام التكرار الأسبوعي</span>
+                      <span>{t('sessEd.weekdaysLabel')}</span>
                     </span>
                     <div className="flex items-center gap-1 text-[10px]">
                       <button
@@ -226,21 +237,21 @@ export function SessionScheduleEditor({
                         onClick={() => onUpdateSession(key, { days: [...ALL_DAYS] })}
                         className="px-1.5 py-0.5 rounded bg-[#e8e5da] hover:bg-[#dad6c7] text-[#4a5844] font-semibold cursor-pointer"
                       >
-                        يومياً
+                        {t('sessEd.presetDaily')}
                       </button>
                       <button
                         type="button"
                         onClick={() => onUpdateSession(key, { days: [...WORK_DAYS] })}
                         className="px-1.5 py-0.5 rounded bg-[#e8e5da] hover:bg-[#dad6c7] text-[#4a5844] font-semibold cursor-pointer"
                       >
-                        أيام العمل
+                        {t('sessEd.presetWorkdays')}
                       </button>
                       <button
                         type="button"
                         onClick={() => onUpdateSession(key, { days: [...WEEKEND_DAYS] })}
                         className="px-1.5 py-0.5 rounded bg-[#e8e5da] hover:bg-[#dad6c7] text-[#4a5844] font-semibold cursor-pointer"
                       >
-                        الإجازة
+                        {t('sessEd.presetWeekend')}
                       </button>
                     </div>
                   </div>
@@ -252,7 +263,7 @@ export function SessionScheduleEditor({
                           key={day.value}
                           type="button"
                           onClick={() => toggleDay(key, cfg, day.value)}
-                          title={day.full}
+                          title={t(`day.full.${day.value}` as TranslationKey)}
                           aria-pressed={active}
                           className={`h-7 rounded-md text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer ${
                             active
@@ -260,7 +271,7 @@ export function SessionScheduleEditor({
                               : 'bg-[#ebe8de] text-[#666458] hover:bg-[#dedacf]'
                           }`}
                         >
-                          {day.short}
+                          {t(`day.short.${day.value}` as TranslationKey)}
                         </button>
                       );
                     })}
@@ -270,7 +281,7 @@ export function SessionScheduleEditor({
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <span className="text-[11px] font-semibold text-[#5f5e52] inline-flex items-center gap-1 shrink-0">
                     <CalendarDays className="w-3 h-3 text-[#7a6544]" />
-                    <span>تاريخ الموعد:</span>
+                    <span>{t('sessEd.onceDateLabel')}</span>
                   </span>
                   <input
                     type="date"
@@ -283,14 +294,14 @@ export function SessionScheduleEditor({
                     onClick={() => onUpdateSession(key, { onceDate: getTodayISO() })}
                     className="h-7 px-2 rounded-md bg-[#e8e5da] hover:bg-[#dad6c7] text-[#4a5844] text-[10px] font-semibold cursor-pointer"
                   >
-                    اليوم
+                    {t('sessEd.today')}
                   </button>
                   <button
                     type="button"
                     onClick={() => onUpdateSession(key, { onceDate: getTomorrowISO() })}
                     className="h-7 px-2 rounded-md bg-[#e8e5da] hover:bg-[#dad6c7] text-[#4a5844] text-[10px] font-semibold cursor-pointer"
                   >
-                    غداً
+                    {t('sessEd.tomorrow')}
                   </button>
                 </div>
               )}
@@ -299,7 +310,7 @@ export function SessionScheduleEditor({
               <p className="text-[10px] text-[#636156] pt-1 border-t border-[#e7e4d9] flex items-center justify-between gap-2">
                 <span className="truncate">{summary}</span>
                 <span className={reminderOn ? 'text-[#5b6b54] font-semibold shrink-0' : 'text-[#878578] shrink-0'}>
-                  {reminderOn ? 'التذكير مفعّل' : 'التذكير موقوف'}
+                  {reminderOn ? t('sessEd.remOn') : t('sessEd.remOff')}
                 </span>
               </p>
             </div>
@@ -314,7 +325,7 @@ export function SessionScheduleEditor({
         className="w-full h-9 rounded-xl border border-dashed border-[#a8a48f] bg-[#f5f3ec] hover:bg-[#ebe7dc] hover:border-[#5b6b54] text-[#5b6b54] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
       >
         <Plus className="w-3.5 h-3.5" />
-        <span>إضافة جلسة جديدة (أكثر من 3 جلسات)</span>
+        <span>{t('sessEd.addSession')}</span>
       </button>
     </div>
   );

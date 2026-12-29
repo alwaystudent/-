@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DayPlan, PlanSettings, SessionKey } from '../types/plan';
 import {
-  formatTime12hAr,
+  formatTime12hLocalized,
+  translate,
+  translateQuranRefText,
+  translateSessionTitle,
+  useI18n,
+  type LanguageCode,
+} from '../i18n';
+import {
   getDaySessionDetail,
   getLocalDateISO,
   getNextReminderOccurrence,
@@ -40,12 +47,12 @@ function saveFiredSet(set: Set<string>): void {
   }
 }
 
-function showBrowserNotification(alert: ActiveReminderAlert): void {
+function showBrowserNotification(alert: ActiveReminderAlert, lang: LanguageCode): void {
   try {
     if (typeof window === 'undefined' || !('Notification' in window)) return;
     if (Notification.permission !== 'granted') return;
-    const notif = new Notification(`حان موعد «${alert.title}»`, {
-      body: alert.portionText || `الساعة ${alert.timeLabel} — وقت وردك القرآني`,
+    const notif = new Notification(translate(lang, 'reminder.timeFor', { title: alert.title }), {
+      body: alert.portionText || `${alert.timeLabel} — ${translate(lang, 'reminder.title')}`,
       icon: '/logo.png',
       tag: `quran-reminder-${alert.key}`,
     });
@@ -60,6 +67,7 @@ export function useSessionReminders(
   currentDayPlan: DayPlan | undefined,
   completedTodayMap: Record<SessionKey, boolean> | undefined
 ) {
+  const { lang } = useI18n();
   const [activeReminder, setActiveReminder] = useState<ActiveReminderAlert | null>(null);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const firedRef = useRef<Set<string>>(loadFiredSet());
@@ -72,10 +80,10 @@ export function useSessionReminders(
         playGentleReminderChime();
       }
       if (settings.browserNotificationsEnabled) {
-        showBrowserNotification(alert);
+        showBrowserNotification(alert, lang);
       }
     },
-    [settings.reminderSoundEnabled, settings.browserNotificationsEnabled]
+    [settings.reminderSoundEnabled, settings.browserNotificationsEnabled, lang]
   );
 
   // Check schedules every 15 seconds (and immediately on mount / settings change)
@@ -101,9 +109,11 @@ export function useSessionReminders(
           const detail = currentDayPlan ? getDaySessionDetail(currentDayPlan, key) : undefined;
           fireAlert({
             key,
-            title: cfg.title,
-            timeLabel: formatTime12hAr(hhmm),
-            portionText: detail?.newText ?? 'موعدك القرآني المؤجّل جاهز الآن',
+            title: translateSessionTitle(lang, key, cfg.title),
+            timeLabel: formatTime12hLocalized(lang, hhmm),
+            portionText: detail?.newText
+              ? translateQuranRefText(lang, detail.newText)
+              : translate(lang, 'session.fallbackDaily'),
           });
           return;
         }
@@ -135,9 +145,11 @@ export function useSessionReminders(
         const detail = currentDayPlan ? getDaySessionDetail(currentDayPlan, key) : undefined;
         fireAlert({
           key,
-          title: cfg.title,
-          timeLabel: formatTime12hAr(scheduledTime),
-          portionText: detail?.newText ?? 'حان وقت وردك اليومي',
+          title: translateSessionTitle(lang, key, cfg.title),
+          timeLabel: formatTime12hLocalized(lang, scheduledTime),
+          portionText: detail?.newText
+            ? translateQuranRefText(lang, detail.newText)
+            : translate(lang, 'session.fallbackDaily'),
         });
         return;
       }
@@ -146,7 +158,7 @@ export function useSessionReminders(
     checkReminders();
     const id = window.setInterval(checkReminders, 15_000);
     return () => window.clearInterval(id);
-  }, [settings.sessions, currentDayPlan, completedTodayMap, fireAlert]);
+  }, [settings.sessions, currentDayPlan, completedTodayMap, fireAlert, lang]);
 
   const nextReminder: UpcomingReminder | null = useMemo(
     () => getNextReminderOccurrence(settings.sessions, new Date(nowTick)),
@@ -183,12 +195,14 @@ export function useSessionReminders(
     const detail = currentDayPlan ? getDaySessionDetail(currentDayPlan, key) : undefined;
     fireAlert({
       key,
-      title: cfg?.title ?? 'الموعد الأول',
-      timeLabel: formatTime12hAr(normalizeSessionTime(cfg?.time, key)),
-      portionText: detail?.newText ?? 'سورة الفاتحة / وردك الحالي',
+      title: translateSessionTitle(lang, key, cfg?.title),
+      timeLabel: formatTime12hLocalized(lang, normalizeSessionTime(cfg?.time, key)),
+      portionText: detail?.newText
+        ? translateQuranRefText(lang, detail.newText)
+        : translate(lang, 'session.fallbackDaily'),
       isTest: true,
     });
-  }, [settings.sessions, currentDayPlan, fireAlert]);
+  }, [settings.sessions, currentDayPlan, fireAlert, lang]);
 
   return {
     activeReminder,

@@ -15,8 +15,15 @@ import {
   PlanSettings,
   SessionKey,
 } from '../types/plan';
+import {
+  formatDaysSummaryLocalized,
+  formatTime12hLocalized,
+  translatePlanOrScopeTitle,
+  translateQuranRefText,
+  translateSessionTitle,
+  useI18n,
+} from '../i18n';
 import { PlanSummaryItem } from './PlansManagerSection';
-import { formatSessionScheduleSummary } from '../utils/sessionSchedule';
 
 interface StatsViewProps {
   planDays: DayPlan[];
@@ -64,7 +71,11 @@ export function StatsView({
   onOpenShare,
   onOpenMutashabihat,
 }: StatsViewProps) {
-  const displayTitle = settings.customPlanTitle.trim() || stats.scopeLabel;
+  const { t, lang, isRTL } = useI18n();
+  const displayTitle = translateQuranRefText(
+    lang,
+    translatePlanOrScopeTitle(lang, settings.customPlanTitle.trim() || stats.scopeLabel)
+  );
   const remainingDays = Math.max(0, stats.totalDays - stats.completedDays);
   const remainingPages = Math.max(0, stats.totalPages - stats.memorizedPages);
 
@@ -182,25 +193,25 @@ export function StatsView({
               <span className="text-3xl font-bold text-[#faf8f1] tabular-nums leading-none">
                 {stats.planPercent}%
               </span>
-              <span className="text-[11px] text-[#d8d5c9] mt-1">الإنجاز الكلي</span>
+              <span className="text-[11px] text-[#d8d5c9] mt-1">{t('stats.overallProgress')}</span>
             </div>
           </div>
 
           {/* Copy + Actions */}
-          <div className="flex-1 min-w-0 text-center md:text-right space-y-3">
+          <div className="flex-1 min-w-0 text-center md:text-start space-y-3">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-[#dccaa5]">
                 {settings.ownerName.trim()
-                  ? `ملخص إنجاز ${settings.ownerName.trim()}`
-                  : 'تقرير التقدم والإتقان'}
+                  ? settings.ownerName.trim()
+                  : t('nav.stats.title')}
               </p>
               <h1 className="text-xl sm:text-2xl font-bold text-[#faf8f1] leading-snug">
                 {displayTitle}
               </h1>
               <p className="text-xs sm:text-sm text-[#e4dfd2] tabular-nums">
                 {remainingDays === 0
-                  ? 'مبارك! اكتملت جميع أيام هذه الخطة بحمد الله.'
-                  : `متبقي ${remainingDays} يوماً · نحو ${remainingPages} صفحة لإتمام الخطة`}
+                  ? t('guided.planDoneTitle')
+                  : `${t('common.daysCount', { n: remainingDays })} · ${t('common.pagesCount', { n: remainingPages })}`}
               </p>
             </div>
 
@@ -210,7 +221,7 @@ export function StatsView({
                 onClick={() => onJumpToDay(stats.firstIncompleteDay)}
                 className="h-9 px-4 rounded-lg bg-[#a88c62] text-[#2b2e26] text-xs font-bold hover:bg-[#ca9c60] transition-colors cursor-pointer whitespace-nowrap"
               >
-                متابعة اليوم {stats.firstIncompleteDay}
+                {t('common.dayNum', { n: stats.firstIncompleteDay })}
               </button>
               <button
                 type="button"
@@ -218,7 +229,7 @@ export function StatsView({
                 className="h-9 px-4 rounded-lg bg-white/12 border border-white/25 text-[#faf8f1] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Share2 className="w-3.5 h-3.5" />
-                <span>مشاركة الإنجاز</span>
+                <span>{t('stats.shareBtn')}</span>
               </button>
             </div>
           </div>
@@ -229,9 +240,9 @@ export function StatsView({
               <Flame className="w-4 h-4 text-[#dccaa5] shrink-0" />
               <div className="min-w-0">
                 <p className="text-sm font-bold text-[#faf8f1] tabular-nums leading-tight">
-                  {analytics.bestStreak} يوم
+                  {t('common.daysCount', { n: analytics.bestStreak })}
                 </p>
-                <p className="text-[11px] text-[#d8d5c9] truncate">أطول سلسلة التزام</p>
+                <p className="text-[11px] text-[#d8d5c9] truncate">{t('stats.bestStreak')}</p>
               </div>
             </div>
             <div className="rounded-xl bg-white/10 px-3.5 py-2.5 flex items-center gap-2.5">
@@ -240,7 +251,7 @@ export function StatsView({
                 <p className="text-sm font-bold text-[#faf8f1] tabular-nums leading-tight">
                   {analytics.totalRepeats}
                 </p>
-                <p className="text-[11px] text-[#d8d5c9] truncate">مجموع التكرارات</p>
+                <p className="text-[11px] text-[#d8d5c9] truncate">{t('ctrl.tab.targets')}</p>
               </div>
             </div>
           </div>
@@ -251,7 +262,7 @@ export function StatsView({
       <section className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 w-full max-w-full">
         <div className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5c5b4f] truncate">الأيام المكتملة</span>
+            <span className="text-xs font-medium text-[#5c5b4f] truncate">{t('stats.completedDays')}</span>
             <CalendarCheck className="w-4 h-4 text-[#5b6b54] shrink-0" />
           </div>
           <div className="flex items-baseline gap-1.5 tabular-nums">
@@ -260,7 +271,7 @@ export function StatsView({
           </div>
           <div className="h-1.5 bg-[#e5e2d6] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#5b6b54] rounded-full transition-transform duration-300 origin-right"
+              className={`h-full bg-[#5b6b54] rounded-full transition-transform duration-300 ${isRTL ? 'origin-right' : 'origin-left'}`}
               style={{ transform: `scaleX(${Math.max(0.01, daysPercent / 100)})` }}
             />
           </div>
@@ -268,7 +279,7 @@ export function StatsView({
 
         <div className="bg-[#fffdf8] app-frame-gold rounded-xl p-4 sm:p-5 space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5c5b4f] truncate">الصفحات المُثبتة</span>
+            <span className="text-xs font-medium text-[#5c5b4f] truncate">{t('stats.pagesFixed')}</span>
             <Target className="w-4 h-4 text-[#7a6544] shrink-0" />
           </div>
           <div className="flex items-baseline gap-1.5 tabular-nums">
@@ -277,7 +288,7 @@ export function StatsView({
           </div>
           <div className="h-1.5 bg-[#e5e2d6] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#a88c62] rounded-full transition-transform duration-300 origin-right"
+              className={`h-full bg-[#a88c62] rounded-full transition-transform duration-300 ${isRTL ? 'origin-right' : 'origin-left'}`}
               style={{ transform: `scaleX(${Math.max(0.01, pagesPercent / 100)})` }}
             />
           </div>
@@ -285,7 +296,7 @@ export function StatsView({
 
         <div className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-3 min-w-0 col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5c5b4f] truncate">المواعيد المنجزة</span>
+            <span className="text-xs font-medium text-[#5c5b4f] truncate">{t('stats.appointmentsDone')}</span>
             <CheckCircle2 className="w-4 h-4 text-[#5b6b54] shrink-0" />
           </div>
           <div className="flex items-baseline gap-1.5 tabular-nums">
@@ -294,7 +305,7 @@ export function StatsView({
           </div>
           <div className="h-1.5 bg-[#e5e2d6] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#587051] rounded-full transition-transform duration-300 origin-right"
+              className={`h-full bg-[#587051] rounded-full transition-transform duration-300 ${isRTL ? 'origin-right' : 'origin-left'}`}
               style={{ transform: `scaleX(${Math.max(0.01, stats.planPercent / 100)})` }}
             />
           </div>
@@ -306,9 +317,9 @@ export function StatsView({
         {/* Session Performance */}
         <section className="lg:col-span-6 bg-[#fffdf8] app-frame rounded-xl p-5 space-y-4 min-w-0">
           <div className="pb-3 border-b border-[#e5e2d6]">
-            <h2 className="text-sm font-bold text-[#30332b]">أداء المواعيد اليومية</h2>
+            <h2 className="text-sm font-bold text-[#30332b]">{t('stats.sessionPerfTitle')}</h2>
             <p className="text-xs text-[#5c5b4f] mt-0.5">
-              نسبة التزامك في كل موعد عبر أيام الخطة
+              {t('stats.sessionPerfSub')}
             </p>
           </div>
           <div className="space-y-4">
@@ -328,14 +339,21 @@ export function StatsView({
               ];
               const barColor = palette[idx % palette.length];
 
+              const scheduleSummary = `${formatTime12hLocalized(lang, cfg.time)} · ${formatDaysSummaryLocalized(
+                lang,
+                cfg.days,
+                cfg.repeatWeekly ?? true,
+                cfg.onceDate
+              )}`;
+
               return (
                 <div key={key} className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-[#30332b] truncate">
-                      {cfg.title}
+                      {translateSessionTitle(lang, key, cfg.title)}
                       <span className="font-normal text-[#656357] tabular-nums">
                         {' '}
-                        · {formatSessionScheduleSummary(cfg, key)}
+                        · {scheduleSummary}
                       </span>
                     </span>
                     <span className="font-bold text-[#5b6b54] tabular-nums shrink-0">
@@ -344,7 +362,7 @@ export function StatsView({
                   </div>
                   <div className="h-2 bg-[#e5e2d6] rounded-full overflow-hidden">
                     <div
-                      className={`h-full ${barColor} rounded-full transition-transform duration-300 origin-right`}
+                      className={`h-full ${barColor} rounded-full transition-transform duration-300 ${isRTL ? 'origin-right' : 'origin-left'}`}
                       style={{ transform: `scaleX(${Math.max(0.008, pct / 100)})` }}
                     />
                   </div>
@@ -357,9 +375,9 @@ export function StatsView({
         {/* Mastery & Review Summary */}
         <section className="lg:col-span-6 bg-[#fffdf8] app-frame-gold rounded-xl p-5 space-y-4 min-w-0">
           <div className="pb-3 border-b border-[#e5e2d6]">
-            <h2 className="text-sm font-bold text-[#30332b]">مؤشرات الإتقان والمراجعة</h2>
+            <h2 className="text-sm font-bold text-[#30332b]">{t('stats.masteryTitle')}</h2>
             <p className="text-xs text-[#5c5b4f] mt-0.5">
-              ملخص المتشابهات والملاحظات والتلاوة المكثفة
+              {t('stats.masterySub')}
             </p>
           </div>
 
@@ -367,12 +385,12 @@ export function StatsView({
             <button
               type="button"
               onClick={onOpenMutashabihat}
-              className="w-full text-right p-3.5 rounded-xl bg-[#f5f2eb] hover:bg-[#e8e4d8] transition-colors space-y-2 cursor-pointer"
+              className="w-full text-start p-3.5 rounded-xl bg-[#f5f2eb] hover:bg-[#e8e4d8] transition-colors space-y-2 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-[#30332b] inline-flex items-center gap-1.5">
                   <BookOpenCheck className="w-4 h-4 text-[#5b6b54]" />
-                  <span>المتشابهات اللفظية المتقنة</span>
+                  <span>{t('stats.mutaMastered')}</span>
                 </span>
                 <span className="font-bold text-[#5b6b54] tabular-nums">
                   {stats.masteredMutashabihat} / {stats.totalMutashabihat} ({mutPercent}%)
@@ -380,7 +398,7 @@ export function StatsView({
               </div>
               <div className="h-1.5 bg-[#d7d3c5] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#5b6b54] rounded-full transition-transform duration-300 origin-right"
+                  className={`h-full bg-[#5b6b54] rounded-full transition-transform duration-300 ${isRTL ? 'origin-right' : 'origin-left'}`}
                   style={{ transform: `scaleX(${Math.max(0.008, mutPercent / 100)})` }}
                 />
               </div>
@@ -391,7 +409,7 @@ export function StatsView({
                 <p className="text-lg font-bold text-[#30332b] tabular-nums">
                   {stats.notesWithContent.length}
                 </p>
-                <p className="text-[11px] text-[#5c5b4f]">ملاحظات ومواضع تردد</p>
+                <p className="text-[11px] text-[#5c5b4f]">{t('stats.notesCount')}</p>
               </div>
               <div className="p-3 rounded-xl bg-[#f5f2eb] text-center">
                 <p className="text-lg font-bold text-[#30332b] tabular-nums">
@@ -399,7 +417,7 @@ export function StatsView({
                     ? `${analytics.passedExams}/${analytics.totalExams}`
                     : '0'}
                 </p>
-                <p className="text-[11px] text-[#5c5b4f]">اختبارات ذاتية مجتازة</p>
+                <p className="text-[11px] text-[#5c5b4f]">{t('stats.examsPassed')}</p>
               </div>
             </div>
           </div>
@@ -410,23 +428,23 @@ export function StatsView({
       <section className="bg-[#fffdf8] app-frame rounded-xl p-5 space-y-4 w-full max-w-full">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#e5e2d6]">
           <div>
-            <h2 className="text-sm font-bold text-[#30332b]">خريطة إنجاز أيام الخطة</h2>
+            <h2 className="text-sm font-bold text-[#30332b]">{t('stats.dayMapTitle')}</h2>
             <p className="text-xs text-[#5c5b4f] mt-0.5">
-              اضغط على أي يوم للانتقال إليه مباشرة
+              {t('stats.dayMapSub')}
             </p>
           </div>
           <div className="flex items-center gap-3 text-[11px] text-[#5c5b4f] flex-wrap">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-xs bg-[#5b6b54]" />
-              مكتمل ({stats.completedDays})
+              {t('stats.legendDone', { n: stats.completedDays })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-xs bg-[#e3c9a0] border border-[#a88c62]/60" />
-              جزئي ({analytics.partialDays})
+              {t('stats.legendPartial', { n: analytics.partialDays })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-xs bg-[#efe2d1] border border-[#cbc6b4]" />
-              متبقي
+              {t('stats.legendPending')}
             </span>
           </div>
         </div>
@@ -445,7 +463,12 @@ export function StatsView({
                 key={d.day}
                 type="button"
                 onClick={() => onJumpToDay(d.day)}
-                title={`اليوم ${d.day} — ص ${d.pageRange} (${c}/${activeSessionKeys.length})`}
+                title={t('stats.dayTileTitle', {
+                  day: d.day,
+                  range: d.pageRange,
+                  done: c,
+                  total: activeSessionKeys.length,
+                })}
                 className={`h-10 rounded-lg text-xs font-bold tabular-nums transition-transform active:scale-95 cursor-pointer flex items-center justify-center ${
                   isDone
                     ? 'bg-[#5b6b54] text-[#faf8f1] hover:bg-[#4a5844]'
@@ -466,7 +489,7 @@ export function StatsView({
         <section className="bg-[#fffdf8] app-frame-gold rounded-xl p-5 space-y-4 w-full max-w-full">
           <div className="flex items-center gap-2 pb-3 border-b border-[#e5e2d6]">
             <Layers className="w-4 h-4 text-[#5b6b54]" />
-            <h2 className="text-sm font-bold text-[#30332b]">مقارنة تقدم جميع خططك</h2>
+            <h2 className="text-sm font-bold text-[#30332b]">{t('stats.compareTitle')}</h2>
           </div>
           <div className="divide-y divide-[#e5e2d6]">
             {plansSummaries.map((p) => {
@@ -476,31 +499,35 @@ export function StatsView({
                   key={p.id}
                   type="button"
                   onClick={() => onSelectPlan(p.id)}
-                  className="w-full py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-right hover:bg-[#f5f2eb] px-2 -mx-2 rounded-lg transition-colors cursor-pointer"
+                  className="w-full py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-start hover:bg-[#f5f2eb] px-2 -mx-2 rounded-lg transition-colors cursor-pointer"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-[#30332b] truncate">
-                        {p.title}
+                        {translateQuranRefText(lang, translatePlanOrScopeTitle(lang, p.title))}
                       </span>
                       {isCurrent && (
                         <span className="text-[10px] font-bold text-[#5f4e35] bg-[#f1ede1] border border-[#dec194] px-1.5 py-0.5 rounded shrink-0">
-                          النشطة
+                          {t('stats.activeBadge')}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-[#5c5b4f] truncate tabular-nums">
-                      {p.completedDays} / {p.totalDays} يوماً · {p.totalPages} صفحة
+                      {t('stats.daysPagesSummary', {
+                        done: p.completedDays,
+                        total: p.totalDays,
+                        pages: p.totalPages,
+                      })}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 sm:w-52 shrink-0">
                     <div className="flex-1 h-2 bg-[#e5e2d6] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#5b6b54] rounded-full origin-right"
+                        className={`h-full bg-[#5b6b54] rounded-full ${isRTL ? 'origin-right' : 'origin-left'}`}
                         style={{ transform: `scaleX(${Math.max(0.01, p.percent / 100)})` }}
                       />
                     </div>
-                    <span className="text-xs font-bold text-[#5b6b54] tabular-nums w-9 text-left">
+                    <span className="text-xs font-bold text-[#5b6b54] tabular-nums w-9 text-end">
                       {p.percent}%
                     </span>
                   </div>

@@ -33,6 +33,13 @@ import {
 } from '../utils/studioAudio';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { refreshWakeLockNow, setMediaSessionPlaybackState } from '../utils/wakeLock';
+import {
+  translateQuranRefText,
+  translateSessionTitle,
+  translateSurahName,
+  useI18n,
+  type TranslationKey,
+} from '../i18n';
 
 export type PortionToolMode = 'listen' | 'tafsir' | 'record';
 
@@ -52,13 +59,13 @@ interface PortionToolsModalProps {
 type ReciterKey = 'husary_muallim' | 'hudhaify';
 type RecordStage = 'requesting' | 'recording' | 'review' | 'deleted' | 'error';
 
-const RECITERS: Record<ReciterKey, { short: string; folder: string }> = {
+const RECITERS: Record<ReciterKey, { shortKey: TranslationKey; folder: string }> = {
   husary_muallim: {
-    short: 'الحصري المعلم',
+    shortKey: 'reciter.husary',
     folder: 'Husary_Muallim_128kbps',
   },
   hudhaify: {
-    short: 'علي الحذيفي',
+    shortKey: 'reciter.hudhaify',
     folder: 'Hudhaify_128kbps',
   },
 };
@@ -88,6 +95,7 @@ export function PortionToolsModal({
   onClose,
   onCompleteStep,
 }: PortionToolsModalProps) {
+  const { t, lang, isRTL } = useI18n();
   // Shared ayah loading state
   const [ayahs, setAyahs] = useState<PortionAyah[]>([]);
   const [loadingAyahs, setLoadingAyahs] = useState(false);
@@ -238,11 +246,11 @@ export function PortionToolsModal({
       if (p && typeof p.then === 'function') {
         p.then(() => setIsPlayingListen(true)).catch(() => {
           setIsPlayingListen(false);
-          setListenError('اضغط زر التشغيل لبدء الاستماع.');
+          setListenError(t('mushaf.pressPlayErr'));
         });
       }
     },
-    [reciter, speed]
+    [reciter, speed, t]
   );
 
   const stopListenAudio = useCallback(() => {
@@ -303,7 +311,7 @@ export function PortionToolsModal({
     setRecordStage('requesting');
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setRecordError('المتصفح الحالي لا يدعم الوصول إلى الميكروفون للتسجيل.');
+      setRecordError(t('tools.micUnsupported'));
       setRecordStage('error');
       return;
     }
@@ -375,17 +383,17 @@ export function PortionToolsModal({
       stopMicHardware();
       const name = err instanceof DOMException ? err.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-        setRecordError('لم يُسمح بالوصول إلى الميكروفون. فعّل الإذن من إعدادات المتصفح ثم أعد المحاولة.');
+        setRecordError(t('tools.micDenied'));
       } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-        setRecordError('لم يُعثر على ميكروفون متصل بهذا الجهاز.');
+        setRecordError(t('tools.micNotFound'));
       } else if (name === 'NotReadableError') {
-        setRecordError('الميكروفون مستخدم حالياً من تطبيق آخر. أغلقه ثم أعد المحاولة.');
+        setRecordError(t('tools.micBusy'));
       } else {
-        setRecordError('تعذر تشغيل التسجيل الصوتي الآن. حاول مرة أخرى.');
+        setRecordError(t('tools.micErr'));
       }
       setRecordStage('error');
     }
-  }, [purgeRamRecording, stopRecordingImmediately, stopMicHardware]);
+  }, [purgeRamRecording, stopRecordingImmediately, stopMicHardware, t]);
 
   // --- Lifecycle on modal open/close ---
   useEffect(() => {
@@ -421,7 +429,7 @@ export function PortionToolsModal({
         setAyahs(list);
       } catch {
         if (cancelled) return;
-        setLoadError('تعذر تحميل آيات هذا المقدار. تحقق من الاتصال بالإنترنت.');
+        setLoadError(t('tools.loadError'));
       } finally {
         if (!cancelled) setLoadingAyahs(false);
       }
@@ -465,13 +473,13 @@ export function PortionToolsModal({
         if (cancelled) return;
         setTafsirTracks(list);
         if (list.length === 0) {
-          setTafsirAudioError('لم يُعثر على تسجيل صوتي مطابق لهذا المقدار.');
+          setTafsirAudioError(t('tools.tafsirNotFound'));
         }
       })
       .catch(() => {
         if (cancelled) return;
         setTafsirTracks([]);
-        setTafsirAudioError('تعذر جلب قائمة التفسير الصوتي الآن. تحقق من الاتصال بالإنترنت.');
+        setTafsirAudioError(t('tools.tafsirLoadErr'));
       })
       .finally(() => {
         if (!cancelled) setLoadingTafsirAudio(false);
@@ -480,7 +488,7 @@ export function PortionToolsModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, mode, ayahs, tafsirAudioSource, stopTafsirAudio]);
+  }, [isOpen, mode, ayahs, tafsirAudioSource, stopTafsirAudio, t]);
 
   // Auto-start recitation playback in Listen mode as soon as ayahs arrive
   useEffect(() => {
@@ -567,7 +575,7 @@ export function PortionToolsModal({
     void audio
       .play()
       .then(() => setIsPlayingReview(true))
-      .catch(() => setRecordError('تعذر تشغيل التسجيل المؤقت.'));
+      .catch(() => setRecordError(t('tools.reviewErr')));
   };
 
   const handleReviewEnded = () => {
@@ -610,7 +618,7 @@ export function PortionToolsModal({
       .then(() => setTafsirAudioPlaying(true))
       .catch(() => {
         setTafsirAudioPlaying(false);
-        setTafsirAudioError('تعذر تشغيل التفسير الصوتي الآن. تحقق من الاتصال بالإنترنت.');
+        setTafsirAudioError(t('tools.tafsirNetErr'));
       });
   };
 
@@ -634,7 +642,7 @@ export function PortionToolsModal({
           .then(() => setTafsirAudioPlaying(true))
           .catch(() => {
             setTafsirAudioPlaying(false);
-            setTafsirAudioError('اضغط زر التشغيل لبدء سماع التفسير.');
+            setTafsirAudioError(t('tools.tafsirPressPlay'));
           });
       }
     }
@@ -665,7 +673,7 @@ export function PortionToolsModal({
         .then(() => setTafsirAudioPlaying(true))
         .catch(() => {
           setTafsirAudioPlaying(false);
-          setTafsirAudioError('اضغط زر التشغيل للاستماع.');
+          setTafsirAudioError(t('tools.tafsirPressPlay'));
         });
     };
 
@@ -718,12 +726,14 @@ export function PortionToolsModal({
 
   const headerMeta =
     mode === 'listen'
-      ? { title: 'الاستماع للمقدار المطلوب', icon: Headphones }
+      ? { title: t('tools.listenTitle'), icon: Headphones }
       : mode === 'tafsir'
-        ? { title: 'التفسير الميسر', icon: BookOpen }
-        : { title: 'التسجيل المؤقت للمراجعة', icon: Mic };
+        ? { title: t('tools.tafsirTitle'), icon: BookOpen }
+        : { title: t('tools.recordTitle'), icon: Mic };
   const HeaderIcon = headerMeta.icon;
   const activeAyah = ayahs[activeIdx];
+  const dispSessionTitle = translateSessionTitle(lang, '', sessionTitle);
+  const dispPortionLabel = translateQuranRefText(lang, portionLabel);
 
   return (
     <div
@@ -745,7 +755,7 @@ export function PortionToolsModal({
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold truncate">{headerMeta.title}</h3>
               <p className="text-[11px] text-[#e0ddd1] truncate">
-                {sessionTitle} · {portionLabel}
+                {dispSessionTitle} · {dispPortionLabel}
               </p>
             </div>
           </div>
@@ -753,7 +763,7 @@ export function PortionToolsModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق النافذة"
+            aria-label={t('tools.closeAria')}
             className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -772,7 +782,7 @@ export function PortionToolsModal({
           }}
           onError={() => {
             setIsPlayingListen(false);
-            setListenError('تعذر تشغيل هذا المقطع الصوتي الآن.');
+            setListenError(t('tools.clipErr'));
           }}
         />
         <audio
@@ -790,7 +800,7 @@ export function PortionToolsModal({
               handleSelectTafsirTrack(tafsirTrackIdx + 1, true);
             } else {
               setTafsirAudioPlaying(false);
-              setTafsirBoundsNotice('انتهى تفسير المقدار المقرر لهذه الجلسة.');
+              setTafsirBoundsNotice(t('tools.tafsirEnded'));
             }
           }}
           onTimeUpdate={(e) => {
@@ -812,9 +822,7 @@ export function PortionToolsModal({
               } else {
                 e.currentTarget.pause();
                 setTafsirAudioPlaying(false);
-                setTafsirBoundsNotice(
-                  'انتهى النطاق التقديري لمقدار هذه الجلسة — يمكنك اختيار «المقطع كاملاً» للاستمرار.'
-                );
+                setTafsirBoundsNotice(t('tools.tafsirBoundsEnded'));
               }
             }
           }}
@@ -838,7 +846,7 @@ export function PortionToolsModal({
           }}
           onError={() => {
             setTafsirAudioPlaying(false);
-            setTafsirAudioError('تعذر تشغيل هذا المقطع الصوتي من الشبكة حالياً.');
+            setTafsirAudioError(t('tools.tafsirNetErr'));
           }}
         />
 
@@ -867,14 +875,14 @@ export function PortionToolsModal({
                             : 'text-[#43453b] hover:bg-black/5'
                         }`}
                       >
-                        {RECITERS[key].short}
+                        {t(RECITERS[key].shortKey)}
                       </button>
                     ))}
                   </div>
 
                   <div className="flex items-center gap-2">
                     <select
-                      aria-label="السرعة"
+                      aria-label={t('tools.speedAria')}
                       value={speed}
                       onChange={(e) => setSpeed(Number(e.target.value))}
                       className="h-7 px-2 rounded-md bg-[#fffdf8] border border-[#cbb291] text-[11px] font-bold text-[#5b6b54] tabular-nums"
@@ -888,7 +896,7 @@ export function PortionToolsModal({
                     <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#43453b]">
                       <Repeat className="w-3.5 h-3.5 text-[#7a6544]" />
                       <select
-                        aria-label="تكرار المقدار"
+                        aria-label={t('tools.repeatPortionAria')}
                         value={repeatPortion}
                         onChange={(e) => {
                           setRepeatDone(1);
@@ -913,19 +921,22 @@ export function PortionToolsModal({
                       {listenError
                         ? listenError
                         : activeAyah
-                          ? `${activeAyah.surahName} · آية ${activeAyah.numberInSurah}`
-                          : portionLabel}
+                          ? `${translateSurahName(lang, activeAyah.surahNumber)} · ${t('scope.ayahNum', { n: activeAyah.numberInSurah })}`
+                          : dispPortionLabel}
                     </span>
                     <span className="tabular-nums font-bold text-[#5b6b54]">
                       {repeatPortion !== 1
-                        ? `الدورة ${repeatDone}/${repeatPortion === 0 ? '∞' : repeatPortion} · `
+                        ? t('tools.roundLabel', {
+                            curr: repeatDone,
+                            tot: repeatPortion === 0 ? '∞' : repeatPortion,
+                          })
                         : ''}
                       {formatClock(listenTime)} / {formatClock(listenDuration)}
                     </span>
                   </div>
                   <input
                     type="range"
-                    aria-label="تقدم التلاوة"
+                    aria-label={t('mushaf.progressAria')}
                     min={0}
                     max={listenDuration || 1}
                     step={0.1}
@@ -944,12 +955,12 @@ export function PortionToolsModal({
                 <div className="flex items-center justify-center gap-2">
                   <button
                     type="button"
-                    aria-label="الآية السابقة"
+                    aria-label={t('mushaf.prevAyah')}
                     disabled={activeIdx <= 0}
                     onClick={() => playListenIdx(ayahs, Math.max(0, activeIdx - 1))}
                     className="w-9 h-9 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
                   >
-                    <SkipForward className="w-4 h-4" />
+                    {isRTL ? <SkipForward className="w-4 h-4" /> : <SkipBack className="w-4 h-4" />}
                   </button>
                   <button
                     type="button"
@@ -962,18 +973,18 @@ export function PortionToolsModal({
                     ) : (
                       <Play className="w-4 h-4" />
                     )}
-                    <span>{isPlayingListen ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}</span>
+                    <span>{isPlayingListen ? t('mushaf.pause') : t('tools.listenBtn')}</span>
                   </button>
                   <button
                     type="button"
-                    aria-label="الآية التالية"
+                    aria-label={t('mushaf.nextAyah')}
                     disabled={activeIdx + 1 >= ayahs.length}
                     onClick={() =>
                       playListenIdx(ayahs, Math.min(ayahs.length - 1, activeIdx + 1))
                     }
                     className="w-9 h-9 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
                   >
-                    <SkipBack className="w-4 h-4" />
+                    {isRTL ? <SkipBack className="w-4 h-4" /> : <SkipForward className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
@@ -982,7 +993,7 @@ export function PortionToolsModal({
               {loadingAyahs && (
                 <div className="py-12 flex flex-col items-center gap-2 text-[#5c5b4f]">
                   <Loader2 className="w-6 h-6 animate-spin text-[#5b6b54]" />
-                  <p className="text-xs">جاري تحميل آيات المقدار...</p>
+                  <p className="text-xs">{t('tools.loadingAyahs')}</p>
                 </div>
               )}
 
@@ -991,7 +1002,7 @@ export function PortionToolsModal({
               )}
 
               {!loadingAyahs && ayahs.length > 0 && (
-                <div className="font-quran text-xl sm:text-2xl leading-[2.2] text-[#30332b] text-justify bg-[#f8f6f0] border border-[#e4d4bc] rounded-xl p-4 sm:p-5">
+                <div dir="rtl" className="font-quran text-xl sm:text-2xl leading-[2.2] text-[#30332b] text-justify bg-[#f8f6f0] border border-[#e4d4bc] rounded-xl p-4 sm:p-5">
                   {ayahs.map((ayah, idx) => {
                     const active = idx === activeIdx;
                     return (
@@ -1037,7 +1048,7 @@ export function PortionToolsModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4a5844]">
                     <Volume2 className="w-3.5 h-3.5 text-[#5b6b54]" />
-                    <span>التفسير الصوتي للجلسة</span>
+                    <span>{t('tools.audioTafsirTitle')}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <div className="inline-flex items-center bg-[#e3e0d4] p-0.5 rounded-lg">
@@ -1050,7 +1061,7 @@ export function PortionToolsModal({
                             : 'text-[#43453b] hover:bg-black/5'
                         }`}
                       >
-                        الطبري (مجزّأ)
+                        {t('tools.srcTabari')}
                       </button>
                       <button
                         type="button"
@@ -1061,11 +1072,11 @@ export function PortionToolsModal({
                             : 'text-[#43453b] hover:bg-black/5'
                         }`}
                       >
-                        المختصر الصوتي
+                        {t('tools.srcMukhtasar')}
                       </button>
                     </div>
                     <select
-                      aria-label="سرعة التفسير الصوتي"
+                      aria-label={t('tools.speedAria')}
                       value={tafsirAudioSpeed}
                       onChange={(e) => setTafsirAudioSpeed(Number(e.target.value))}
                       className="h-6 px-1.5 rounded-md bg-[#fffdf8] border border-[#c5c0ae] text-[10px] font-bold text-[#5b6b54] tabular-nums"
@@ -1082,7 +1093,7 @@ export function PortionToolsModal({
                 {loadingTafsirAudio || loadingAyahs ? (
                   <div className="flex items-center gap-2 text-[11px] text-[#5c5b4f] py-1">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5b6b54]" />
-                    <span>جارٍ مطابقة التفسير الصوتي مع مقدار الجلسة...</span>
+                    <span>{t('tools.matchingTafsir')}</span>
                   </div>
                 ) : activeTrack ? (
                   <div className="space-y-2">
@@ -1090,8 +1101,18 @@ export function PortionToolsModal({
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] bg-[#e9e6dc] rounded-lg px-2.5 py-1.5">
                       <span className="text-[#45473c] font-semibold tabular-nums">
                         {activeTrack.isPartialMatch
-                          ? `مقدار الجلسة: ${activeTrack.surahName} (${activeTrack.portionFromAyah}–${activeTrack.portionToAyah}) · المقطع: (${activeTrack.trackFromAyah}–${activeTrack.trackToAyah})`
-                          : `مطابق لمقدار الجلسة: ${activeTrack.surahName} (${activeTrack.portionFromAyah}–${activeTrack.portionToAyah})`}
+                          ? t('tools.portionRange', {
+                              surah: translateSurahName(lang, activeTrack.surahNumber),
+                              pFrom: activeTrack.portionFromAyah,
+                              pTo: activeTrack.portionToAyah,
+                              tFrom: activeTrack.trackFromAyah,
+                              tTo: activeTrack.trackToAyah,
+                            })
+                          : t('tools.portionExact', {
+                              surah: translateSurahName(lang, activeTrack.surahNumber),
+                              pFrom: activeTrack.portionFromAyah,
+                              pTo: activeTrack.portionToAyah,
+                            })}
                       </span>
                       {activeTrack.isPartialMatch && (
                         <div className="inline-flex items-center bg-[#dad6c8] p-0.5 rounded-md shrink-0">
@@ -1117,7 +1138,7 @@ export function PortionToolsModal({
                                 : 'text-[#43453b] hover:bg-black/5'
                             }`}
                           >
-                            مقدار الجلسة
+                            {t('tools.portionOnly')}
                           </button>
                           <button
                             type="button"
@@ -1132,7 +1153,7 @@ export function PortionToolsModal({
                                 : 'text-[#43453b] hover:bg-black/5'
                             }`}
                           >
-                            المقطع كاملاً
+                            {t('tools.fullClip')}
                           </button>
                         </div>
                       )}
@@ -1151,7 +1172,7 @@ export function PortionToolsModal({
                                 : 'bg-[#fffdf8] border-[#d2cdbd] text-[#505246] hover:bg-[#eae6da]'
                             }`}
                           >
-                            {tr.label}
+                            {translateQuranRefText(lang, tr.label)}
                           </button>
                         ))}
                       </div>
@@ -1168,15 +1189,18 @@ export function PortionToolsModal({
                         ) : (
                           <Play className="w-3.5 h-3.5" />
                         )}
-                        <span>{tafsirAudioPlaying ? 'إيقاف' : 'تشغيل'}</span>
+                        <span>{tafsirAudioPlaying ? t('mushaf.pause') : t('mushaf.play')}</span>
                       </button>
 
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex items-center justify-between gap-2 text-[10px] text-[#5c5b4f]">
                           <span className="truncate font-semibold text-[#43453b]">
                             {activeBounds.bounded && tafsirAudioDuration > 0
-                              ? `نطاق المقدار: ${formatClock(activeBounds.startSec)} – ${formatClock(activeBounds.endSec)}`
-                              : activeTrack.label}
+                              ? t('tools.tafsirBoundsLabel', {
+                                  start: formatClock(activeBounds.startSec),
+                                  end: formatClock(activeBounds.endSec),
+                                })
+                              : translateQuranRefText(lang, activeTrack.label)}
                           </span>
                           <span className="tabular-nums font-bold text-[#5b6b54] shrink-0">
                             {formatClock(tafsirAudioTime)} / {formatClock(tafsirAudioDuration)}
@@ -1195,7 +1219,7 @@ export function PortionToolsModal({
                           )}
                           <input
                             type="range"
-                            aria-label="تقدم التفسير الصوتي"
+                            aria-label={t('tools.audioTafsirTitle')}
                             min={0}
                             max={tafsirAudioDuration || 1}
                             step={0.5}
@@ -1217,25 +1241,25 @@ export function PortionToolsModal({
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[10px] text-[#69665a]">
-                        {activeTrack.subtitle}
-                        {activeBounds.bounded ? ' · تقدير تلقائي لحدود الآيات' : ' · تسجيل بشري مباشر'}
+                        {translateQuranRefText(lang, activeTrack.subtitle)}
+                        {activeBounds.bounded ? t('tools.autoEstimate') : t('tools.liveRecording')}
                       </p>
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => handleNudgeTafsir(-10)}
-                          title="تقديم للخلف 10 ثوانٍ"
+                          title={t('tools.back10')}
                           className="h-5 px-1.5 rounded bg-[#fffdf8] border border-[#d2cdbd] text-[10px] font-semibold text-[#505246] hover:bg-[#eae6da] cursor-pointer tabular-nums"
                         >
-                          -10ث
+                          -{t('mushaf.secShort', { n: 10 })}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleNudgeTafsir(10)}
-                          title="تقديم للأمام 10 ثوانٍ"
+                          title={t('tools.fwd10')}
                           className="h-5 px-1.5 rounded bg-[#fffdf8] border border-[#d2cdbd] text-[10px] font-semibold text-[#505246] hover:bg-[#eae6da] cursor-pointer tabular-nums"
                         >
-                          +10ث
+                          +{t('mushaf.secShort', { n: 10 })}
                         </button>
                         {activeBounds.bounded && tafsirAudioDuration > 0 && (
                           <button
@@ -1251,7 +1275,7 @@ export function PortionToolsModal({
                             }}
                             className="h-5 px-2 rounded bg-[#fffdf8] border border-[#d2cdbd] text-[10px] font-semibold text-[#5b6b54] hover:bg-[#e8eee3] cursor-pointer"
                           >
-                            بداية المقدار
+                            {t('tools.jumpStart')}
                           </button>
                         )}
                       </div>
@@ -1272,7 +1296,7 @@ export function PortionToolsModal({
 
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e5e2d6]">
                 <span className="text-xs font-bold text-[#5f4e35]">
-                  التفسير الميسر ({ayahs.length || '...'} آية)
+                  {t('tools.tafsirHeading', { n: ayahs.length || '...' })}
                 </span>
                 <div className="inline-flex items-center gap-1">
                   <button
@@ -1284,18 +1308,18 @@ export function PortionToolsModal({
                         : 'bg-[#ebe7dd] text-[#43453b]'
                     }`}
                   >
-                    عادي
+                    A
                   </button>
                   <button
                     type="button"
                     onClick={() => setTafsirFontScale('large')}
-                    className={`h-7 px-2 rounded-md text-[11px] font-bold cursor-pointer ${
+                    className={`h-7 px-2 rounded-md text-xs font-bold cursor-pointer ${
                       tafsirFontScale === 'large'
                         ? 'bg-[#5b6b54] text-white'
                         : 'bg-[#ebe7dd] text-[#43453b]'
                     }`}
                   >
-                    كبير
+                    A+
                   </button>
                 </div>
               </div>
@@ -1303,7 +1327,7 @@ export function PortionToolsModal({
               {loadingAyahs && (
                 <div className="py-12 flex flex-col items-center gap-2 text-[#5c5b4f]">
                   <Loader2 className="w-6 h-6 animate-spin text-[#5b6b54]" />
-                  <p className="text-xs">جاري تحميل التفسير الميسر للمقدار...</p>
+                  <p className="text-xs">{t('tools.loadingTafsir')}</p>
                 </div>
               )}
 
@@ -1319,7 +1343,8 @@ export function PortionToolsModal({
                       className="py-3.5 space-y-2"
                     >
                       <p
-                        className={`font-quran leading-[2.1] text-[#30332b] ${
+                        dir="rtl"
+                        className={`font-quran leading-[2.1] text-[#30332b] text-right ${
                           tafsirFontScale === 'large' ? 'text-2xl sm:text-[26px]' : 'text-xl sm:text-2xl'
                         }`}
                       >
@@ -1331,8 +1356,8 @@ export function PortionToolsModal({
                           <button
                             type="button"
                             onClick={() => handleJumpTafsirToAyah(ayah)}
-                            title={`الانتقال لتفسير الآية ${ayah.numberInSurah}`}
-                            aria-label={`الانتقال لتفسير الآية ${ayah.numberInSurah}`}
+                            title={t('tools.jumpAyahAria', { n: ayah.numberInSurah })}
+                            aria-label={t('tools.jumpAyahAria', { n: ayah.numberInSurah })}
                             className="inline-flex align-middle items-center justify-center w-6 h-6 rounded-md bg-[#edeae0] hover:bg-[#dfe6d9] text-[#5b6b54] border border-[#d2cdbd] cursor-pointer transition-colors"
                           >
                             <Play className="w-2.5 h-2.5 fill-current" />
@@ -1340,13 +1365,14 @@ export function PortionToolsModal({
                         )}
                       </p>
                       <div
-                        className={`bg-[#f6ede0] border border-[#ddcbae] rounded-lg px-3.5 py-2.5 text-[#43453b] leading-relaxed ${
+                        dir="rtl"
+                        className={`bg-[#f6ede0] border border-[#ddcbae] rounded-lg px-3.5 py-2.5 text-[#43453b] leading-relaxed text-right ${
                           tafsirFontScale === 'large' ? 'text-sm' : 'text-xs sm:text-[13px]'
                         }`}
                       >
                         {ayah.tafsir && ayah.tafsir.trim().length > 0
                           ? ayah.tafsir
-                          : 'لم يتوفر نص التفسير لهذه الآية حالياً.'}
+                          : t('tools.tafsirUnavailable')}
                       </div>
                     </div>
                   ))}
@@ -1362,9 +1388,7 @@ export function PortionToolsModal({
               {/* Privacy note */}
               <div className="flex items-start gap-2 rounded-xl bg-[#eef1e8] border border-[#d8d5c9] px-3.5 py-2.5 text-xs text-[#44543e]">
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#5b6b54]" />
-                <span>
-                  يُحفظ التسجيل في الذاكرة العشوائية فقط للتحقق من صحة التلاوة، ويُحذف تلقائياً فور انتهاء الاستماع إليه أو عند إغلاق النافذة.
-                </span>
+                <span>{t('tools.privacyNote')}</span>
               </div>
 
               {/* Requesting mic */}
@@ -1372,7 +1396,7 @@ export function PortionToolsModal({
                 <div className="py-10 flex flex-col items-center gap-3 text-center">
                   <Loader2 className="w-8 h-8 animate-spin text-[#5b6b54]" />
                   <p className="text-sm font-bold text-[#30332b]">
-                    جاري تشغيل الميكروفون وبدء التسجيل...
+                    {t('tools.micStarting')}
                   </p>
                 </div>
               )}
@@ -1382,7 +1406,7 @@ export function PortionToolsModal({
                 <div className="rounded-xl bg-[#faf1e4] border border-[#e5caa2] p-5 text-center space-y-4">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#b42318]/10 text-[#b42318] text-xs font-bold">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#b42318] animate-pulse" />
-                    <span>جارٍ تسجيل تلاوتك الآن</span>
+                    <span>{t('tools.recordingNow')}</span>
                   </div>
 
                   <div className="text-3xl font-bold text-[#5b6b54] tabular-nums">
@@ -1397,7 +1421,7 @@ export function PortionToolsModal({
                         style={{ width: `${Math.max(4, micLevel)}%` }}
                       />
                     </div>
-                    <p className="text-[11px] text-[#624f39]">مستوى الصوت المباشر</p>
+                    <p className="text-[11px] text-[#624f39]">{t('tools.liveLevel')}</p>
                   </div>
 
                   <button
@@ -1406,7 +1430,7 @@ export function PortionToolsModal({
                     className="h-11 px-6 rounded-xl bg-[#b42318] hover:bg-[#912018] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
                   >
                     <Square className="w-4 h-4 fill-current" />
-                    <span>إيقاف التسجيل والمراجعة</span>
+                    <span>{t('tools.stopAndReview')}</span>
                   </button>
                 </div>
               )}
@@ -1416,7 +1440,7 @@ export function PortionToolsModal({
                 <div className="rounded-xl bg-[#f2e7d7] border border-[#d8c2a5] p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-bold text-[#5b6b54]">
-                      استمع للتسجيل للتأكد من خلوه من الأخطاء
+                      {t('tools.listenReviewHint')}
                     </span>
                     <span className="text-xs font-semibold text-[#5f4e35] tabular-nums">
                       {formatClock(reviewTime)} / {formatClock(reviewDuration || recordSeconds)}
@@ -1425,7 +1449,7 @@ export function PortionToolsModal({
 
                   <input
                     type="range"
-                    aria-label="تقدم التسجيل"
+                    aria-label={t('tools.playRecording')}
                     min={0}
                     max={reviewDuration || recordSeconds || 1}
                     step={0.1}
@@ -1441,7 +1465,7 @@ export function PortionToolsModal({
                   />
 
                   <p className="text-[11px] text-[#634e37] text-center">
-                    سيُحذف هذا التسجيل نهائياً من الذاكرة العشوائية بمجرد انتهاء الاستماع إليه.
+                    {t('tools.autoDeleteHint')}
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1455,7 +1479,7 @@ export function PortionToolsModal({
                       ) : (
                         <Play className="w-4 h-4" />
                       )}
-                      <span>{isPlayingReview ? 'إيقاف مؤقت' : 'استماع للتسجيل'}</span>
+                      <span>{isPlayingReview ? t('mushaf.pause') : t('tools.playRecording')}</span>
                     </button>
                     <button
                       type="button"
@@ -1463,7 +1487,7 @@ export function PortionToolsModal({
                       className="h-10 px-3.5 rounded-xl bg-[#fffdf8] border border-[#c5c0ae] text-[#8b2626] hover:bg-[#fdf0ee] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>حذف الآن</span>
+                      <span>{t('tools.deleteNow')}</span>
                     </button>
                     <button
                       type="button"
@@ -1471,7 +1495,7 @@ export function PortionToolsModal({
                       className="h-10 px-3.5 rounded-xl bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] hover:bg-[#ebe4d4] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      <span>إعادة التسجيل</span>
+                      <span>{t('tools.reRecord')}</span>
                     </button>
                   </div>
                 </div>
@@ -1484,10 +1508,10 @@ export function PortionToolsModal({
                     <Check className="w-5 h-5" />
                   </div>
                   <p className="text-sm font-bold text-[#5b6b54]">
-                    انتهى الاستماع وحُذف التسجيل من الذاكرة العشوائية تلقائياً
+                    {t('tools.deletedTitle')}
                   </p>
                   <p className="text-xs text-[#544c3d]">
-                    إذا كانت تلاوتك خالية من الأخطاء اضغط «تم التسجيل» لاحتساب المهمة، أو أعد التسجيل للتصحيح.
+                    {t('tools.deletedHint')}
                   </p>
                   <div className="flex flex-wrap justify-center gap-2 pt-1">
                     <button
@@ -1496,7 +1520,7 @@ export function PortionToolsModal({
                       className="h-9 px-4 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>تم التسجيل (+1)</span>
+                      <span>{t('tools.markRecorded')}</span>
                     </button>
                     <button
                       type="button"
@@ -1507,7 +1531,7 @@ export function PortionToolsModal({
                       className="h-9 px-4 rounded-lg bg-[#fffdf8] border border-[#c8b08f] text-[#5b6b54] hover:bg-[#ebe4d4] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Mic className="w-3.5 h-3.5" />
-                      <span>تسجيل مرة أخرى</span>
+                      <span>{t('tools.recordAgain')}</span>
                     </button>
                   </div>
                 </div>
@@ -1525,7 +1549,7 @@ export function PortionToolsModal({
                     className="h-9 px-4 rounded-lg bg-[#5b6b54] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Mic className="w-3.5 h-3.5" />
-                    <span>إعادة المحاولة</span>
+                    <span>{t('mushaf.retry')}</span>
                   </button>
                 </div>
               )}
@@ -1544,8 +1568,8 @@ export function PortionToolsModal({
                   )}
                   <span>
                     {showTextInRecord
-                      ? 'إخفاء الآيات'
-                      : 'إظهار الآيات للمقارنة والتحقق'}
+                      ? t('tools.hideAyahs')
+                      : t('tools.showAyahsCompare')}
                   </span>
                 </button>
 
@@ -1553,12 +1577,12 @@ export function PortionToolsModal({
                   <div className="bg-[#f8f6f0] border border-[#e4d4bc] rounded-xl p-4">
                     {loadingAyahs ? (
                       <p className="text-xs text-[#5c5b4f] text-center py-4">
-                        جاري تحميل الآيات...
+                        {t('tools.loadingAyahs')}
                       </p>
                     ) : loadError ? (
                       <p className="text-xs text-[#8b2626] text-center py-4">{loadError}</p>
                     ) : (
-                      <div className="font-quran text-xl leading-[2.2] text-[#30332b] text-justify">
+                      <div dir="rtl" className="font-quran text-xl leading-[2.2] text-[#30332b] text-justify">
                         {ayahs.map((ayah) => (
                           <React.Fragment key={`${ayah.surahNumber}-${ayah.numberInSurah}`}>
                             {ayah.text}{' '}
@@ -1579,7 +1603,7 @@ export function PortionToolsModal({
         {/* Modal Footer */}
         <div className="px-4 sm:px-5 py-3 bg-[#f6ede0] border-t border-[#ddcbae] flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-[#5c5b4f] tabular-nums">
-            التقدم: {currentCount} / {targetCount}
+            {t('tools.progressLabel', { curr: currentCount, max: targetCount })}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -1597,10 +1621,10 @@ export function PortionToolsModal({
               <Check className="w-3.5 h-3.5" />
               <span>
                 {mode === 'listen'
-                  ? 'تم الاستماع (+1)'
+                  ? t('tools.markListened')
                   : mode === 'tafsir'
-                    ? 'تم قراءة التفسير (+1)'
-                    : 'تم التسجيل (+1)'}
+                    ? t('tools.markTafsir')
+                    : t('tools.markRecorded')}
               </span>
             </button>
             <button
@@ -1608,7 +1632,7 @@ export function PortionToolsModal({
               onClick={onClose}
               className="h-9 px-3.5 rounded-lg bg-[#fffdf8] border border-[#cbb291] text-[#43453b] hover:bg-[#e5e2d6] text-xs font-semibold cursor-pointer"
             >
-              إغلاق
+              {t('common.close')}
             </button>
           </div>
         </div>

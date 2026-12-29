@@ -11,7 +11,13 @@ import {
   X,
 } from 'lucide-react';
 import type { ActiveReminderAlert } from '../hooks/useSessionReminders';
-import { formatCountdownAr, UpcomingReminder } from '../utils/sessionSchedule';
+import {
+  formatCountdownLocalized,
+  formatTime12hLocalized,
+  translateSessionTitle,
+  useI18n,
+} from '../i18n';
+import type { UpcomingReminder } from '../utils/sessionSchedule';
 
 interface SessionReminderBannerProps {
   alert: ActiveReminderAlert | null;
@@ -26,7 +32,10 @@ export function SessionReminderBanner({
   onSnooze,
   onDismiss,
 }: SessionReminderBannerProps) {
+  const { t, lang } = useI18n();
   if (!alert) return null;
+
+  const localizedTitle = translateSessionTitle(lang, alert.key, alert.title);
 
   return (
     <div
@@ -43,19 +52,19 @@ export function SessionReminderBanner({
           <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-bold text-[#7a6544]">
-                {alert.isTest ? 'معاينة التذكير' : 'تذكير موعد الورد'} · {alert.timeLabel}
+                {alert.isTest ? t('reminder.preview') : t('reminder.title')} · {alert.timeLabel}
               </p>
               <button
                 type="button"
                 onClick={onDismiss}
-                aria-label="إغلاق التذكير"
+                aria-label={t('reminder.closeAria')}
                 className="w-6 h-6 rounded-md text-[#6a685b] hover:bg-[#eae6dc] inline-flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
             <h3 className="text-sm font-bold text-[#30332b] leading-snug truncate">
-              حان موعد «{alert.title}»
+              {t('reminder.timeFor', { title: localizedTitle })}
             </h3>
             {alert.portionText && (
               <p className="text-xs text-[#545348] line-clamp-2 leading-relaxed">
@@ -72,7 +81,7 @@ export function SessionReminderBanner({
             className="flex-1 h-8 px-3 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-[#faf8f1] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
           >
             <Play className="w-3 h-3 fill-current" />
-            <span>ابدأ الجلسة</span>
+            <span>{t('reminder.startSession')}</span>
           </button>
           <button
             type="button"
@@ -80,7 +89,7 @@ export function SessionReminderBanner({
             className="h-8 px-3 rounded-lg bg-[#ede8db] hover:bg-[#e1dac9] border border-[#d2cdbd] text-[#5f4e35] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
           >
             <Clock className="w-3 h-3" />
-            <span>غفوة 10 د</span>
+            <span>{t('reminder.snooze10')}</span>
           </button>
         </div>
       </div>
@@ -109,6 +118,7 @@ export function ReminderBellControl({
   onTestReminder,
   onOpenSettings,
 }: ReminderBellControlProps) {
+  const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const reminderSignature = `${activeRemindersCount}|${nextReminder?.key ?? ''}|${nextReminder?.timeLabel ?? ''}`;
@@ -161,49 +171,52 @@ export function ReminderBellControl({
           if (next) markRemindersSeen();
           setOpen(next);
         }}
-        aria-label="إعدادات التذكير والمواعيد"
-        title="التذكير بالمواعيد"
-        className={`relative h-8 w-8 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer ${
+        aria-label={t('reminder.bellAria')}
+        title={t('reminder.bellTitle')}
+        className={`relative h-10 w-10 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer ${
           open
             ? 'bg-[#5b6b54] border-[#5b6b54] text-[#faf8f1]'
             : 'bg-[#ece8de] border-[#d2cdbd] text-[#5b6b54] hover:bg-[#e1ddd0]'
         }`}
       >
         {activeRemindersCount > 0 ? (
-          <Bell className="w-3.5 h-3.5" />
+          <Bell className="w-4 h-4" />
         ) : (
-          <BellOff className="w-3.5 h-3.5 opacity-65" />
+          <BellOff className="w-4 h-4 opacity-65" />
         )}
         {showAlertDot && (
           <span
             aria-hidden="true"
-            className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#a63d33] ring-1 ring-[#fffdf8] animate-alert-dot"
+            className="absolute top-1.5 end-1.5 w-2 h-2 rounded-full bg-[#a63d33] ring-1 ring-[#fffdf8] animate-alert-dot"
           />
         )}
       </button>
 
       {open && (
-        <div className="absolute left-0 top-10 z-40 w-72 max-w-[calc(100vw-24px)] rounded-xl bg-[#fffdf8] border border-[#d2cdbd] shadow-xl p-3.5 space-y-3 text-right">
+        <div className="absolute end-0 top-12 z-40 w-72 max-w-[calc(100vw-24px)] rounded-xl bg-[#fffdf8] border border-[#d2cdbd] shadow-xl p-3.5 space-y-3 text-start">
           <div className="flex items-center justify-between pb-2 border-b border-[#e5e2d6]">
-            <span className="text-xs font-bold text-[#30332b]">نظام التذكير</span>
+            <span className="text-xs font-bold text-[#30332b]">{t('reminder.systemTitle')}</span>
             <span className="text-[11px] font-semibold text-[#5b6b54] tabular-nums">
-              {activeRemindersCount} مفعّل
+              {t('reminder.activeCount', { count: activeRemindersCount })}
             </span>
           </div>
 
           {nextReminder ? (
             <div className="rounded-lg bg-[#f5f3ec] border border-[#e0ddd1] p-2.5 space-y-0.5">
-              <p className="text-[10px] font-semibold text-[#7a6544]">الموعد القادم</p>
+              <p className="text-[10px] font-semibold text-[#7a6544]">
+                {t('reminder.nextAppointment')}
+              </p>
               <p className="text-xs font-bold text-[#30332b] truncate">
-                {nextReminder.title}
+                {translateSessionTitle(lang, nextReminder.key, nextReminder.title)}
               </p>
               <p className="text-[11px] text-[#5b6b54] font-semibold tabular-nums">
-                {nextReminder.timeLabel} · {formatCountdownAr(nextReminder.diffMinutes)}
+                {formatTime12hLocalized(lang, nextReminder.time)} ·{' '}
+                {formatCountdownLocalized(lang, nextReminder.diffMinutes)}
               </p>
             </div>
           ) : (
             <p className="text-[11px] text-[#6a685b] bg-[#f5f3ec] rounded-lg p-2.5">
-              لا توجد تذكيرات مفعّلة حالياً.
+              {t('reminder.noneActive')}
             </p>
           )}
 
@@ -211,7 +224,7 @@ export function ReminderBellControl({
             <button
               type="button"
               onClick={onToggleSound}
-              className="w-full h-8 px-2.5 rounded-lg bg-[#f8f6f0] hover:bg-[#eeeae0] border border-[#e0ddd1] flex items-center justify-between text-xs cursor-pointer transition-colors"
+              className="w-full h-9 px-2.5 rounded-lg bg-[#f8f6f0] hover:bg-[#eeeae0] border border-[#e0ddd1] flex items-center justify-between text-xs cursor-pointer transition-colors"
             >
               <span className="inline-flex items-center gap-1.5 text-[#383b31]">
                 {soundEnabled ? (
@@ -219,7 +232,7 @@ export function ReminderBellControl({
                 ) : (
                   <VolumeX className="w-3.5 h-3.5 text-[#858274]" />
                 )}
-                <span>نغمة التذكير الهادئة</span>
+                <span>{t('reminder.chimeLabel')}</span>
               </span>
               <span
                 className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
@@ -228,7 +241,7 @@ export function ReminderBellControl({
                     : 'bg-[#e5e2d6] text-[#6b695c]'
                 }`}
               >
-                {soundEnabled ? 'مفعّلة' : 'صامت'}
+                {soundEnabled ? t('common.enabled') : t('common.silent')}
               </span>
             </button>
 
@@ -236,11 +249,11 @@ export function ReminderBellControl({
               <button
                 type="button"
                 onClick={onToggleBrowserNotifications}
-                className="w-full h-8 px-2.5 rounded-lg bg-[#f8f6f0] hover:bg-[#eeeae0] border border-[#e0ddd1] flex items-center justify-between text-xs cursor-pointer transition-colors"
+                className="w-full h-9 px-2.5 rounded-lg bg-[#f8f6f0] hover:bg-[#eeeae0] border border-[#e0ddd1] flex items-center justify-between text-xs cursor-pointer transition-colors"
               >
                 <span className="inline-flex items-center gap-1.5 text-[#383b31]">
                   <BellRing className="w-3.5 h-3.5 text-[#7a6544]" />
-                  <span>إشعارات المتصفح</span>
+                  <span>{t('reminder.browserLabel')}</span>
                 </span>
                 <span
                   className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
@@ -252,10 +265,10 @@ export function ReminderBellControl({
                   }`}
                 >
                   {permissionState === 'denied'
-                    ? 'مرفوض'
+                    ? t('common.denied')
                     : browserNotificationsEnabled && permissionState === 'granted'
-                      ? 'مفعّلة'
-                      : 'معطّل'}
+                      ? t('common.enabled')
+                      : t('common.disabled')}
                 </span>
               </button>
             )}
@@ -268,10 +281,10 @@ export function ReminderBellControl({
                 setOpen(false);
                 onTestReminder();
               }}
-              className="h-8 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+              className="h-9 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
             >
               <BellRing className="w-3 h-3" />
-              <span>تجربة التذكير</span>
+              <span>{t('reminder.testBtn')}</span>
             </button>
             <button
               type="button"
@@ -279,10 +292,10 @@ export function ReminderBellControl({
                 setOpen(false);
                 onOpenSettings();
               }}
-              className="h-8 rounded-lg bg-[#ece8de] hover:bg-[#e1ddd0] text-[#383b31] text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+              className="h-9 rounded-lg bg-[#ece8de] hover:bg-[#e1ddd0] text-[#383b31] text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
             >
               <SlidersHorizontal className="w-3 h-3" />
-              <span>المواعيد</span>
+              <span>{t('reminder.appointmentsBtn')}</span>
             </button>
           </div>
         </div>

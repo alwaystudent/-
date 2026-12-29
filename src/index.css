@@ -29,6 +29,19 @@
     overflow-x: clip;
   }
 
+  html[lang='en'],
+  html[lang='fr'] {
+    font-family: "Inter", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  }
+
+  html[lang='ml'] {
+    font-family: "Noto Sans Malayalam", "Inter", system-ui, -apple-system, sans-serif;
+  }
+
+  html[lang='ur'] {
+    font-family: "Noto Naskh Arabic", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  }
+
   body {
     width: 100%;
     max-width: 100%;

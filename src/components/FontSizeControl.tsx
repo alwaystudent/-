@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { useI18n, type TranslationKey } from '../i18n';
 
 const STORAGE_KEY = 'quran_app_font_scale_v1';
 
-const SCALE_PRESETS = [
-  { value: 100, label: 'عادي' },
-  { value: 118, label: 'كبير' },
-  { value: 134, label: 'أكبر' },
-  { value: 150, label: 'ضخم' },
+const SCALE_PRESETS: { value: number; key: TranslationKey }[] = [
+  { value: 100, key: 'font.normal' },
+  { value: 118, key: 'font.large' },
+  { value: 134, key: 'font.larger' },
+  { value: 150, key: 'font.huge' },
 ];
 
 function readInitialScale(): number {
@@ -26,6 +27,7 @@ function readInitialScale(): number {
 }
 
 export function FontSizeControl() {
+  const { t } = useI18n();
   const [scale, setScale] = useState<number>(readInitialScale);
   const [open, setOpen] = useState<boolean>(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -65,32 +67,35 @@ export function FontSizeControl() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="التحكم في حجم الخط"
+        aria-label={t('font.aria')}
         aria-expanded={open}
-        title="حجم الخط"
+        title={t('font.title')}
         className={`h-10 px-2.5 sm:px-3 rounded-lg border inline-flex items-center justify-center gap-1 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
           open || scale !== 100
             ? 'bg-[#efeade] border-[#9a7d52] text-[#2c3828]'
             : 'bg-[#edeae0] border-[#c8c2b0] text-[#2c3828] hover:bg-[#e1dcd0]'
         }`}
       >
-        <span className="text-base leading-none font-bold">ع</span>
-        <span className="hidden sm:inline text-xs font-bold">الخط</span>
+        <span dir="ltr" className="inline-flex items-baseline leading-none font-bold tracking-tight">
+          <span className="text-base">A</span>
+          <span className="text-xs">a</span>
+        </span>
+        <span className="hidden sm:inline text-xs font-bold">{t('font.label')}</span>
       </button>
 
       {open && (
         <div
           role="dialog"
-          aria-label="ضبط حجم الخط"
-          className="absolute left-0 top-full mt-2 z-40 w-64 bg-[#fffdf8] app-frame-subtle rounded-xl p-3.5 space-y-3"
+          aria-label={t('font.dialogAria')}
+          className="absolute end-0 top-full mt-2 z-40 w-64 bg-[#fffdf8] app-frame-subtle rounded-xl p-3.5 space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-bold text-[#1f241c]">حجم الخط</span>
+            <span className="text-sm font-bold text-[#1f241c]">{t('font.title')}</span>
             <div className="inline-flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={stepDown}
-                aria-label="تصغير الخط"
+                aria-label={t('font.decrease')}
                 disabled={scale <= 90}
                 className="w-9 h-9 rounded-lg bg-[#ece8de] hover:bg-[#ded7c7] text-[#1f241c] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
               >
@@ -102,7 +107,7 @@ export function FontSizeControl() {
               <button
                 type="button"
                 onClick={stepUp}
-                aria-label="تكبير الخط"
+                aria-label={t('font.increase')}
                 disabled={scale >= 154}
                 className="w-9 h-9 rounded-lg bg-[#ece8de] hover:bg-[#ded7c7] text-[#1f241c] inline-flex items-center justify-center disabled:opacity-35 cursor-pointer"
               >
@@ -125,7 +130,7 @@ export function FontSizeControl() {
                       : 'bg-[#eeebe2] text-[#2c3328] hover:bg-[#e1dcd0]'
                   }`}
                 >
-                  {p.label}
+                  {t(p.key)}
                 </button>
               );
             })}

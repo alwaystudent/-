@@ -21,6 +21,12 @@ import {
 import { useWakeLock } from '../hooks/useWakeLock';
 import { refreshWakeLockNow, setMediaSessionPlaybackState } from '../utils/wakeLock';
 import { ALL_JUZ, ALL_SURAHS, getSurahsOnPageRange } from '../data/quranIndex';
+import {
+  translateJuzLabel,
+  translateSurahName,
+  useI18n,
+  type TranslationKey,
+} from '../i18n';
 
 export type MushafSource = 'kfgqpc' | 'text';
 export type ReciterId = 'husary_muallim' | 'hudhaify';
@@ -64,16 +70,16 @@ const PREFS_KEY = 'quran_mushaf_prefs_v1';
 
 const RECITERS: Record<
   ReciterId,
-  { name: string; short: string; folder: string }
+  { nameKey: TranslationKey; shortKey: TranslationKey; folder: string }
 > = {
   husary_muallim: {
-    name: 'محمود خليل الحصري (المعلم)',
-    short: 'الحصري المعلم',
+    nameKey: 'reciter.husaryFull',
+    shortKey: 'reciter.husary',
     folder: 'Husary_Muallim_128kbps',
   },
   hudhaify: {
-    name: 'علي عبد الرحمن الحذيفي',
-    short: 'علي الحذيفي',
+    nameKey: 'reciter.hudhaifyFull',
+    shortKey: 'reciter.hudhaify',
     folder: 'Hudhaify_128kbps',
   },
 };
@@ -102,26 +108,26 @@ const BLOCK_REPEAT_PRESETS = [
   { value: 0, label: '∞' },
 ];
 
-const CUMULATIVE_WINDOW_OPTIONS = [
-  { value: 0, label: 'كامل المقطع' },
-  { value: 2, label: 'آخر آيتين' },
-  { value: 3, label: 'آخر 3 آيات' },
-  { value: 5, label: 'آخر 5 آيات' },
+const CUMULATIVE_WINDOW_OPTIONS: { value: number; labelKey: TranslationKey }[] = [
+  { value: 0, labelKey: 'mushaf.winFull' },
+  { value: 2, labelKey: 'mushaf.win2' },
+  { value: 3, labelKey: 'mushaf.win3' },
+  { value: 5, labelKey: 'mushaf.win5' },
 ];
 
-const PAUSE_OPTIONS = [
-  { value: 0, label: 'بدون' },
-  { value: 500, label: '0.5 ث' },
-  { value: 1000, label: '1 ث' },
-  { value: 2000, label: '2 ث' },
-  { value: 3000, label: '3 ث' },
+const PAUSE_OPTIONS: { value: number; secLabel: string | null }[] = [
+  { value: 0, secLabel: null },
+  { value: 500, secLabel: '0.5' },
+  { value: 1000, secLabel: '1' },
+  { value: 2000, secLabel: '2' },
+  { value: 3000, secLabel: '3' },
 ];
 
-const REPEAT_MODES: { id: RepeatMode; label: string; hint: string }[] = [
-  { id: 'ayah', label: 'آية', hint: 'تكرار كل آية مفردة' },
-  { id: 'range', label: 'مقطع', hint: 'تكرار نطاق من آية إلى آية' },
-  { id: 'page', label: 'صفحة', hint: 'تكرار الصفحة كاملة' },
-  { id: 'cumulative', label: 'تراكمي', hint: 'حفظ الآية الجديدة وربطها بما قبلها' },
+const REPEAT_MODES: { id: RepeatMode; labelKey: TranslationKey; hintKey: TranslationKey }[] = [
+  { id: 'ayah', labelKey: 'mushaf.mode.ayah', hintKey: 'mushaf.mode.ayahHint' },
+  { id: 'range', labelKey: 'mushaf.mode.range', hintKey: 'mushaf.mode.rangeHint' },
+  { id: 'page', labelKey: 'mushaf.mode.page', hintKey: 'mushaf.mode.pageHint' },
+  { id: 'cumulative', labelKey: 'mushaf.mode.cumulative', hintKey: 'mushaf.mode.cumulativeHint' },
 ];
 
 const pad3 = (n: number) => String(n).padStart(3, '0');
@@ -227,11 +233,15 @@ function RepeatCountRow({
   value,
   presets,
   onChange,
+  decAria,
+  incAria,
 }: {
   label: string;
   value: number;
   presets: { value: number; label: string }[];
   onChange: (next: number) => void;
+  decAria: string;
+  incAria: string;
 }) {
   return (
     <div className="space-y-1.5">
@@ -240,7 +250,7 @@ function RepeatCountRow({
         <div className="inline-flex items-center gap-1">
           <button
             type="button"
-            aria-label={`إنقاص ${label}`}
+            aria-label={decAria}
             onClick={() => onChange(value === 0 ? 10 : Math.max(1, value - 1))}
             className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#faf8f1] cursor-pointer"
           >
@@ -251,7 +261,7 @@ function RepeatCountRow({
           </span>
           <button
             type="button"
-            aria-label={`زيادة ${label}`}
+            aria-label={incAria}
             onClick={() => onChange(value === 0 ? 1 : Math.min(50, value + 1))}
             className="w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#faf8f1] cursor-pointer"
           >
@@ -283,6 +293,7 @@ function RepeatCountRow({
 }
 
 export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: MushafViewProps) {
+  const { t, lang, isRTL } = useI18n();
   const [prefs, setPrefs] = useState<MushafPrefs>(() => {
     const base = loadPrefs(todayStartPage);
     if (!jumpRequest) return base;
@@ -481,13 +492,13 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
         setAyahsCache((prev) => ({ ...prev, [pageNum]: mapped }));
         return mapped;
       } catch {
-        setPageDataError('تعذر جلب بيانات آيات الصفحة. تأكد من الاتصال بالإنترنت.');
+        setPageDataError(t('mushaf.pageDataErr'));
         return [];
       } finally {
         setLoadingPageData(false);
       }
     },
-    [ayahsCache]
+    [ayahsCache, t]
   );
 
   // Preload current page ayahs so audio starts quickly & text view is instant
@@ -552,11 +563,11 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           .catch(() => {
             setIsPlaying(false);
             setAudioLoading(false);
-            setAudioError('اضغط زر التشغيل لبدء التلاوة.');
+            setAudioError(t('mushaf.pressPlayErr'));
           });
       }
     },
-    [prefs.reciter, prefs.speed, clearPauseTimer]
+    [prefs.reciter, prefs.speed, clearPauseTimer, t]
   );
 
   const schedulePlay = useCallback(
@@ -981,22 +992,23 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
   const repeatButtonLabel = useMemo(() => {
     const fmt = (n: number) => (n === 0 ? '∞' : String(n));
     if (prefs.repeatMode === 'cumulative') {
-      return `تراكمي ${fmt(prefs.ayahRepeatCount)}+${fmt(prefs.linkRepeatCount)}`;
+      return t('mushaf.repBtnCum', { a: fmt(prefs.ayahRepeatCount), b: fmt(prefs.linkRepeatCount) });
     }
     if (prefs.repeatMode === 'range') {
-      return `مقطع ×${fmt(prefs.blockRepeatCount)}`;
+      return t('mushaf.repBtnRange', { n: fmt(prefs.blockRepeatCount) });
     }
     if (prefs.repeatMode === 'page') {
-      return `صفحة ×${fmt(prefs.blockRepeatCount)}`;
+      return t('mushaf.repBtnPage', { n: fmt(prefs.blockRepeatCount) });
     }
     return prefs.ayahRepeatCount === 1
-      ? 'التكرار'
-      : `آية ×${fmt(prefs.ayahRepeatCount)}`;
+      ? t('mushaf.repeatBtn')
+      : t('mushaf.repBtnAyah', { n: fmt(prefs.ayahRepeatCount) });
   }, [
     prefs.repeatMode,
     prefs.ayahRepeatCount,
     prefs.linkRepeatCount,
     prefs.blockRepeatCount,
+    t,
   ]);
 
   const isRepeatActive =
@@ -1006,24 +1018,24 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
     (prefs.repeatMode === 'page' && prefs.blockRepeatCount !== 1);
 
   const liveRepeatBadge = useMemo(() => {
-    if (waitingPause) return 'مهلة صمت...';
+    if (waitingPause) return t('mushaf.silenceWait');
     if (prefs.repeatMode === 'cumulative' && pageAyahs.length > 0) {
       const targetNum = pageAyahs[cumTargetIdx]?.numberInSurah ?? cumTargetIdx + 1;
       if (cumPhase === 'link') {
         const startNum = pageAyahs[currentLinkStartIdx]?.numberInSurah ?? currentLinkStartIdx + 1;
         const tot = prefs.linkRepeatCount === 0 ? '∞' : prefs.linkRepeatCount;
-        return `ربط ${startNum}–${targetNum} (${linkRepeatDone}/${tot})`;
+        return t('mushaf.badgeLink', { a: startNum, b: targetNum, done: linkRepeatDone, tot });
       }
       const tot = prefs.ayahRepeatCount === 0 ? '∞' : prefs.ayahRepeatCount;
-      return `آية ${targetNum} (${ayahRepeatDone}/${tot})`;
+      return t('mushaf.badgeAyah', { n: targetNum, done: ayahRepeatDone, tot });
     }
     if (prefs.repeatMode === 'range' && (prefs.blockRepeatCount !== 1 || prefs.ayahRepeatCount !== 1)) {
       const tot = prefs.blockRepeatCount === 0 ? '∞' : prefs.blockRepeatCount;
-      return `مقطع ${blockRepeatDone}/${tot}`;
+      return t('mushaf.badgeRange', { done: blockRepeatDone, tot });
     }
     if (prefs.repeatMode === 'page' && prefs.blockRepeatCount !== 1) {
       const tot = prefs.blockRepeatCount === 0 ? '∞' : prefs.blockRepeatCount;
-      return `صفحة ${blockRepeatDone}/${tot}`;
+      return t('mushaf.badgePage', { done: blockRepeatDone, tot });
     }
     if (prefs.ayahRepeatCount !== 1) {
       const tot = prefs.ayahRepeatCount === 0 ? '∞' : prefs.ayahRepeatCount;
@@ -1043,6 +1055,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
     linkRepeatDone,
     ayahRepeatDone,
     blockRepeatDone,
+    t,
   ]);
 
   const sequenceSummaryText = useMemo(() => {
@@ -1050,23 +1063,35 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
     const endAyah = pageAyahs[effectiveRange.end];
     const rangeLabel =
       startAyah && endAyah
-        ? `الآيات ${startAyah.numberInSurah}–${endAyah.numberInSurah}`
-        : 'آيات الصفحة';
-    const fmt = (n: number) => (n === 0 ? 'بلا توقف' : `${n} مرات`);
+        ? t('mushaf.sumAyahsRange', { a: startAyah.numberInSurah, b: endAyah.numberInSurah })
+        : t('mushaf.sumPageAyahs');
+    const fmt = (n: number) => (n === 0 ? t('mushaf.sumUnlimited') : t('mushaf.sumTimes', { n }));
     if (prefs.repeatMode === 'cumulative') {
       const scope =
         prefs.cumulativeWindow === 0
-          ? 'من بداية المقطع'
-          : `آخر ${prefs.cumulativeWindow} آيات`;
-      return `تُكرر كل آية جديدة ${fmt(prefs.ayahRepeatCount)}، ثم يُربط ${scope} ${fmt(prefs.linkRepeatCount)} (${rangeLabel}).`;
+          ? t('mushaf.sumScopeStart')
+          : t('mushaf.sumScopeLast', { n: prefs.cumulativeWindow });
+      return t('mushaf.sumCum', {
+        a: fmt(prefs.ayahRepeatCount),
+        scope,
+        b: fmt(prefs.linkRepeatCount),
+        range: rangeLabel,
+      });
     }
     if (prefs.repeatMode === 'range') {
-      return `تُقرأ ${rangeLabel} مع تكرار كل آية ${fmt(prefs.ayahRepeatCount)}، وتُعاد المجموعة ${fmt(prefs.blockRepeatCount)}.`;
+      return t('mushaf.sumRange', {
+        range: rangeLabel,
+        a: fmt(prefs.ayahRepeatCount),
+        b: fmt(prefs.blockRepeatCount),
+      });
     }
     if (prefs.repeatMode === 'page') {
-      return `تُقرأ الصفحة كاملة مع تكرار كل آية ${fmt(prefs.ayahRepeatCount)}، وتُعاد الصفحة ${fmt(prefs.blockRepeatCount)}.`;
+      return t('mushaf.sumPage', {
+        a: fmt(prefs.ayahRepeatCount),
+        b: fmt(prefs.blockRepeatCount),
+      });
     }
-    return `تُكرر كل آية ${fmt(prefs.ayahRepeatCount)} ثم يُنتقل للتالية.`;
+    return t('mushaf.sumAyah', { a: fmt(prefs.ayahRepeatCount) });
   }, [
     pageAyahs,
     effectiveRange,
@@ -1075,6 +1100,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
     prefs.linkRepeatCount,
     prefs.blockRepeatCount,
     prefs.cumulativeWindow,
+    t,
   ]);
 
   return (
@@ -1101,7 +1127,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
         onError={() => {
           setAudioLoading(false);
           setIsPlaying(false);
-          setAudioError('تعذر تشغيل هذا المقطع الصوتي. تحقق من الاتصال.');
+          setAudioError(t('mushaf.audioErr'));
         }}
       />
 
@@ -1117,8 +1143,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
         <div className="flex items-center gap-1 p-0.5 bg-[#e5e2d6] rounded-lg">
           {(
             [
-              { id: 'kfgqpc', label: 'مجمع الملك فهد' },
-              { id: 'text', label: 'نص تفاعلي' },
+              { id: 'kfgqpc', label: t('mushaf.srcKfgqpc') },
+              { id: 'text', label: t('mushaf.srcText') },
             ] as const
           ).map((src) => (
             <button
@@ -1139,7 +1165,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
         {/* Navigation: Surah / Page / Today's Portion */}
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <select
-            aria-label="اختيار السورة"
+            aria-label={t('mushaf.selectSurah')}
             value={currentSurah.number}
             onChange={(e) => {
               const s = ALL_SURAHS.find((x) => x.number === Number(e.target.value));
@@ -1149,7 +1175,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           >
             {ALL_SURAHS.map((s) => (
               <option key={s.number} value={s.number}>
-                {s.number}. {s.name}
+                {s.number}. {translateSurahName(lang, s.number)}
               </option>
             ))}
           </select>
@@ -1166,7 +1192,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               type="number"
               min={1}
               max={604}
-              aria-label="رقم الصفحة"
+              aria-label={t('mushaf.pageNum')}
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value)}
               onBlur={() => {
@@ -1187,7 +1213,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
             onClick={() => handleJumpPage(todayStartPage)}
             className="h-8 px-2.5 rounded-lg bg-[#f1ede1] border border-[#dec194] text-[#5f4e35] text-[11px] font-bold hover:bg-[#ecd7b3] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            ورد اليوم {todayDayNumber}
+            {t('mushaf.todayWird', { n: todayDayNumber })}
           </button>
         </div>
 
@@ -1205,15 +1231,15 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                   : 'bg-[#ece8de] text-[#373a30] hover:bg-[#dfd0b8]'
               }`}
             >
-              التفسير
+              {t('mushaf.tafsir')}
             </button>
           )}
 
           <button
             type="button"
             onClick={() => void toggleFullscreen()}
-            aria-label={isFullscreen ? 'إنهاء ملء الشاشة' : 'ملء الشاشة'}
-            title={isFullscreen ? 'إنهاء ملء الشاشة' : 'ملء الشاشة'}
+            aria-label={isFullscreen ? t('mushaf.exitFullscreen') : t('mushaf.fullscreen')}
+            title={isFullscreen ? t('mushaf.exitFullscreen') : t('mushaf.fullscreen')}
             className="h-8 px-2.5 rounded-lg bg-[#a88c62] text-[#2b2e26] hover:bg-[#ca9c60] inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
           >
             {isFullscreen ? (
@@ -1222,7 +1248,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               <Maximize2 className="w-3.5 h-3.5" />
             )}
             <span className="hidden sm:inline">
-              {isFullscreen ? 'تصغير' : 'ملء الشاشة'}
+              {isFullscreen ? t('mushaf.minimize') : t('mushaf.fullscreen')}
             </span>
           </button>
         </div>
@@ -1241,10 +1267,10 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           type="button"
           onClick={() => handleJumpPage(currentPage - 1)}
           disabled={currentPage <= 1}
-          aria-label="الصفحة السابقة"
-          className="hidden sm:inline-flex sticky right-2 z-10 w-10 h-16 rounded-xl bg-[#fffdf8]/90 hover:bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] shadow-sm items-center justify-center disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+          aria-label={t('mushaf.prevPage')}
+          className="hidden sm:inline-flex sticky start-2 z-10 w-10 h-16 rounded-xl bg-[#fffdf8]/90 hover:bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] shadow-sm items-center justify-center disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
         >
-          <ChevronRight className="w-5 h-5" />
+          {isRTL ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
         </button>
 
         {/* Center Page Frame */}
@@ -1254,24 +1280,24 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               <div className="max-w-sm bg-[#fffdf8] border border-[#d2cdbd] rounded-xl p-6 text-center space-y-3">
                 <BookOpen className="w-8 h-8 text-[#7a6544] mx-auto" />
                 <p className="text-sm font-bold text-[#30332b]">
-                  تعذر تحميل صورة الصفحة {currentPage}
+                  {t('mushaf.imgFailTitle', { page: currentPage })}
                 </p>
                 <p className="text-xs text-[#5c5b4f]">
-                  يمكنك التحويل إلى «نص تفاعلي» لقراءة الصفحة وتلاوتها مباشرة.
+                  {t('mushaf.imgFailDesc')}
                 </p>
                 <button
                   type="button"
                   onClick={() => setPrefs((p) => ({ ...p, source: 'text' }))}
                   className="h-9 px-4 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold cursor-pointer"
                 >
-                  عرض النص التفاعلي
+                  {t('mushaf.switchTextBtn')}
                 </button>
               </div>
             ) : (
               <div className="h-full max-h-full bg-[#fffdf8] app-frame rounded-lg overflow-hidden flex items-center justify-center p-0.5 sm:p-1">
                 <img
                   src={imgSrcMap[currentPage] ?? getPrimaryImageUrl(currentPage)}
-                  alt={`المصحف الشريف - صفحة ${currentPage}`}
+                  alt={t('mushaf.imgAlt', { page: currentPage })}
                   onError={() => handleImageError(currentPage)}
                   loading="eager"
                   className="h-full w-auto max-w-full max-h-full object-contain select-none"
@@ -1283,17 +1309,20 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
             <div className="w-full max-w-3xl h-full overflow-y-auto bg-[#fffdf8] border border-[#d2b992] rounded-xl shadow-xs p-5 sm:p-8 space-y-5">
               <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#e4d4bc] text-xs text-[#5f4e35]">
                 <span className="font-bold">
-                  {pageSurahs.map((s) => `سورة ${s.name}`).join(' · ')}
+                  {pageSurahs.map((s) => translateSurahName(lang, s.number)).join(' · ')}
                 </span>
                 <span className="tabular-nums font-semibold">
-                  الجزء {currentJuz.number} · صفحة {currentPage}
+                  {t('mushaf.headerPage', {
+                    juz: translateJuzLabel(lang, currentJuz.number),
+                    page: currentPage,
+                  })}
                 </span>
               </div>
 
               {loadingPageData && pageAyahs.length === 0 && (
                 <div className="py-16 flex flex-col items-center gap-2 text-[#5c5b4f]">
                   <Loader2 className="w-6 h-6 animate-spin text-[#5b6b54]" />
-                  <p className="text-sm">جاري تحميل آيات الصفحة {currentPage}...</p>
+                  <p className="text-sm">{t('mushaf.loadingPage', { page: currentPage })}</p>
                 </div>
               )}
 
@@ -1305,13 +1334,13 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                     onClick={() => void fetchPageAyahs(currentPage, prefs.showTafsir)}
                     className="h-9 px-4 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold cursor-pointer"
                   >
-                    إعادة المحاولة
+                    {t('mushaf.retry')}
                   </button>
                 </div>
               )}
 
               {pageAyahs.length > 0 && !prefs.showTafsir && (
-                <div className="font-quran text-2xl sm:text-[28px] leading-[2.3] text-[#30332b] text-justify">
+                <div dir="rtl" className="font-quran text-2xl sm:text-[28px] leading-[2.3] text-[#30332b] text-justify">
                   {pageAyahs.map((ayah, idx) => {
                     const isActive = idx === activeAyahIdx && isPlaying;
                     const inCumulativeBlock =
@@ -1399,10 +1428,10 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           type="button"
           onClick={() => handleJumpPage(currentPage + 1)}
           disabled={currentPage >= 604}
-          aria-label="الصفحة التالية"
-          className="hidden sm:inline-flex sticky left-2 z-10 w-10 h-16 rounded-xl bg-[#fffdf8]/90 hover:bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] shadow-sm items-center justify-center disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
+          aria-label={t('mushaf.nextPage')}
+          className="hidden sm:inline-flex sticky end-2 z-10 w-10 h-16 rounded-xl bg-[#fffdf8]/90 hover:bg-[#fffdf8] border border-[#c5c0ae] text-[#5b6b54] shadow-sm items-center justify-center disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer shrink-0 transition-colors"
         >
-          <ChevronLeft className="w-5 h-5" />
+          {isRTL ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
         </button>
       </div>
 
@@ -1414,11 +1443,11 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           disabled={currentPage <= 1}
           className="h-9 px-3 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-xs font-semibold text-[#5b6b54] inline-flex items-center gap-1 disabled:opacity-35"
         >
-          <ChevronRight className="w-4 h-4" />
-          <span>السابقة</span>
+          {isRTL ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          <span>{t('mushaf.prevShort')}</span>
         </button>
         <span className="text-xs font-bold text-[#30332b] tabular-nums">
-          {currentSurah.name} · ص {currentPage}
+          {translateSurahName(lang, currentSurah.number)} · {t('common.pageAbbr')} {currentPage}
         </span>
         <button
           type="button"
@@ -1426,8 +1455,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           disabled={currentPage >= 604}
           className="h-9 px-3 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-xs font-semibold text-[#5b6b54] inline-flex items-center gap-1 disabled:opacity-35"
         >
-          <span>التالية</span>
-          <ChevronLeft className="w-4 h-4" />
+          <span>{t('mushaf.nextShort')}</span>
+          {isRTL ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </button>
       </div>
 
@@ -1446,12 +1475,12 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               <div className="flex items-center gap-2">
                 <Repeat className="w-4 h-4 text-[#dccaa5]" />
                 <span className="text-xs sm:text-sm font-bold text-[#faf8f1]">
-                  إعدادات التكرار والتكرار التراكمي
+                  {t('mushaf.repeatPanelTitle')}
                 </span>
               </div>
               <button
                 type="button"
-                aria-label="إغلاق إعدادات التكرار"
+                aria-label={t('mushaf.closeRepeatAria')}
                 onClick={() => setRepeatPanelOpen(false)}
                 className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
               >
@@ -1479,19 +1508,19 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                             : p.ayahRepeatCount,
                       }));
                     }}
-                    className={`rounded-lg px-2.5 py-2 text-right transition-colors cursor-pointer border ${
+                    className={`rounded-lg px-2.5 py-2 text-start transition-colors cursor-pointer border ${
                       active
                         ? 'bg-[#dccaa5] text-[#2b2e26] border-[#e7d9ba]'
                         : 'bg-black/20 text-[#e0ddd1] border-white/10 hover:bg-white/10'
                     }`}
                   >
-                    <div className="text-xs font-bold">{m.label}</div>
+                    <div className="text-xs font-bold">{t(m.labelKey)}</div>
                     <div
                       className={`text-[10px] leading-snug ${
                         active ? 'text-[#3b281c]' : 'text-[#c9c5b6]'
                       }`}
                     >
-                      {m.hint}
+                      {t(m.hintKey)}
                     </div>
                   </button>
                 );
@@ -1500,34 +1529,34 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
 
             {/* Quick Presets */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[#c9c5b6] font-medium">قوالب سريعة:</span>
+              <span className="text-[11px] text-[#c9c5b6] font-medium">{t('mushaf.presetsLabel')}</span>
               <button
                 type="button"
                 onClick={() => applyRepeatPreset('light')}
                 className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#ece1c8] cursor-pointer"
               >
-                حفظ خفيف (3 + ربط 2)
+                {t('mushaf.presetLight')}
               </button>
               <button
                 type="button"
                 onClick={() => applyRepeatPreset('deep')}
                 className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#ece1c8] cursor-pointer"
               >
-                إتقان عميق (5 + ربط 3)
+                {t('mushaf.presetDeep')}
               </button>
               <button
                 type="button"
                 onClick={() => applyRepeatPreset('range')}
                 className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#e0ddd1] cursor-pointer"
               >
-                مراجعة مقطع (×3)
+                {t('mushaf.presetRange')}
               </button>
               <button
                 type="button"
                 onClick={() => applyRepeatPreset('continuous')}
                 className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#e0ddd1] cursor-pointer"
               >
-                تلاوة متصلة
+                {t('mushaf.presetContinuous')}
               </button>
             </div>
 
@@ -1536,12 +1565,12 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               pageAyahs.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 bg-black/20 rounded-lg px-3 py-2 border border-white/10">
                   <span className="text-[11px] font-semibold text-[#e0ddd1]">
-                    نطاق الآيات:
+                    {t('mushaf.ayahRangeLabel')}
                   </span>
                   <label className="inline-flex items-center gap-1.5 text-[11px] text-[#c9c5b6]">
-                    <span>من</span>
+                    <span>{t('mushaf.from')}</span>
                     <select
-                      aria-label="من آية"
+                      aria-label={t('mushaf.from')}
                       value={effectiveRange.start}
                       onChange={(e) => {
                         const nextStart = Number(e.target.value);
@@ -1553,15 +1582,15 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                     >
                       {pageAyahs.map((a, idx) => (
                         <option key={`${a.surahNumber}-${a.numberInSurah}-s`} value={idx}>
-                          {a.surahName.replace('سُورَةُ ', '')} {a.numberInSurah}
+                          {translateSurahName(lang, a.surahNumber)} {a.numberInSurah}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-[11px] text-[#c9c5b6]">
-                    <span>إلى</span>
+                    <span>{t('mushaf.to')}</span>
                     <select
-                      aria-label="إلى آية"
+                      aria-label={t('mushaf.to')}
                       value={effectiveRange.end}
                       onChange={(e) => {
                         const nextEnd = Number(e.target.value);
@@ -1577,7 +1606,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                           value={idx}
                           disabled={idx < effectiveRange.start}
                         >
-                          {a.surahName.replace('سُورَةُ ', '')} {a.numberInSurah}
+                          {translateSurahName(lang, a.surahNumber)} {a.numberInSurah}
                         </option>
                       ))}
                     </select>
@@ -1591,30 +1620,38 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                     }}
                     className="h-7 px-2 rounded-md bg-white/10 hover:bg-white/20 text-[11px] text-[#e0ddd1] cursor-pointer"
                   >
-                    كامل الصفحة
+                    {t('mushaf.fullPageBtn')}
                   </button>
                 </div>
               )}
 
             {/* Detailed Repetition Controls Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              <RepeatCountRow
-                label={
+              {(() => {
+                const label =
                   prefs.repeatMode === 'cumulative'
-                    ? 'تكرار الآية الجديدة'
-                    : 'تكرار كل آية'
-                }
-                value={prefs.ayahRepeatCount}
-                presets={AYAH_REPEAT_PRESETS}
-                onChange={(val) => {
-                  setAyahRepeatDone(1);
-                  setPrefs((p) => ({ ...p, ayahRepeatCount: val }));
-                }}
-              />
+                    ? t('mushaf.repNewAyah')
+                    : t('mushaf.repEachAyah');
+                return (
+                  <RepeatCountRow
+                    label={label}
+                    decAria={t('mushaf.decAria', { label })}
+                    incAria={t('mushaf.incAria', { label })}
+                    value={prefs.ayahRepeatCount}
+                    presets={AYAH_REPEAT_PRESETS}
+                    onChange={(val) => {
+                      setAyahRepeatDone(1);
+                      setPrefs((p) => ({ ...p, ayahRepeatCount: val }));
+                    }}
+                  />
+                );
+              })()}
 
               {prefs.repeatMode === 'cumulative' && (
                 <RepeatCountRow
-                  label="تكرار الربط التراكمي"
+                  label={t('mushaf.repLink')}
+                  decAria={t('mushaf.decAria', { label: t('mushaf.repLink') })}
+                  incAria={t('mushaf.incAria', { label: t('mushaf.repLink') })}
                   value={prefs.linkRepeatCount}
                   presets={BLOCK_REPEAT_PRESETS}
                   onChange={(val) => {
@@ -1626,23 +1663,28 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
 
               {(prefs.repeatMode === 'range' ||
                 prefs.repeatMode === 'page' ||
-                prefs.repeatMode === 'cumulative') && (
-                <RepeatCountRow
-                  label={
+                prefs.repeatMode === 'cumulative') &&
+                (() => {
+                  const label =
                     prefs.repeatMode === 'page'
-                      ? 'تكرار الصفحة كاملة'
+                      ? t('mushaf.repPage')
                       : prefs.repeatMode === 'cumulative'
-                        ? 'إعادة المقطع النهائي'
-                        : 'تكرار المقطع كاملاً'
-                  }
-                  value={prefs.blockRepeatCount}
-                  presets={BLOCK_REPEAT_PRESETS}
-                  onChange={(val) => {
-                    setBlockRepeatDone(1);
-                    setPrefs((p) => ({ ...p, blockRepeatCount: val }));
-                  }}
-                />
-              )}
+                        ? t('mushaf.repFinal')
+                        : t('mushaf.repBlock');
+                  return (
+                    <RepeatCountRow
+                      label={label}
+                      decAria={t('mushaf.decAria', { label })}
+                      incAria={t('mushaf.incAria', { label })}
+                      value={prefs.blockRepeatCount}
+                      presets={BLOCK_REPEAT_PRESETS}
+                      onChange={(val) => {
+                        setBlockRepeatDone(1);
+                        setPrefs((p) => ({ ...p, blockRepeatCount: val }));
+                      }}
+                    />
+                  );
+                })()}
             </div>
 
             {/* Cumulative Window & Silence Pause */}
@@ -1650,7 +1692,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               {prefs.repeatMode === 'cumulative' && (
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-semibold text-[#e0ddd1]">
-                    نطاق الربط عند التجميع
+                    {t('mushaf.linkScope')}
                   </span>
                   <div className="flex flex-wrap gap-1">
                     {CUMULATIVE_WINDOW_OPTIONS.map((opt) => (
@@ -1666,7 +1708,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                             : 'bg-black/25 text-[#e0ddd1] hover:bg-white/15 border border-white/10'
                         }`}
                       >
-                        {opt.label}
+                        {t(opt.labelKey)}
                       </button>
                     ))}
                   </div>
@@ -1675,7 +1717,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
 
               <div className="space-y-1.5">
                 <span className="text-[11px] font-semibold text-[#e0ddd1]">
-                  مهلة صمت بين التكرارات (للترديد)
+                  {t('mushaf.pauseLabel')}
                 </span>
                 <div className="flex flex-wrap gap-1">
                   {PAUSE_OPTIONS.map((opt) => (
@@ -1691,7 +1733,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                           : 'bg-black/25 text-[#e0ddd1] hover:bg-white/15 border border-white/10'
                       }`}
                     >
-                      {opt.label}
+                      {opt.secLabel ? t('mushaf.secShort', { n: opt.secLabel }) : t('mushaf.pauseNone')}
                     </button>
                   ))}
                 </div>
@@ -1713,7 +1755,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                       : 'bg-black/20 border-white/15 text-[#c9c5b6]'
                   }`}
                 >
-                  انتقال تلقائي: {prefs.autoNextPage ? 'مفعل' : 'متوقف'}
+                  {t('mushaf.autoNext', { state: prefs.autoNextPage ? t('mushaf.on') : t('mushaf.off') })}
                 </button>
                 <button
                   type="button"
@@ -1725,7 +1767,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                   className="h-7 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[#faf8f1] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>تصفير العداد</span>
+                  <span>{t('mushaf.resetCounter')}</span>
                 </button>
               </div>
             </div>
@@ -1748,7 +1790,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                       : 'text-[#e0ddd1] hover:bg-white/10'
                   }`}
                 >
-                  {RECITERS[id].short}
+                  {t(RECITERS[id].shortKey)}
                 </button>
               ))}
             </div>
@@ -1757,15 +1799,15 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               <button
                 type="button"
                 onClick={handlePrevAyah}
-                aria-label="الآية السابقة"
+                aria-label={t('mushaf.prevAyah')}
                 className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
               >
-                <SkipForward className="w-3.5 h-3.5" />
+                {isRTL ? <SkipForward className="w-3.5 h-3.5" /> : <SkipBack className="w-3.5 h-3.5" />}
               </button>
               <button
                 type="button"
                 onClick={() => void handleTogglePlay()}
-                aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}
+                aria-label={isPlaying ? t('mushaf.pauseFull') : t('mushaf.startPlay')}
                 className="h-9 px-3.5 rounded-lg bg-[#dccaa5] text-[#2b2e26] hover:bg-[#ebd0a3] inline-flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 {audioLoading ? (
@@ -1775,21 +1817,21 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                 ) : (
                   <Play className="w-4 h-4" />
                 )}
-                <span>{isPlaying ? 'إيقاف' : 'تلاوة'}</span>
+                <span>{isPlaying ? t('mushaf.pause') : t('mushaf.play')}</span>
               </button>
               <button
                 type="button"
                 onClick={handleNextAyah}
-                aria-label="الآية التالية"
+                aria-label={t('mushaf.nextAyah')}
                 className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
               >
-                <SkipBack className="w-3.5 h-3.5" />
+                {isRTL ? <SkipBack className="w-3.5 h-3.5" /> : <SkipForward className="w-3.5 h-3.5" />}
               </button>
               {isPlaying && (
                 <button
                   type="button"
                   onClick={stopAudio}
-                  aria-label="إيقاف كامل"
+                  aria-label={t('mushaf.stopAll')}
                   className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center cursor-pointer"
                 >
                   <Square className="w-3 h-3" />
@@ -1807,8 +1849,8 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
                   {audioError
                     ? audioError
                     : activeAyah
-                      ? `${activeAyah.surahName} · آية ${activeAyah.numberInSurah}`
-                      : `صفحة ${currentPage} · ${currentSurah.name}`}
+                      ? `${translateSurahName(lang, activeAyah.surahNumber)} · ${t('scope.ayahNum', { n: activeAyah.numberInSurah })}`
+                      : `${t('common.pageAbbr')} ${currentPage} · ${translateSurahName(lang, currentSurah.number)}`}
                 </span>
                 <span className="tabular-nums text-[#e7d9ba] shrink-0">
                   {formatTime(currentTime)} / {formatTime(duration)}
@@ -1816,7 +1858,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
               </div>
               <input
                 type="range"
-                aria-label="تقدم التلاوة"
+                aria-label={t('mushaf.progressAria')}
                 min={0}
                 max={duration || 1}
                 step={0.1}
@@ -1837,7 +1879,7 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
           <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
             <label className="inline-flex items-center gap-1 text-[11px] text-[#e0ddd1]">
               <select
-                aria-label="سرعة التلاوة"
+                aria-label={t('mushaf.speedAria')}
                 value={prefs.speed}
                 onChange={(e) =>
                   setPrefs((p) => ({ ...p, speed: Number(e.target.value) }))

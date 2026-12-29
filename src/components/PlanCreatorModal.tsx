@@ -8,6 +8,13 @@ import {
   getSurahByNumber,
   resolveScopeSummary,
 } from '../data/quranIndex';
+import {
+  translateJuzLabel,
+  translateQuranRefText,
+  translateSurahName,
+  useI18n,
+  type TranslationKey,
+} from '../i18n';
 import { DEFAULT_SETTINGS, DEFAULT_TARGETS } from '../hooks/usePlanState';
 import { RepetitionTargets, SessionConfig, SessionKey } from '../types/plan';
 import { getTodayISO } from '../utils/dateUtils';
@@ -34,11 +41,11 @@ interface PlanCreatorModalProps {
   }) => void;
 }
 
-const SCOPE_TABS: { id: Exclude<ScopeMode, 'default'>; label: string }[] = [
-  { id: 'juz', label: 'الأجزاء' },
-  { id: 'surahs', label: 'السور' },
-  { id: 'pages', label: 'الصفحات' },
-  { id: 'ayahs', label: 'الآيات' },
+const SCOPE_TABS: { id: Exclude<ScopeMode, 'default'>; labelKey: TranslationKey }[] = [
+  { id: 'juz', labelKey: 'scope.tabJuz' },
+  { id: 'surahs', labelKey: 'scope.tabSurahs' },
+  { id: 'pages', labelKey: 'scope.tabPages' },
+  { id: 'ayahs', labelKey: 'scope.tabAyahs' },
 ];
 
 const FULL_QURAN_SCOPE: PlanScopeConfig = {
@@ -58,17 +65,17 @@ const FULL_QURAN_SCOPE: PlanScopeConfig = {
 
 const TARGET_FIELDS: {
   key: keyof RepetitionTargets;
-  label: string;
+  labelKey: TranslationKey;
   min: number;
   max: number;
 }[] = [
-  { key: 'repeat', label: 'التكرار الأساسي', min: 1, max: 100 },
-  { key: 'yesterday', label: 'سرد الأمس القريب', min: 0, max: 30 },
-  { key: 'listen', label: 'الاستماع', min: 0, max: 10 },
-  { key: 'tafsir', label: 'التفسير', min: 0, max: 10 },
-  { key: 'record', label: 'التسجيل', min: 0, max: 15 },
-  { key: 'far', label: 'مراجعة البعيد', min: 0, max: 10 },
-  { key: 'nearLink', label: 'الربط القريب', min: 0, max: 10 },
+  { key: 'repeat', labelKey: 'target.repeatShort', min: 1, max: 100 },
+  { key: 'yesterday', labelKey: 'target.yesterdayShort', min: 0, max: 30 },
+  { key: 'listen', labelKey: 'target.listen', min: 0, max: 10 },
+  { key: 'tafsir', labelKey: 'target.tafsir', min: 0, max: 10 },
+  { key: 'record', labelKey: 'target.recordShort', min: 0, max: 15 },
+  { key: 'far', labelKey: 'target.farShort', min: 0, max: 10 },
+  { key: 'nearLink', labelKey: 'target.nearLink', min: 0, max: 10 },
 ];
 
 function cloneDefaultSessions(): Record<SessionKey, SessionConfig> {
@@ -102,6 +109,7 @@ export function PlanCreatorModal({
   onClose,
   onCreatePlan,
 }: PlanCreatorModalProps) {
+  const { t, lang } = useI18n();
   const [title, setTitle] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -201,7 +209,7 @@ export function PlanCreatorModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="إضافة خطة جديدة"
+      aria-label={t('creator.title')}
       className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-[#313a2d]/68"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -218,9 +226,9 @@ export function PlanCreatorModal({
               <Plus className="w-4 h-4 text-[#e7d9ba]" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold truncate">إضافة خطة جديدة</h2>
+              <h2 className="text-sm sm:text-base font-bold truncate">{t('creator.title')}</h2>
               <p className="text-[11px] text-[#e0ddd1] truncate">
-                جميع خيارات الخطة والمقدار والتكرار والمواعيد اليومية
+                {t('creator.sub')}
               </p>
             </div>
           </div>
@@ -228,7 +236,7 @@ export function PlanCreatorModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق النافذة"
+            aria-label={t('common.close')}
             className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 inline-flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -240,33 +248,33 @@ export function PlanCreatorModal({
           {/* 1. Basic Info */}
           <section className="space-y-3">
             <h3 className="text-xs font-bold text-[#5b6b54] pb-1.5 border-b border-[#e5e2d6]">
-              1. البيانات الأساسية
+              {t('creator.sec1')}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-[#3f4238]">اسم الخطة (اختياري)</span>
+                <span className="text-xs font-semibold text-[#3f4238]">{t('plans.nameOpt')}</span>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={`مثال: ${preview.label}`}
+                  placeholder={t('plans.namePh', { label: translateQuranRefText(lang, preview.label) })}
                   className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-[#3f4238]">صاحب الخطة</span>
+                <span className="text-xs font-semibold text-[#3f4238]">{t('ctrl.ownerName')}</span>
                 <input
                   type="text"
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
-                  placeholder="الاسم (اختياري)"
+                  placeholder={t('ctrl.ownerPh')}
                   className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
                 />
               </label>
 
               <div className="space-y-1">
-                <span className="text-xs font-semibold text-[#3f4238] block">تاريخ البداية</span>
+                <span className="text-xs font-semibold text-[#3f4238] block">{t('ctrl.startDate')}</span>
                 <div className="flex items-center gap-1.5">
                   <input
                     type="date"
@@ -279,7 +287,7 @@ export function PlanCreatorModal({
                     onClick={() => setStartDate(getTodayISO())}
                     className="h-9 px-2.5 rounded-lg bg-[#eae6dc] border border-[#c5c0ae] text-[#5b6b54] text-[11px] font-semibold whitespace-nowrap hover:bg-[#dfdace] cursor-pointer shrink-0"
                   >
-                    اليوم
+                    {t('sessEd.today')}
                   </button>
                 </div>
               </div>
@@ -289,13 +297,13 @@ export function PlanCreatorModal({
           {/* 2. Scope & Distribution */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#e5e2d6]">
-              <h3 className="text-xs font-bold text-[#5b6b54]">2. نطاق الخطة وتوزيع المقدار</h3>
+              <h3 className="text-xs font-bold text-[#5b6b54]">{t('creator.sec2')}</h3>
               <button
                 type="button"
                 onClick={() => setDraft({ ...FULL_QURAN_SCOPE })}
                 className="h-6 px-2 rounded-md bg-[#e8eee3] hover:bg-[#dce4d6] text-[#4a5844] text-[10px] font-bold cursor-pointer"
               >
-                كامل القرآن (604 ص)
+                {t('scope.fullQuranBtn')}
               </button>
             </div>
 
@@ -311,7 +319,7 @@ export function PlanCreatorModal({
                       : 'text-[#505246] hover:text-[#30332b]'
                   }`}
                 >
-                  {tab.label}
+                  {t(tab.labelKey)}
                 </button>
               ))}
             </div>
@@ -319,7 +327,7 @@ export function PlanCreatorModal({
             {draft.mode === 'juz' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">من الجزء</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.fromJuz')}</span>
                   <select
                     value={draft.fromJuz}
                     onChange={(e) => {
@@ -334,14 +342,14 @@ export function PlanCreatorModal({
                   >
                     {ALL_JUZ.map((j) => (
                       <option key={j.number} value={j.number}>
-                        {j.name} (ص {j.startPage}–{j.endPage})
+                        {translateJuzLabel(lang, j.number)} ({t('common.pageShort', { range: `${j.startPage}–${j.endPage}` })})
                       </option>
                     ))}
                   </select>
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">إلى الجزء</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.toJuz')}</span>
                   <select
                     value={draft.toJuz}
                     onChange={(e) =>
@@ -351,7 +359,7 @@ export function PlanCreatorModal({
                   >
                     {ALL_JUZ.map((j) => (
                       <option key={j.number} value={j.number}>
-                        {j.name} (ص {j.startPage}–{j.endPage})
+                        {translateJuzLabel(lang, j.number)} ({t('common.pageShort', { range: `${j.startPage}–${j.endPage}` })})
                       </option>
                     ))}
                   </select>
@@ -362,7 +370,7 @@ export function PlanCreatorModal({
             {draft.mode === 'surahs' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">من سورة</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.fromSurah')}</span>
                   <select
                     value={draft.fromSurah}
                     onChange={(e) => {
@@ -377,14 +385,14 @@ export function PlanCreatorModal({
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
-                        {s.number}. {s.name} (ص {s.startPage})
+                        {s.number}. {translateSurahName(lang, s.number, s.name)} ({t('common.pageShort', { range: s.startPage })})
                       </option>
                     ))}
                   </select>
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">إلى سورة</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.toSurah')}</span>
                   <select
                     value={draft.toSurah}
                     onChange={(e) =>
@@ -394,7 +402,7 @@ export function PlanCreatorModal({
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
-                        {s.number}. {s.name} ({s.ayahs} آية)
+                        {s.number}. {translateSurahName(lang, s.number, s.name)} ({translateQuranRefText(lang, `${s.ayahs} آية`)})
                       </option>
                     ))}
                   </select>
@@ -405,7 +413,7 @@ export function PlanCreatorModal({
             {draft.mode === 'pages' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">من صفحة (1–604)</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.fromPageRange')}</span>
                   <input
                     type="number"
                     min={1}
@@ -422,7 +430,7 @@ export function PlanCreatorModal({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">إلى صفحة (1–604)</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.toPageRange')}</span>
                   <input
                     type="number"
                     min={1}
@@ -443,7 +451,7 @@ export function PlanCreatorModal({
             {draft.mode === 'ayahs' && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">من سورة</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.fromSurah')}</span>
                   <select
                     value={draft.fromSurah}
                     onChange={(e) => {
@@ -467,7 +475,7 @@ export function PlanCreatorModal({
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
-                        {s.number}. {s.name}
+                        {s.number}. {translateSurahName(lang, s.number, s.name)}
                       </option>
                     ))}
                   </select>
@@ -475,7 +483,7 @@ export function PlanCreatorModal({
 
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-[#3f4238] tabular-nums">
-                    من آية (1–{fromSurahMeta.ayahs})
+                    {t('scope.fromAyahRange', { max: fromSurahMeta.ayahs })}
                   </span>
                   <input
                     type="number"
@@ -494,7 +502,7 @@ export function PlanCreatorModal({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">إلى سورة</span>
+                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.toSurah')}</span>
                   <select
                     value={draft.toSurah}
                     onChange={(e) => {
@@ -506,7 +514,7 @@ export function PlanCreatorModal({
                   >
                     {ALL_SURAHS.map((s) => (
                       <option key={s.number} value={s.number}>
-                        {s.number}. {s.name}
+                        {s.number}. {translateSurahName(lang, s.number, s.name)}
                       </option>
                     ))}
                   </select>
@@ -514,7 +522,7 @@ export function PlanCreatorModal({
 
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-[#3f4238] tabular-nums">
-                    إلى آية (1–{toSurahMeta.ayahs})
+                    {t('scope.toAyahRange', { max: toSurahMeta.ayahs })}
                   </span>
                   <input
                     type="number"
@@ -536,7 +544,7 @@ export function PlanCreatorModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
               <div className="sm:col-span-5 space-y-1">
-                <span className="text-xs font-medium text-[#3f4238] block">طريقة التوزيع</span>
+                <span className="text-xs font-medium text-[#3f4238] block">{t('scope.distMode')}</span>
                 <div className="grid grid-cols-2 p-1 bg-[#e5e2d6] rounded-lg gap-1">
                   <button
                     type="button"
@@ -549,7 +557,7 @@ export function PlanCreatorModal({
                         : 'text-[#505246]'
                     }`}
                   >
-                    صفحات يومياً
+                    {t('scope.pagesPerDay')}
                   </button>
                   <button
                     type="button"
@@ -562,7 +570,7 @@ export function PlanCreatorModal({
                         : 'text-[#505246]'
                     }`}
                   >
-                    عدد الأيام
+                    {t('scope.totalDaysShort')}
                   </button>
                 </div>
               </div>
@@ -570,7 +578,7 @@ export function PlanCreatorModal({
               <div className="sm:col-span-3">
                 {draft.distributionMode === 'pagesPerDay' ? (
                   <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[#3f4238]">صفحة / يوم</span>
+                    <span className="text-xs font-medium text-[#3f4238]">{t('scope.dailyShort')}</span>
                     <input
                       type="number"
                       min={1}
@@ -587,7 +595,7 @@ export function PlanCreatorModal({
                   </label>
                 ) : (
                   <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[#3f4238]">الأيام الكلية</span>
+                    <span className="text-xs font-medium text-[#3f4238]">{t('scope.allDaysShort')}</span>
                     <input
                       type="number"
                       min={1}
@@ -607,10 +615,10 @@ export function PlanCreatorModal({
 
               <div className="sm:col-span-4 h-9 rounded-lg bg-[#f1efe8] border border-[#d2cdbd] px-3 flex items-center justify-between text-xs tabular-nums">
                 <span className="text-[#505246]">
-                  <strong>{preview.totalPages}</strong> صفحة
+                  <strong>{t('common.pagesCount', { n: preview.totalPages })}</strong>
                 </span>
                 <span className="text-[#b5b0a0]">·</span>
-                <span className="font-bold text-[#5b6b54]">{preview.estimatedDays} يوماً</span>
+                <span className="font-bold text-[#5b6b54]">{t('common.daysCount', { n: preview.estimatedDays })}</span>
               </div>
             </div>
           </section>
@@ -619,14 +627,14 @@ export function PlanCreatorModal({
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#e5e2d6]">
               <h3 className="text-xs font-bold text-[#5b6b54]">
-                3. إعدادات التكرار والمهام اليومية
+                {t('creator.sec3')}
               </h3>
               <button
                 type="button"
                 onClick={() => setTargets({ ...DEFAULT_TARGETS })}
                 className="text-[11px] font-semibold text-[#5b6b54] hover:underline cursor-pointer"
               >
-                القيم الافتراضية
+                {t('creator.defaultsBtn')}
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -636,7 +644,7 @@ export function PlanCreatorModal({
                   className="rounded-lg bg-[#f5f3ec] border border-[#e0ddd1] px-2.5 py-2 space-y-1 block"
                 >
                   <span className="text-[11px] font-semibold text-[#3f4238] block truncate">
-                    {field.label}
+                    {t(field.labelKey)}
                   </span>
                   <input
                     type="number"
@@ -661,11 +669,13 @@ export function PlanCreatorModal({
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2 rounded-xl bg-[#f5f3ec] border border-[#e0ddd1] px-3 py-2.5">
               <h3 className="text-xs font-bold text-[#5b6b54] truncate">
-                4. الجلسات والمواعيد والتذكير
+                4. {t('creator.sessionsSection')}
               </h3>
               <span className="text-[11px] text-[#636156] whitespace-nowrap shrink-0 tabular-nums">
-                {Object.keys(sessions).length} جلسات ·{' '}
-                {Object.values(sessions).filter((s) => s.enabled && s.reminderEnabled !== false).length} تذكير
+                {t('plans.sessionsSummary', {
+                  sessions: Object.keys(sessions).length,
+                  reminders: Object.values(sessions).filter((s) => s.enabled && s.reminderEnabled !== false).length,
+                })}
               </span>
             </div>
 
@@ -686,14 +696,14 @@ export function PlanCreatorModal({
             onClick={onClose}
             className="h-9 px-3.5 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-[#43453b] hover:bg-[#e5e2d6] text-xs font-semibold cursor-pointer"
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
             className="h-9 px-4 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
-            <span>إنشاء وإضافة الخطة</span>
+            <span>{t('plans.createAndAdd')}</span>
           </button>
         </div>
       </form>

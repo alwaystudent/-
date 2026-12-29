@@ -1,7 +1,16 @@
 import { PLAN_DAYS } from '../data/planData';
 import { buildCustomPlanDays, resolveScopeSummary } from '../data/quranIndex';
+import {
+  formatDateLocalized,
+  LANGUAGE_MAP,
+  translate,
+  translatePlanOrScopeTitle,
+  translateQuranRefText,
+  translateSessionTitle,
+  type LanguageCode,
+} from '../i18n';
 import type { DayPlan, SavedPlan, SessionKey } from '../types/plan';
-import { formatPlanDate, getTodayISO } from './dateUtils';
+import { getTodayISO } from './dateUtils';
 import { getDaySessionDetail } from './sessionSchedule';
 
 export interface PlanPdfResult {
@@ -67,8 +76,10 @@ function truncateText(text: string, maxLen: number): string {
 function buildRowsHtml(
   days: DayPlan[],
   plan: SavedPlan,
-  activeKeys: SessionKey[]
+  activeKeys: SessionKey[],
+  lang: LanguageCode
 ): string {
+  const isRTL = LANGUAGE_MAP[lang]?.dir === 'rtl';
   return days
     .map((d, idx) => {
       const progress = plan.days[d.day];
@@ -78,7 +89,7 @@ function buildRowsHtml(
       );
       const isAllDone = completedCount === activeKeys.length;
       const isPartial = completedCount > 0 && !isAllDone;
-      const dateLabel = formatPlanDate(plan.startDate, d.day - 1);
+      const dateLabel = formatDateLocalized(lang, plan.startDate, d.day - 1);
       const rowBg = isAllDone
         ? '#eef1e8'
         : idx % 2 === 1
@@ -86,7 +97,7 @@ function buildRowsHtml(
           : '#ffffff';
 
       const statusText = isAllDone
-        ? 'مكتمل'
+        ? translate(lang, 'today.completedBadge')
         : isPartial
           ? `${completedCount}/${activeKeys.length}`
           : '—';
@@ -105,26 +116,38 @@ function buildRowsHtml(
         .map((k) => {
           const done = Boolean(progress?.completed[k]);
           const detail = getDaySessionDetail(d, k);
-          const mainText = truncateText(detail.newText || '—', 58);
+          const rawMain = detail.newText
+            ? translateQuranRefText(lang, detail.newText)
+            : '—';
+          const mainText = truncateText(rawMain, 58);
           const extraText =
             k === 'fajr' && detail.yesterdayText && plan.settings.targets.yesterday > 0
-              ? `مراجعة القريب: ${truncateText(detail.yesterdayText, 38)}`
+              ? `${translate(lang, 'sched.yesterdayLabel', { n: plan.settings.targets.yesterday })}${truncateText(
+                  translateQuranRefText(lang, detail.yesterdayText),
+                  38
+                )}`
               : k === 'dhuhr' && detail.farText && plan.settings.targets.far > 0
-                ? `بعيد: ${truncateText(detail.farText, 38)}`
+                ? `${translate(lang, 'sched.farLabel', { n: plan.settings.targets.far })}${truncateText(
+                    translateQuranRefText(lang, detail.farText),
+                    38
+                  )}`
                 : k === 'isha' &&
                     detail.nearLinkText &&
                     plan.settings.targets.nearLink > 0
-                  ? `ربط: ${truncateText(detail.nearLinkText, 38)}`
+                  ? `${translate(lang, 'sched.nearLinkLabel', { n: plan.settings.targets.nearLink })}${truncateText(
+                      translateQuranRefText(lang, detail.nearLinkText),
+                      38
+                    )}`
                   : '';
 
-          return `<td style="padding:7px 8px;border-bottom:1px solid #d7d3c5;vertical-align:top;font-size:10px;line-height:1.45;color:#30332b;">
+          return `<td style="padding:7px 8px;border-bottom:1px solid #d7d3c5;vertical-align:top;font-size:10px;line-height:1.45;color:#30332b;text-align:${isRTL ? 'right' : 'left'};">
             <div style="display:flex;align-items:flex-start;gap:4px;">
               <span style="display:inline-block;width:11px;height:11px;line-height:10px;text-align:center;border-radius:3px;font-size:8px;font-weight:700;flex-shrink:0;margin-top:2px;background:${done ? '#5b6b54' : '#ffffff'};color:${done ? '#ffffff' : 'transparent'};border:1px solid ${done ? '#5b6b54' : '#c6af91'};">&#10003;</span>
               <span style="font-weight:600;color:${done ? '#5b6b54' : '#30332b'};">${escapeHtml(mainText)}</span>
             </div>
             ${
               extraText
-                ? `<div style="margin-top:2px;padding-right:15px;font-size:8.5px;color:#5c5b4f;">${escapeHtml(extraText)}</div>`
+                ? `<div style="margin-top:2px;${isRTL ? 'padding-right' : 'padding-left'}:15px;font-size:8.5px;color:#5c5b4f;">${escapeHtml(extraText)}</div>`
                 : ''
             }
           </td>`;
@@ -132,8 +155,8 @@ function buildRowsHtml(
         .join('');
 
       return `<tr style="background:${rowBg};">
-        <td style="padding:7px 8px;border-bottom:1px solid #d7d3c5;vertical-align:top;white-space:nowrap;width:78px;">
-          <div style="font-size:10.5px;font-weight:700;color:#5b6b54;">اليوم ${d.day}</div>
+        <td style="padding:7px 8px;border-bottom:1px solid #d7d3c5;vertical-align:top;white-space:nowrap;width:78px;text-align:${isRTL ? 'right' : 'left'};">
+          <div style="font-size:10.5px;font-weight:700;color:#5b6b54;">${escapeHtml(translate(lang, 'common.dayNum', { n: d.day }))}</div>
           ${
             dateLabel
               ? `<div style="font-size:8px;color:#68665a;margin-top:2px;">${escapeHtml(dateLabel)}</div>`
@@ -155,13 +178,16 @@ function buildRowsHtml(
 function buildTableHtml(
   days: DayPlan[],
   plan: SavedPlan,
-  activeKeys: SessionKey[]
+  activeKeys: SessionKey[],
+  lang: LanguageCode
 ): string {
+  const isRTL = LANGUAGE_MAP[lang]?.dir === 'rtl';
+  const alignStart = isRTL ? 'right' : 'left';
   const headers = activeKeys
     .map(
       (k) =>
-        `<th style="padding:8px 8px;text-align:right;font-size:10px;font-weight:700;color:#faf8f1;border-bottom:2px solid #a88c62;">${escapeHtml(
-          plan.settings.sessions[k].title
+        `<th style="padding:8px 8px;text-align:${alignStart};font-size:10px;font-weight:700;color:#faf8f1;border-bottom:2px solid #a88c62;">${escapeHtml(
+          translateSessionTitle(lang, k, plan.settings.sessions[k].title)
         )}</th>`
     )
     .join('');
@@ -169,20 +195,29 @@ function buildTableHtml(
   return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;background:#ffffff;border:1px solid #cbc6b4;border-radius:8px;overflow:hidden;">
     <thead>
       <tr style="background:#5b6b54;">
-        <th style="padding:8px 8px;text-align:right;font-size:10px;font-weight:700;color:#faf8f1;border-bottom:2px solid #a88c62;width:78px;">اليوم</th>
-        <th style="padding:8px 6px;text-align:center;font-size:10px;font-weight:700;color:#faf8f1;border-bottom:2px solid #a88c62;width:62px;">الصفحات</th>
+        <th style="padding:8px 8px;text-align:${alignStart};font-size:10px;font-weight:700;color:#faf8f1;border-bottom:2px solid #a88c62;width:78px;">${escapeHtml(translate(lang, 'common.day'))}</th>
+        <th style="padding:8px 6px;text-align:center;font-size:10px;font-weight:700;color:#faf8f1;border-bottom:2px solid #a88c62;width:62px;">${escapeHtml(translate(lang, 'mushaf.mode.page'))}</th>
         ${headers}
-        <th style="padding:8px 6px;text-align:center;font-size:10px;font-weight:700;color:#faf8f1;border-bottom:2px solid #a88c62;width:58px;">الحالة</th>
+        <th style="padding:8px 6px;text-align:center;font-size:10px;font-weight:700;color:#faf8f1;border-bottom:2px solid #a88c62;width:58px;">${escapeHtml(translate(lang, 'sched.colProgress'))}</th>
       </tr>
     </thead>
     <tbody>
-      ${buildRowsHtml(days, plan, activeKeys)}
+      ${buildRowsHtml(days, plan, activeKeys, lang)}
     </tbody>
   </table>`;
 }
 
-function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
+function buildReportHtml(
+  plan: SavedPlan,
+  lang: LanguageCode = 'ar'
+): { html: string; pageCount: number } {
+  const meta = LANGUAGE_MAP[lang] ?? LANGUAGE_MAP.ar;
+  const isRTL = meta.dir === 'rtl';
   const scopeSummary = resolveScopeSummary(plan.settings.scope);
+  const localizedScopeLabel = translateQuranRefText(
+    lang,
+    translatePlanOrScopeTitle(lang, scopeSummary.label)
+  );
   const activeKeys = getActiveSessionKeys(plan);
   const days = getEffectivePlanDays(plan);
   const totalDays = days.length;
@@ -211,17 +246,18 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
       note: plan.days[d.day].note.trim(),
     }));
 
-  const title = plan.settings.customPlanTitle.trim() || scopeSummary.label;
+  const rawTitle = plan.settings.customPlanTitle.trim() || scopeSummary.label;
+  const title = translateQuranRefText(lang, translatePlanOrScopeTitle(lang, rawTitle));
   const owner = plan.settings.ownerName.trim();
-  const generatedAt = new Intl.DateTimeFormat('ar-SA-u-nu-latn', {
+  const generatedAt = new Intl.DateTimeFormat(meta.intlLocale, {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   }).format(new Date());
 
   const startFormatted = plan.startDate
-    ? formatPlanDate(plan.startDate, 0) || plan.startDate
-    : 'غير محدد';
+    ? formatDateLocalized(lang, plan.startDate, 0) || plan.startDate
+    : '—';
 
   // Split days across A4 pages
   const dayChunks: DayPlan[][] = [];
@@ -245,15 +281,15 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
   const totalPagesCount = dayChunks.length + noteChunks.length;
   const pageFooter = (pageNum: number) =>
     `<div style="margin-top:auto;padding-top:10px;border-top:1px solid #d2cdbd;display:flex;align-items:center;justify-content:space-between;font-size:9px;color:#68665a;">
-      <span>خطة تثبيت وإتقان القرآن الكريم · ${escapeHtml(generatedAt)}</span>
-      <span style="font-weight:700;color:#5b6b54;">صفحة ${pageNum} من ${totalPagesCount}</span>
+      <span>${escapeHtml(translate(lang, 'app.fullName'))} · ${escapeHtml(generatedAt)}</span>
+      <span style="font-weight:700;color:#5b6b54;">${escapeHtml(translate(lang, 'share.pageProgress', { curr: pageNum, total: totalPagesCount }).replace(/\.\.\.$/, ''))}</span>
     </div>`;
 
   const miniHeader = (sectionTitle: string) =>
     `<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:14px;border-bottom:2px solid #a88c62;">
       <div>
         <div style="font-size:14px;font-weight:700;color:#5b6b54;">${escapeHtml(title)}</div>
-        <div style="font-size:9.5px;color:#5c5b4f;margin-top:2px;">${escapeHtml(scopeSummary.label)}${owner ? ` · ${escapeHtml(owner)}` : ''}</div>
+        <div style="font-size:9.5px;color:#5c5b4f;margin-top:2px;">${escapeHtml(localizedScopeLabel)}${owner ? ` · ${escapeHtml(owner)}` : ''}</div>
       </div>
       <div style="font-size:11px;font-weight:700;color:#7a6544;background:#f0ede2;padding:4px 10px;border-radius:6px;border:1px solid #e2c89e;">${escapeHtml(sectionTitle)}</div>
     </div>`;
@@ -263,11 +299,11 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
   // Page 1: Cover Header + KPIs + Distribution + First chunk of schedule
   const distText =
     plan.settings.scope.distributionMode === 'totalDays'
-      ? `توزيع على ${totalDays} يوماً`
-      : `${plan.settings.scope.pagesPerDay} صفحات / يوم`;
+      ? translate(lang, 'common.daysCount', { n: totalDays })
+      : `${plan.settings.scope.pagesPerDay} ${translate(lang, 'mushaf.mode.page')} / ${translate(lang, 'common.day')}`;
 
   const activeSessionNames = activeKeys
-    .map((k) => plan.settings.sessions[k].title)
+    .map((k) => translateSessionTitle(lang, k, plan.settings.sessions[k].title))
     .join(' · ');
 
   pagesHtml.push(`
@@ -276,16 +312,16 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
       <div style="background:linear-gradient(135deg,#5b6b54 0%,#424e3d 100%);color:#faf8f1;border-radius:14px;padding:22px 26px;border-top:4px solid #cbb589;border-bottom:2px solid #a88c62;margin-bottom:16px;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
           <div style="flex:1;min-width:0;">
-            <div style="font-size:10px;font-weight:600;color:#dccaa5;margin-bottom:5px;">خطة تثبيت وإتقان القرآن الكريم</div>
+            <div style="font-size:10px;font-weight:600;color:#dccaa5;margin-bottom:5px;">${escapeHtml(translate(lang, 'app.fullName'))}</div>
             <div style="font-size:21px;font-weight:700;line-height:1.35;color:#faf8f1;">${escapeHtml(title)}</div>
             <div style="font-size:11.5px;color:#e0ddd1;margin-top:6px;">
-              ${escapeHtml(scopeSummary.label)}
-              ${owner ? ` &nbsp;·&nbsp; <strong style="color:#e6d7b6;">باسم: ${escapeHtml(owner)}</strong>` : ''}
+              ${escapeHtml(localizedScopeLabel)}
+              ${owner ? ` &nbsp;·&nbsp; <strong style="color:#e6d7b6;">${escapeHtml(translate(lang, 'share.byOwner', { name: owner }))}</strong>` : ''}
             </div>
           </div>
           <div style="text-align:center;background:rgba(255,255,255,0.1);border:1px solid rgba(227,195,120,0.45);border-radius:12px;padding:10px 16px;min-width:96px;">
             <div style="font-size:28px;font-weight:700;line-height:1.1;color:#e6d7b6;">${planPercent}%</div>
-            <div style="font-size:9.5px;color:#e0ddd1;margin-top:3px;">نسبة الإنجاز</div>
+            <div style="font-size:9.5px;color:#e0ddd1;margin-top:3px;">${escapeHtml(translate(lang, 'sched.colProgress'))}</div>
           </div>
         </div>
         <!-- Progress Bar -->
@@ -298,34 +334,34 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;">
         <div style="background:#ebe7dd;border-top:3px solid #5b6b54;border-radius:10px;padding:10px 12px;text-align:center;">
           <div style="font-size:17px;font-weight:700;color:#5b6b54;">${completedDays} / ${totalDays}</div>
-          <div style="font-size:9.5px;color:#5a5a4e;margin-top:2px;">الأيام المكتملة</div>
+          <div style="font-size:9.5px;color:#5a5a4e;margin-top:2px;">${escapeHtml(translate(lang, 'common.daysCount', { n: totalDays }))}</div>
         </div>
         <div style="background:#ebe7dd;border-top:3px solid #a88c62;border-radius:10px;padding:10px 12px;text-align:center;">
           <div style="font-size:17px;font-weight:700;color:#69563a;">${memorizedPages} / ${scopeSummary.totalPages}</div>
-          <div style="font-size:9.5px;color:#5a5a4e;margin-top:2px;">الصفحات المثبتة</div>
+          <div style="font-size:9.5px;color:#5a5a4e;margin-top:2px;">${escapeHtml(translate(lang, 'stats.pagesFixed'))}</div>
         </div>
         <div style="background:#ebe7dd;border-top:3px solid #5b6b54;border-radius:10px;padding:10px 12px;text-align:center;">
           <div style="font-size:17px;font-weight:700;color:#5b6b54;">${completedSessions} / ${totalSessions}</div>
-          <div style="font-size:9.5px;color:#5a5a4e;margin-top:2px;">المواعيد المنجزة</div>
+          <div style="font-size:9.5px;color:#5a5a4e;margin-top:2px;">${escapeHtml(translate(lang, 'stats.appointmentsDone'))}</div>
         </div>
         <div style="background:#ebe7dd;border-top:3px solid #3f5d6b;border-radius:10px;padding:10px 12px;text-align:center;">
           <div style="font-size:17px;font-weight:700;color:#3f5d6b;">×${plan.settings.targets.repeat}</div>
-          <div style="font-size:9.5px;color:#5a5a4e;margin-top:2px;">تكرار الجديد</div>
+          <div style="font-size:9.5px;color:#5a5a4e;margin-top:2px;">${escapeHtml(translate(lang, 'target.repeat'))}</div>
         </div>
       </div>
 
       <!-- Plan Metadata Summary -->
       <div style="background:#f5f2eb;border:1px solid #d7d3c5;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:9.5px;color:#3f4238;">
-        <div><span style="color:#68665a;">تاريخ البداية:</span> <strong>${escapeHtml(startFormatted)}</strong></div>
-        <div><span style="color:#68665a;">التوزيع:</span> <strong>${escapeHtml(distText)}</strong></div>
-        <div><span style="color:#68665a;">المواعيد:</span> <strong>${escapeHtml(activeSessionNames)}</strong></div>
+        <div><span style="color:#68665a;">${escapeHtml(translate(lang, 'ctrl.startDate'))}:</span> <strong>${escapeHtml(startFormatted)}</strong></div>
+        <div><span style="color:#68665a;">${escapeHtml(translate(lang, 'scope.distMode'))}:</span> <strong>${escapeHtml(distText)}</strong></div>
+        <div><span style="color:#68665a;">${escapeHtml(translate(lang, 'reminder.appointmentsBtn'))}:</span> <strong>${escapeHtml(activeSessionNames)}</strong></div>
       </div>
 
       <div style="font-size:12px;font-weight:700;color:#5b6b54;margin-bottom:8px;">
-        جدول الخطة اليومي (${days.length > FIRST_PAGE_ROWS ? `الأيام 1 – ${FIRST_PAGE_ROWS}` : `جميع الأيام: ${days.length}`})
+        ${escapeHtml(translate(lang, 'nav.schedule.title'))} (${days.length > FIRST_PAGE_ROWS ? `1 – ${FIRST_PAGE_ROWS}` : `${days.length}`})
       </div>
 
-      ${buildTableHtml(dayChunks[0] ?? [], plan, activeKeys)}
+      ${buildTableHtml(dayChunks[0] ?? [], plan, activeKeys, lang)}
       ${pageFooter(1)}
     </div>
   `);
@@ -337,8 +373,8 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
     const toDay = chunk[chunk.length - 1]?.day ?? fromDay;
     pagesHtml.push(`
       <div class="pdf-page" style="width:${A4_PX_WIDTH}px;height:${A4_PX_HEIGHT}px;padding:28px 30px;background:#fffdf8;box-sizing:border-box;display:flex;flex-direction:column;position:relative;overflow:hidden;">
-        ${miniHeader(`الأيام ${fromDay} – ${toDay}`)}
-        ${buildTableHtml(chunk, plan, activeKeys)}
+        ${miniHeader(`${fromDay} – ${toDay}`)}
+        ${buildTableHtml(chunk, plan, activeKeys, lang)}
         ${pageFooter(i + 1)}
       </div>
     `);
@@ -349,15 +385,15 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
     const pageNum = dayChunks.length + idx + 1;
     const itemsHtml = chunk
       .map(
-        (n) => `<div style="background:#faf3e8;border-right:3px solid #a88c62;border-radius:8px;padding:10px 12px;margin-bottom:8px;">
-          <div style="font-size:10px;font-weight:700;color:#5b6b54;margin-bottom:3px;">اليوم ${n.day} · ص ${escapeHtml(n.pageRange)}</div>
+        (n) => `<div style="background:#faf3e8;${isRTL ? 'border-right' : 'border-left'}:3px solid #a88c62;border-radius:8px;padding:10px 12px;margin-bottom:8px;">
+          <div style="font-size:10px;font-weight:700;color:#5b6b54;margin-bottom:3px;">${escapeHtml(translate(lang, 'common.dayNum', { n: n.day }))} · ${escapeHtml(translate(lang, 'common.pageShort', { range: n.pageRange }))}</div>
           <div style="font-size:10px;line-height:1.6;color:#373a30;white-space:pre-wrap;">${escapeHtml(n.note)}</div>
         </div>`
       )
       .join('');
     pagesHtml.push(`
       <div class="pdf-page" style="width:${A4_PX_WIDTH}px;height:${A4_PX_HEIGHT}px;padding:28px 30px;background:#fffdf8;box-sizing:border-box;display:flex;flex-direction:column;position:relative;overflow:hidden;">
-        ${miniHeader(`ملاحظات وتأملات (${notesList.length})`)}
+        ${miniHeader(`${translate(lang, 'stats.notesCount')} (${notesList.length})`)}
         <div>${itemsHtml}</div>
         ${pageFooter(pageNum)}
       </div>
@@ -365,7 +401,7 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
   });
 
   const html = `<!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="${meta.code}" dir="${meta.dir}">
 <head>
   <meta charset="utf-8" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -376,7 +412,7 @@ function buildReportHtml(plan: SavedPlan): { html: string; pageCount: number } {
     html, body {
       margin: 0;
       padding: 0;
-      direction: rtl;
+      direction: ${meta.dir};
       background: #ffffff;
       color: #30332b;
       font-family: "IBM Plex Sans Arabic", "Amiri", Tahoma, Arial, sans-serif;
@@ -414,7 +450,8 @@ async function waitForFonts(doc: Document): Promise<void> {
 
 export async function generatePlanPdfFile(
   plan: SavedPlan,
-  onProgress?: (current: number, total: number) => void
+  onProgress?: (current: number, total: number) => void,
+  lang: LanguageCode = 'ar'
 ): Promise<{ file: File; blob: Blob; fileName: string; pageCount: number }> {
   const [{ jsPDF }, html2canvasModule] = await Promise.all([
     import('jspdf'),
@@ -422,7 +459,7 @@ export async function generatePlanPdfFile(
   ]);
   const html2canvas = html2canvasModule.default;
 
-  const { html, pageCount } = buildReportHtml(plan);
+  const { html, pageCount } = buildReportHtml(plan, lang);
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.style.position = 'fixed';
@@ -438,7 +475,7 @@ export async function generatePlanPdfFile(
   try {
     const iframeDoc = iframe.contentDocument;
     if (!iframeDoc) {
-      throw new Error('تعذر تهيئة مستند الطباعة المؤقت.');
+      throw new Error(translate(lang, 'share.pdfError'));
     }
 
     iframeDoc.open();
@@ -523,24 +560,28 @@ export async function exportOrSharePlanPdf(
   plan: SavedPlan,
   mode: 'download' | 'share',
   onProgress?: (current: number, total: number) => void,
-  shareText?: string
+  shareText?: string,
+  lang: LanguageCode = 'ar'
 ): Promise<PlanPdfResult> {
-  const { file, blob, fileName, pageCount } = await generatePlanPdfFile(plan, onProgress);
+  const { file, blob, fileName, pageCount } = await generatePlanPdfFile(plan, onProgress, lang);
   const scope = resolveScopeSummary(plan.settings.scope);
-  const displayTitle = plan.settings.customPlanTitle.trim() || scope.label;
+  const displayTitle = translateQuranRefText(
+    lang,
+    translatePlanOrScopeTitle(lang, plan.settings.customPlanTitle.trim() || scope.label)
+  );
 
   if (mode === 'share' && canSharePdfFile(file)) {
     try {
       await navigator.share({
         title: displayTitle,
-        text: shareText || `ملف PDF لخطة: ${displayTitle}`,
+        text: shareText || displayTitle,
         files: [file],
       });
       return {
         status: 'shared',
         fileName,
         pageCount,
-        message: `تمت مشاركة ملف PDF لخطة «${displayTitle}» بنجاح.`,
+        message: translate(lang, 'share.nativeDone', { title: displayTitle }),
       };
     } catch (err) {
       // User cancelled share sheet
@@ -549,7 +590,7 @@ export async function exportOrSharePlanPdf(
           status: 'shared',
           fileName,
           pageCount,
-          message: 'تم إلغاء نافذة المشاركة.',
+          message: translate(lang, 'share.nativeAborted'),
         };
       }
       // Fall through to direct download on unsupported environments
@@ -563,7 +604,7 @@ export async function exportOrSharePlanPdf(
     pageCount,
     message:
       mode === 'share'
-        ? `تم تنزيل ملف PDF (${pageCount} صفحات) — يمكنك إرفاقه مباشرة في واتساب أو تيليجرام أو أي منصة تواصل.`
-        : `تم تصدير ملف PDF للخطة بنجاح (${pageCount} صفحات).`,
+        ? translate(lang, 'share.desktopDownloaded', { pages: pageCount })
+        : translate(lang, 'share.pdfDownloaded', { pages: pageCount }),
   };
 }

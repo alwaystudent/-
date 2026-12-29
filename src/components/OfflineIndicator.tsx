@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 export function OfflineIndicator() {
+  const { t } = useI18n();
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -22,9 +24,9 @@ export function OfflineIndicator() {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg bg-[#7a6544] px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
+    <div className="fixed bottom-4 start-4 z-50 flex items-center gap-2 rounded-lg bg-[#7a6544] px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span>وضع عدم الاتصال — يتم استخدام النسخة المحفوظة</span>
+      <span>{t('app.offlineBanner')}</span>
     </div>
   );
 }

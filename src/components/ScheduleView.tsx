@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   ChevronDown,
   ChevronUp,
@@ -11,9 +12,15 @@ import {
   Search,
   Table2,
 } from 'lucide-react';
+import {
+  formatDateLocalized,
+  formatTime12hLocalized,
+  translateQuranRefText,
+  translateSessionTitle,
+  useI18n,
+} from '../i18n';
 import { DayPlan, DayProgress, PlanSettings, SessionKey } from '../types/plan';
-import { formatPlanDate } from '../utils/dateUtils';
-import { formatTime12hAr, getDaySessionDetail } from '../utils/sessionSchedule';
+import { getDaySessionDetail } from '../utils/sessionSchedule';
 
 interface ScheduleViewProps {
   startDate: string;
@@ -52,6 +59,8 @@ export function ScheduleView({
   onExportPdf,
   isExportingPdf = false,
 }: ScheduleViewProps) {
+  const { t, lang, isRTL } = useI18n();
+  const DirArrow = isRTL ? ArrowLeft : ArrowRight;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [selectedWeek, setSelectedWeek] = useState<number>(0); // 0 = all weeks
@@ -77,7 +86,7 @@ export function ScheduleView({
       ).length;
       sections.push({
         index: Math.floor(i / 7) + 1,
-        label: `الأسبوع ${Math.floor(i / 7) + 1}`,
+        label: t('sched.weekLabel', { n: Math.floor(i / 7) + 1 }),
         startDay,
         endDay,
         days: slice,
@@ -85,7 +94,7 @@ export function ScheduleView({
       });
     }
     return sections;
-  }, [planDays, activeSessionKeys, daysProgress]);
+  }, [planDays, activeSessionKeys, daysProgress, t]);
 
   const counts = useMemo(() => {
     let done = 0;
@@ -119,10 +128,12 @@ export function ScheduleView({
       if (!q) return true;
       const hay = [
         String(d.day),
-        `اليوم ${d.day}`,
+        t('common.dayNum', { n: d.day }),
         d.pageRange,
         ...d.surahTags,
+        ...d.surahTags.map((s) => translateQuranRefText(lang, s)),
         ...activeSessionKeys.map((k) => getDaySessionDetail(d, k).newText),
+        ...activeSessionKeys.map((k) => translateQuranRefText(lang, getDaySessionDetail(d, k).newText)),
         d.sessions.fajr?.yesterdayText ?? '',
         d.sessions.dhuhr?.farText ?? '',
         d.sessions.isha?.nearLinkText ?? '',
@@ -133,7 +144,7 @@ export function ScheduleView({
 
       return hay.includes(q);
     });
-  }, [query, filter, selectedWeek, weekSections, planDays, activeSessionKeys, daysProgress]);
+  }, [query, filter, selectedWeek, weekSections, planDays, activeSessionKeys, daysProgress, lang, t]);
 
   return (
     <div className="space-y-5">
@@ -142,18 +153,20 @@ export function ScheduleView({
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#30332b]">
-              الخطة ({planDays.length} يوماً)
+              {t('nav.schedule.title')} ({t('common.daysCount', { n: planDays.length })})
             </h1>
             <span className="px-2 py-0.5 rounded-md bg-[#e8eee3] text-[#5b6b54] text-[11px] font-semibold tabular-nums">
-              إنجاز {counts.percent}%
+              {counts.percent}%
             </span>
           </div>
           <p className="text-xs sm:text-sm text-[#5a5a4e]">
-            تصفح الخطة حسب الأسابيع، افتح تفاصيل أي يوم لتدوين ملاحظاتك أو عدّل الإنجاز مباشرة.
+            {t('nav.schedule.sub')}
           </p>
           <div className="h-1.5 w-full max-w-sm bg-[#dcd9cc] rounded-full overflow-hidden pt-0">
             <div
-              className="h-full bg-gradient-to-l from-[#6a7a63] to-[#5b6b54] rounded-full transition-transform duration-300 origin-right"
+              className={`h-full bg-gradient-to-l from-[#6a7a63] to-[#5b6b54] rounded-full transition-transform duration-300 ${
+                isRTL ? 'origin-right' : 'origin-left'
+              }`}
               style={{ transform: `scaleX(${Math.max(0.01, counts.percent / 100)})` }}
             />
           </div>
@@ -162,20 +175,20 @@ export function ScheduleView({
         {/* Search, Status Filter, View Toggle & Export */}
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 shrink-0">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#69665a] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#69665a] absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ابحث بسورة أو صفحة أو يوم..."
-              className="w-full sm:w-52 h-8 pr-8 pl-2.5 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-xs text-[#30332b] placeholder:text-[#7d7a6e] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
+              placeholder={t('sched.searchPlaceholder')}
+              className="w-full sm:w-52 h-8 ps-8 pe-2.5 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-xs text-[#30332b] placeholder:text-[#7d7a6e] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
             />
           </div>
 
           <div
             className="inline-flex items-center p-0.5 bg-[#e5e2d6] rounded-lg shrink-0"
             role="group"
-            aria-label="تصفية الأيام"
+            aria-label={t('sched.filterAll')}
           >
             <button
               type="button"
@@ -186,7 +199,7 @@ export function ScheduleView({
                   : 'text-[#5a5a4e] hover:text-[#30332b]'
               }`}
             >
-              الكل ({counts.all})
+              {t('sched.filterAll')} ({counts.all})
             </button>
             <button
               type="button"
@@ -197,7 +210,7 @@ export function ScheduleView({
                   : 'text-[#5a5a4e] hover:text-[#30332b]'
               }`}
             >
-              المتبقي ({counts.pending})
+              {t('sched.filterPending')} ({counts.pending})
             </button>
             <button
               type="button"
@@ -208,7 +221,7 @@ export function ScheduleView({
                   : 'text-[#5a5a4e] hover:text-[#30332b]'
               }`}
             >
-              مكتمل ({counts.done})
+              {t('sched.filterDone')} ({counts.done})
             </button>
           </div>
 
@@ -216,13 +229,13 @@ export function ScheduleView({
             <div
               className="hidden lg:inline-flex items-center p-0.5 bg-[#e5e2d6] rounded-lg"
               role="group"
-              aria-label="طريقة عرض الخطة"
+              aria-label={t('sched.viewModeAria')}
             >
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
-                title="عرض جدول"
-                aria-label="عرض جدول"
+                title={t('sched.viewTable')}
+                aria-label={t('sched.viewTable')}
                 className={`h-7 w-7 rounded-md inline-flex items-center justify-center transition-colors cursor-pointer ${
                   viewMode === 'table'
                     ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs'
@@ -234,8 +247,8 @@ export function ScheduleView({
               <button
                 type="button"
                 onClick={() => setViewMode('cards')}
-                title="عرض أقسام وبطاقات"
-                aria-label="عرض أقسام وبطاقات"
+                title={t('sched.viewCards')}
+                aria-label={t('sched.viewCards')}
                 className={`h-7 w-7 rounded-md inline-flex items-center justify-center transition-colors cursor-pointer ${
                   viewMode === 'cards'
                     ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs'
@@ -258,7 +271,7 @@ export function ScheduleView({
                 ) : (
                   <FileDown className="w-3.5 h-3.5" />
                 )}
-                <span>{isExportingPdf ? 'جارٍ...' : 'PDF'}</span>
+                <span>{isExportingPdf ? t('sched.exporting') : 'PDF'}</span>
               </button>
             )}
           </div>
@@ -268,7 +281,7 @@ export function ScheduleView({
       {/* Browsable Week / Section Tabs */}
       {weekSections.length > 0 && (
         <nav
-          aria-label="أقسام أسابيع الخطة"
+          aria-label={t('sched.weeksAria')}
           className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"
         >
           <button
@@ -280,7 +293,7 @@ export function ScheduleView({
                 : 'bg-[#fffdf8] border-[#d2cdbd] text-[#505246] hover:bg-[#f0ede2]'
             }`}
           >
-            جميع الأسابيع ({weekSections.length})
+            {t('sched.allWeeks', { n: weekSections.length })}
           </button>
           {weekSections.map((week) => {
             const active = selectedWeek === week.index;
@@ -315,7 +328,7 @@ export function ScheduleView({
       {filteredDays.length === 0 ? (
         <div className="bg-[#fffdf8] app-frame rounded-xl p-8 text-center space-y-3">
           <p className="text-sm font-medium text-[#3d4036]">
-            لا توجد أيام مطابقة للبحث أو القسم المحدد حالياً.
+            {t('sched.noResults')}
           </p>
           <button
             type="button"
@@ -326,7 +339,7 @@ export function ScheduleView({
             }}
             className="h-8 px-3.5 text-xs font-medium text-[#5b6b54] bg-[#eeebe2] rounded-lg hover:bg-[#e3dfd3] transition-colors cursor-pointer"
           >
-            إظهار جميع الأيام
+            {t('sched.showAllDays')}
           </button>
         </div>
       ) : (
@@ -335,23 +348,23 @@ export function ScheduleView({
           {viewMode === 'table' && (
             <div className="hidden lg:block bg-[#fffdf8] app-frame rounded-xl overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-right border-collapse">
+                <table className="w-full text-start border-collapse">
                   <thead>
                     <tr className="bg-[#5b6b54] text-white text-xs sm:text-sm">
                       <th className="py-3 px-4 font-semibold whitespace-nowrap w-[132px]">
-                        اليوم والصفحات
+                        {t('sched.colDayPages')}
                       </th>
                       {activeSessionKeys.map((key) => {
                         const cfg = settings.sessions[key];
                         if (!cfg) return null;
                         return (
                           <th key={key} className="py-3 px-4 font-semibold whitespace-nowrap">
-                            {cfg.title} ({formatTime12hAr(cfg.time)})
+                            {translateSessionTitle(lang, key, cfg.title)} ({formatTime12hLocalized(lang, cfg.time)})
                           </th>
                         );
                       })}
                       <th className="py-3 px-4 font-semibold whitespace-nowrap w-[136px] text-center">
-                        الإنجاز
+                        {t('sched.colProgress')}
                       </th>
                     </tr>
                   </thead>
@@ -359,7 +372,7 @@ export function ScheduleView({
                     {filteredDays.map((d) => {
                       const p = daysProgress[d.day];
                       const allDone = isDayDone(d.day);
-                      const dateLabel = formatPlanDate(startDate, d.day - 1);
+                      const dateLabel = formatDateLocalized(lang, startDate, d.day - 1);
 
                       return (
                         <tr
@@ -372,14 +385,14 @@ export function ScheduleView({
                             <button
                               type="button"
                               onClick={() => onSelectDay(d.day)}
-                              className="text-right group space-y-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b6b54] rounded"
+                              className="text-start group space-y-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b6b54] rounded"
                             >
                               <div className="flex items-center gap-1 font-bold text-[#5b6b54] group-hover:underline">
-                                <span>اليوم {d.day}</span>
-                                <ArrowLeft className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                <span>{t('common.dayNum', { n: d.day })}</span>
+                                <DirArrow className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                               </div>
                               <div className="text-xs font-medium text-[#5c5b4f] tabular-nums">
-                                ص {d.pageRange}
+                                {t('common.pageShort', { range: d.pageRange })}
                               </div>
                               {dateLabel && (
                                 <div className="text-[11px] text-[#68665a]">{dateLabel}</div>
@@ -394,33 +407,33 @@ export function ScheduleView({
                                 {key === 'fajr' && targets.yesterday > 0 && (
                                   <div className="text-xs leading-relaxed">
                                     <span className="font-semibold text-[#7a6544] tabular-nums">
-                                      الأمس القريب (×{targets.yesterday}):{' '}
+                                      {t('sched.yesterdayLabel', { n: targets.yesterday })}
                                     </span>
                                     <span className="text-[#43453b]">
-                                      {sDetail.yesterdayText}
+                                      {translateQuranRefText(lang, sDetail.yesterdayText ?? '')}
                                     </span>
                                   </div>
                                 )}
                                 <div className="text-xs leading-relaxed">
                                   <span className="font-semibold text-[#5b6b54] tabular-nums">
-                                    الجديد (×{targets.repeat}):{' '}
+                                    {t('sched.newLabel', { n: targets.repeat })}
                                   </span>
                                   <span className="text-[#30332b] font-medium">
-                                    {sDetail.newText}
+                                    {translateQuranRefText(lang, sDetail.newText)}
                                   </span>
                                 </div>
                                 {key === 'dhuhr' && targets.far > 0 && (
                                   <div className="text-xs leading-relaxed">
                                     <span className="font-semibold text-[#3f5d6b] tabular-nums">
-                                      البعيد (×{targets.far}):{' '}
+                                      {t('sched.farLabel', { n: targets.far })}
                                     </span>
                                     <span className="text-[#43453b]">
-                                      {sDetail.farText}
+                                      {translateQuranRefText(lang, sDetail.farText ?? '')}
                                     </span>
                                     {sDetail.farPages && (
                                       <span className="text-[#656357] tabular-nums">
                                         {' '}
-                                        [ص {sDetail.farPages}]
+                                        [{t('common.pageShort', { range: sDetail.farPages })}]
                                       </span>
                                     )}
                                   </div>
@@ -428,15 +441,15 @@ export function ScheduleView({
                                 {key === 'isha' && targets.nearLink > 0 && (
                                   <div className="text-xs leading-relaxed">
                                     <span className="font-semibold text-[#803f34] tabular-nums">
-                                      الربط القريب (×{targets.nearLink}):{' '}
+                                      {t('sched.nearLinkLabel', { n: targets.nearLink })}
                                     </span>
                                     <span className="text-[#43453b]">
-                                      {sDetail.nearLinkText}
+                                      {translateQuranRefText(lang, sDetail.nearLinkText ?? '')}
                                     </span>
                                     {sDetail.isFinalPlan && (
                                       <span className="font-semibold text-[#5b6b54]">
                                         {' '}
-                                        [ختم الخطة]
+                                        {t('sched.planEnd')}
                                       </span>
                                     )}
                                   </div>
@@ -460,7 +473,7 @@ export function ScheduleView({
                                         : 'bg-[#eeebe2] text-[#505246] hover:bg-[#e3dfd3]'
                                     }`}
                                   >
-                                    <span className="truncate">{settings.sessions[key]?.title ?? key}</span>
+                                    <span className="truncate">{translateSessionTitle(lang, key, settings.sessions[key]?.title)}</span>
                                     <span
                                       className={`w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 ${
                                         done
@@ -500,7 +513,7 @@ export function ScheduleView({
               );
               const allDone = count === activeSessionKeys.length;
               const isExpanded = expandedDay === d.day;
-              const dateLabel = formatPlanDate(startDate, d.day - 1);
+              const dateLabel = formatDateLocalized(lang, startDate, d.day - 1);
               const noteText = p?.note ?? '';
 
               return (
@@ -514,14 +527,14 @@ export function ScheduleView({
                     <button
                       type="button"
                       onClick={() => onSelectDay(d.day)}
-                      className="text-right space-y-0.5 cursor-pointer group min-w-0"
+                      className="text-start space-y-0.5 cursor-pointer group min-w-0"
                     >
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-sm sm:text-base font-bold text-[#5b6b54] group-hover:underline">
-                          اليوم {d.day}
+                          {t('common.dayNum', { n: d.day })}
                         </span>
                         <span className="text-[11px] font-medium text-[#5c5b4f] tabular-nums">
-                          ص {d.pageRange}
+                          {t('common.pageShort', { range: d.pageRange })}
                         </span>
                         {dateLabel && (
                           <span className="text-[10px] text-[#68665a]">· {dateLabel}</span>
@@ -529,7 +542,7 @@ export function ScheduleView({
                       </div>
                       {d.surahTags.length > 0 && (
                         <p className="text-[11px] text-[#69665a] truncate">
-                          {d.surahTags.slice(0, 3).join(' · ')}
+                          {d.surahTags.slice(0, 3).map((s) => translateQuranRefText(lang, s)).join(' · ')}
                         </p>
                       )}
                     </button>
@@ -547,7 +560,7 @@ export function ScheduleView({
                       <button
                         type="button"
                         onClick={() => setExpandedDay(isExpanded ? null : d.day)}
-                        aria-label={isExpanded ? 'إخفاء التفاصيل' : 'عرض التفاصيل والملاحظة'}
+                        aria-label={isExpanded ? t('sched.hideDetails') : t('sched.showDetails')}
                         className="w-7 h-7 rounded-md bg-[#eeebe2] hover:bg-[#e3dfd3] text-[#505246] inline-flex items-center justify-center transition-colors cursor-pointer"
                       >
                         {isExpanded ? (
@@ -564,9 +577,9 @@ export function ScheduleView({
                     {activeSessionKeys.map((key) => (
                       <div key={key} className="leading-relaxed">
                         <span className="font-semibold text-[#5b6b54]">
-                          {settings.sessions[key]?.title ?? key}:{' '}
+                          {translateSessionTitle(lang, key, settings.sessions[key]?.title)}:{' '}
                         </span>
-                        <span className="text-[#373a30]">{getDaySessionDetail(d, key).newText}</span>
+                        <span className="text-[#373a30]">{translateQuranRefText(lang, getDaySessionDetail(d, key).newText)}</span>
                       </div>
                     ))}
                   </div>
@@ -577,25 +590,25 @@ export function ScheduleView({
                       {targets.yesterday > 0 && d.sessions.fajr?.yesterdayText && (
                         <p className="leading-relaxed text-[#43453b]">
                           <span className="font-semibold text-[#7a6544]">
-                            سرد الأمس القريب (×{targets.yesterday}):{' '}
+                            {t('sched.yesterdayLong', { n: targets.yesterday })}
                           </span>
-                          {d.sessions.fajr.yesterdayText}
+                          {translateQuranRefText(lang, d.sessions.fajr.yesterdayText)}
                         </p>
                       )}
                       {targets.far > 0 && d.sessions.dhuhr?.farText && (
                         <p className="leading-relaxed text-[#43453b]">
                           <span className="font-semibold text-[#3f5d6b]">
-                            مراجعة البعيد (×{targets.far}):{' '}
+                            {t('sched.farLong', { n: targets.far })}
                           </span>
-                          {d.sessions.dhuhr.farText}
+                          {translateQuranRefText(lang, d.sessions.dhuhr.farText)}
                         </p>
                       )}
                       {targets.nearLink > 0 && d.sessions.isha?.nearLinkText && (
                         <p className="leading-relaxed text-[#43453b]">
                           <span className="font-semibold text-[#803f34]">
-                            الربط القريب (×{targets.nearLink}):{' '}
+                            {t('sched.nearLinkLabel', { n: targets.nearLink })}
                           </span>
-                          {d.sessions.isha.nearLinkText}
+                          {translateQuranRefText(lang, d.sessions.isha.nearLinkText)}
                         </p>
                       )}
 
@@ -603,13 +616,13 @@ export function ScheduleView({
                         <label className="block space-y-1 pt-1">
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5b6b54]">
                             <NotebookPen className="w-3 h-3" />
-                            ملاحظة اليوم {d.day}
+                            {t('sched.noteTitle', { day: d.day })}
                           </span>
                           <textarea
                             rows={2}
                             value={noteText}
                             onChange={(e) => onUpdateDayNote(d.day, e.target.value)}
-                            placeholder="دوّن آية أو موضعاً يحتاج تركيزاً..."
+                            placeholder={t('sched.notePlaceholder')}
                             className="w-full rounded-md border border-[#d2cdbd] bg-[#fffdf8] px-2.5 py-1.5 text-xs text-[#30332b] placeholder:text-[#7d7a6e] focus:border-[#5b6b54] focus:outline-none resize-y"
                           />
                         </label>
@@ -644,7 +657,7 @@ export function ScheduleView({
                             }`}
                           >
                             {done && <Check className="w-3 h-3 shrink-0" />}
-                            <span className="truncate">{settings.sessions[key]?.title ?? key}</span>
+                            <span className="truncate">{translateSessionTitle(lang, key, settings.sessions[key]?.title)}</span>
                           </button>
                         );
                       })}
@@ -652,12 +665,12 @@ export function ScheduleView({
                     <button
                       type="button"
                       onClick={() => onSelectDay(d.day)}
-                      title="فتح اليوم وعدادات التكرار"
-                      aria-label={`فتح اليوم ${d.day}`}
+                      title={t('sched.openDayTitle')}
+                      aria-label={t('sched.openDayAria', { day: d.day })}
                       className="h-8 px-2 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] hover:bg-[#f0ede2] text-[#5b6b54] text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
-                      <span>فتح</span>
-                      <ArrowLeft className="w-3 h-3" />
+                      <span>{t('sched.openDay')}</span>
+                      <DirArrow className="w-3 h-3" />
                     </button>
                   </div>
                 </article>
