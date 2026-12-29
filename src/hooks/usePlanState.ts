@@ -570,6 +570,9 @@ export function usePlanState() {
   const storeRef = useRef<PlansStore>(store);
   const persistTimerRef = useRef<number | null>(null);
   const hasPendingPersistRef = useRef(false);
+  const undoStackRef = useRef<{ snapshot: PlansStore; label: string }[]>([]);
+  const undoIdCounterRef = useRef(0);
+  const [lastUndoAction, setLastUndoAction] = useState<{ id: number; label: string } | null>(null);
 
   const persistStore = useCallback((next: PlansStore) => {
     try {
@@ -643,21 +646,77 @@ export function usePlanState() {
     [store]
   );
 
-  // Helper to update ONLY the currently active plan
-  const updateActivePlan = useCallback((updater: (plan: SavedPlan) => SavedPlan) => {
-    setStore((prev) => ({
-      ...prev,
-      plans: prev.plans.map((p) => (p.id === prev.activePlanId ? updater(p) : p)),
-    }));
+  // Centralized store updater that records immutable O(1) snapshots for instant Undo
+  const commitStore = useCallback(
+    (updater: (prev: PlansStore) => PlansStore, undoLabel?: string) => {
+      const prev = storeRef.current;
+      const next = updater(prev);
+      if (next === prev) return;
+      if (undoLabel) {
+        const stack = undoStackRef.current;
+        stack.push({ snapshot: prev, label: undoLabel });
+        if (stack.length > 15) stack.shift();
+        setLastUndoAction({ id: ++undoIdCounterRef.current, label: undoLabel });
+      }
+      storeRef.current = next;
+      setStore(next);
+    },
+    []
+  );
+
+  const undoLastAction = useCallback((): string | null => {
+    const stack = undoStackRef.current;
+    const entry = stack.pop();
+    if (!entry) {
+      setLastUndoAction(null);
+      return null;
+    }
+    storeRef.current = entry.snapshot;
+    setStore(entry.snapshot);
+    const nextTop = stack[stack.length - 1];
+    setLastUndoAction(nextTop ? { id: ++undoIdCounterRef.current, label: nextTop.label } : null);
+    return entry.label;
   }, []);
 
-  // Multi-plan actions
-  const selectPlan = useCallback((planId: string) => {
-    setStore((prev) => {
-      if (!prev.plans.some((p) => p.id === planId)) return prev;
-      return { ...prev, activePlanId: planId };
-    });
+  const clearUndo = useCallback(() => {
+    undoStackRef.current = [];
+    setLastUndoAction(null);
   }, []);
+
+  // Helper to update ONLY the currently active plan
+  const updateActivePlan = useCallback(
+    (updater: (plan: SavedPlan) => SavedPlan, undoLabel?: string) => {
+      commitStore((prev) => {
+        let changed = false;
+        const plans = prev.plans.map((p) => {
+          if (p.id !== prev.activePlanId) return p;
+          const updated = updater(p);
+          if (updated !== p) changed = true;
+          return updated;
+        });
+        return changed ? { ...prev, plans } : prev;
+      }, undoLabel);
+    },
+    [commitStore]
+  );
+
+  // Multi-plan actions
+  const selectPlan = useCallback(
+    (planId: string) => {
+      const current = storeRef.current;
+      if (current.activePlanId === planId || !current.plans.some((p) => p.id === planId)) return;
+      const target = current.plans.find((p) => p.id === planId);
+      const title = target?.settings.customPlanTitle.trim() || 'الخطة';
+      commitStore(
+        (prev) => {
+          if (!prev.plans.some((p) => p.id === planId)) return prev;
+          return { ...prev, activePlanId: planId };
+        },
+        `تغيير الخطة إلى «${title}»`
+      );
+    },
+    [commitStore]
+  );
 
   const addPlan = useCallback(
     (payload: {
@@ -670,7 +729,10 @@ export function usePlanState() {
       sessions?: Record<SessionKey, SessionConfig>;
     }): string => {
       const newId = generatePlanId();
-      setStore((prev) => {
+      const label = payload.customPlanTitle.trim()
+        ? `إنشاء خطة «${payload.customPlanTitle.trim()}»`
+        : 'إنشاء خطة جديدة';
+      commitStore((prev) => {
         const current = prev.plans.find((p) => p.id === prev.activePlanId) ?? prev.plans[0];
         const created = createSavedPlan({
           id: newId,
@@ -691,43 +753,46 @@ export function usePlanState() {
           activePlanId: created.id,
           plans: [created, ...prev.plans],
         };
-      });
+      }, label);
       return newId;
     },
-    []
+    [commitStore]
   );
 
-  const duplicatePlan = useCallback((planId: string) => {
-    setStore((prev) => {
-      const source = prev.plans.find((p) => p.id === planId);
-      if (!source) return prev;
-      const summary = resolveScopeSummary(source.settings.scope);
-      const baseTitle = source.settings.customPlanTitle.trim() || summary.label;
-      const copy: SavedPlan = {
-        ...JSON.parse(JSON.stringify(source)),
-        id: generatePlanId(),
-        createdAt: new Date().toISOString(),
-        settings: {
-          ...JSON.parse(JSON.stringify(source.settings)),
-          customPlanTitle: `${baseTitle} (نسخة)`,
-        },
-        days: createDefaultDays(
-          source.settings.scope.mode === 'default'
-            ? PLAN_DAYS.length
-            : summary.estimatedDays,
-          source.settings.targets
-        ),
-        mutashabihatMastered: {},
-        khatmahDays: createDefaultKhatmahDays(),
-        examHistory: [],
-      };
-      return {
-        ...prev,
-        activePlanId: copy.id,
-        plans: [copy, ...prev.plans],
-      };
-    });
-  }, []);
+  const duplicatePlan = useCallback(
+    (planId: string) => {
+      commitStore((prev) => {
+        const source = prev.plans.find((p) => p.id === planId);
+        if (!source) return prev;
+        const summary = resolveScopeSummary(source.settings.scope);
+        const baseTitle = source.settings.customPlanTitle.trim() || summary.label;
+        const copy: SavedPlan = {
+          ...JSON.parse(JSON.stringify(source)),
+          id: generatePlanId(),
+          createdAt: new Date().toISOString(),
+          settings: {
+            ...JSON.parse(JSON.stringify(source.settings)),
+            customPlanTitle: `${baseTitle} (نسخة)`,
+          },
+          days: createDefaultDays(
+            source.settings.scope.mode === 'default'
+              ? PLAN_DAYS.length
+              : summary.estimatedDays,
+            source.settings.targets
+          ),
+          mutashabihatMastered: {},
+          khatmahDays: createDefaultKhatmahDays(),
+          examHistory: [],
+        };
+        return {
+          ...prev,
+          activePlanId: copy.id,
+          plans: [copy, ...prev.plans],
+        };
+      }, 'تكرار الخطة');
+    },
+    [commitStore]
+  );
 
   const updatePlan = useCallback(
     (
@@ -741,7 +806,7 @@ export function usePlanState() {
         sessions?: Record<SessionKey, SessionConfig>;
       }
     ) => {
-      setStore((prev) => ({
+      commitStore((prev) => ({
         ...prev,
         plans: prev.plans.map((p) => {
           if (p.id !== planId) return p;
@@ -793,24 +858,31 @@ export function usePlanState() {
             days: nextDays,
           };
         }),
-      }));
+      }), 'تعديل الخطة');
     },
-    []
+    [commitStore]
   );
 
-  const deletePlan = useCallback((planId: string) => {
-    setStore((prev) => {
-      if (prev.plans.length <= 1) return prev;
-      const remaining = prev.plans.filter((p) => p.id !== planId);
-      const nextActiveId =
-        prev.activePlanId === planId ? remaining[0].id : prev.activePlanId;
-      return {
-        ...prev,
-        activePlanId: nextActiveId,
-        plans: remaining,
-      };
-    });
-  }, []);
+  const deletePlan = useCallback(
+    (planId: string) => {
+      const target = storeRef.current.plans.find((p) => p.id === planId);
+      const label = target?.settings.customPlanTitle.trim()
+        ? `حذف خطة «${target.settings.customPlanTitle.trim()}»`
+        : 'حذف الخطة';
+      commitStore((prev) => {
+        if (prev.plans.length <= 1) return prev;
+        const remaining = prev.plans.filter((p) => p.id !== planId);
+        const nextActiveId =
+          prev.activePlanId === planId ? remaining[0].id : prev.activePlanId;
+        return {
+          ...prev,
+          activePlanId: nextActiveId,
+          plans: remaining,
+        };
+      }, label);
+    },
+    [commitStore]
+  );
 
   const manualSaveNow = useCallback(() => {
     if (persistTimerRef.current !== null) {
@@ -863,29 +935,35 @@ export function usePlanState() {
           dayOverrides: {},
           days: nextDays,
         };
-      });
+      }, 'تغيير نطاق الخطة');
     },
     [updateActivePlan]
   );
 
   const updateTargets = useCallback(
     (patch: Partial<RepetitionTargets>) => {
-      updateActivePlan((p) => ({
-        ...p,
-        settings: {
-          ...p.settings,
-          targets: { ...p.settings.targets, ...patch },
-        },
-      }));
+      updateActivePlan(
+        (p) => ({
+          ...p,
+          settings: {
+            ...p.settings,
+            targets: { ...p.settings.targets, ...patch },
+          },
+        }),
+        'تعديل أعداد التكرار'
+      );
     },
     [updateActivePlan]
   );
 
   const resetTargetsToDefault = useCallback(() => {
-    updateActivePlan((p) => ({
-      ...p,
-      settings: { ...p.settings, targets: { ...DEFAULT_TARGETS } },
-    }));
+    updateActivePlan(
+      (p) => ({
+        ...p,
+        settings: { ...p.settings, targets: { ...DEFAULT_TARGETS } },
+      }),
+      'إعادة ضبط التكرارات'
+    );
   }, [updateActivePlan]);
 
   const updateSessionConfig = useCallback(
@@ -937,7 +1015,7 @@ export function usePlanState() {
             },
           },
         };
-      });
+      }, 'إضافة موعد جديد');
       return newKey;
     },
     [updateActivePlan]
@@ -959,7 +1037,7 @@ export function usePlanState() {
           ...p,
           settings: { ...p.settings, sessions: nextSessions },
         };
-      });
+      }, 'حذف موعد');
     },
     [updateActivePlan]
   );
@@ -991,7 +1069,7 @@ export function usePlanState() {
           isha: { ...DEFAULT_SETTINGS.sessions.isha, days: [...ALL_DAYS] },
         },
       },
-    }));
+    }), 'إعادة ضبط المواعيد');
   }, [updateActivePlan]);
 
   const updateDayOverride = useCallback(
@@ -1016,11 +1094,18 @@ export function usePlanState() {
   );
 
   const resetAllDayOverrides = useCallback(() => {
-    updateActivePlan((p) => ({ ...p, dayOverrides: {} }));
+    updateActivePlan((p) => ({ ...p, dayOverrides: {} }), 'إعادة ضبط جدول الأيام');
   }, [updateActivePlan]);
 
   const toggleSession = useCallback(
     (day: number, session: SessionKey) => {
+      const currentPlan =
+        storeRef.current.plans.find((p) => p.id === storeRef.current.activePlanId) ??
+        storeRef.current.plans[0];
+      const sessionTitle = currentPlan?.settings.sessions[session]?.title ?? 'الموعد';
+      const wasDone = Boolean(currentPlan?.days[day]?.completed[session]);
+      const label = wasDone ? `إلغاء إتمام ${sessionTitle}` : `إتمام ${sessionTitle}`;
+
       updateActivePlan((p) => {
         const targets = p.settings.targets;
         const current =
@@ -1058,7 +1143,7 @@ export function usePlanState() {
             },
           },
         };
-      });
+      }, label);
     },
     [updateActivePlan]
   );
@@ -1072,12 +1157,22 @@ export function usePlanState() {
       max: number
     ) => {
       const clamped = Math.max(0, Math.min(max, value));
+      const fieldNames: Record<keyof SessionSteps, string> = {
+        listen: 'الاستماع',
+        tafsir: 'التفسير',
+        record: 'التسجيل',
+        repeat: 'التكرار',
+        yesterday: 'الأمس القريب',
+        far: 'المراجعة البعيدة',
+        nearLink: 'الربط القريب',
+      };
       updateActivePlan((p) => {
         const targets = p.settings.targets;
         const current =
           p.days[day] ??
           createEmptyDayProgress(day, targets, Object.keys(p.settings.sessions));
         const baseSteps = current.steps[session] ?? createEmptySteps(session, day, targets);
+        if ((baseSteps[field] ?? 0) === clamped) return p;
         const nextSteps: SessionSteps = { ...baseSteps, [field]: clamped };
 
         const isNewDone =
@@ -1108,13 +1203,17 @@ export function usePlanState() {
             },
           },
         };
-      });
+      }, `تحديث عداد ${fieldNames[field]}`);
     },
     [updateActivePlan]
   );
 
   const resetSessionSteps = useCallback(
     (day: number, session: SessionKey) => {
+      const currentPlan =
+        storeRef.current.plans.find((p) => p.id === storeRef.current.activePlanId) ??
+        storeRef.current.plans[0];
+      const sessionTitle = currentPlan?.settings.sessions[session]?.title ?? 'الموعد';
       updateActivePlan((p) => {
         const current = p.days[day] ?? createEmptyDayProgress(day, p.settings.targets);
         return {
@@ -1131,7 +1230,7 @@ export function usePlanState() {
             },
           },
         };
-      });
+      }, `تصفير عدادات ${sessionTitle}`);
     },
     [updateActivePlan]
   );
@@ -1148,13 +1247,16 @@ export function usePlanState() {
 
   const toggleMutashabih = useCallback(
     (id: string) => {
-      updateActivePlan((p) => ({
-        ...p,
-        mutashabihatMastered: {
-          ...p.mutashabihatMastered,
-          [id]: !p.mutashabihatMastered[id],
-        },
-      }));
+      updateActivePlan(
+        (p) => ({
+          ...p,
+          mutashabihatMastered: {
+            ...p.mutashabihatMastered,
+            [id]: !p.mutashabihatMastered[id],
+          },
+        }),
+        'تغيير حالة المتشابه'
+      );
     },
     [updateActivePlan]
   );
@@ -1166,10 +1268,13 @@ export function usePlanState() {
         id: `custom_${Date.now()}`,
         isCustom: true,
       };
-      updateActivePlan((p) => ({
-        ...p,
-        customMutashabihat: [newItem, ...p.customMutashabihat],
-      }));
+      updateActivePlan(
+        (p) => ({
+          ...p,
+          customMutashabihat: [newItem, ...p.customMutashabihat],
+        }),
+        'إضافة متشابه'
+      );
     },
     [updateActivePlan]
   );
@@ -1184,7 +1289,7 @@ export function usePlanState() {
           customMutashabihat: p.customMutashabihat.filter((m) => m.id !== id),
           mutashabihatMastered: nextMastered,
         };
-      });
+      }, 'حذف المتشابه');
     },
     [updateActivePlan]
   );
@@ -1262,62 +1367,62 @@ export function usePlanState() {
 
   const markExamResult = useCallback(
     (id: string, passed: boolean) => {
-      updateActivePlan((p) => ({
-        ...p,
-        examHistory: p.examHistory.map((item) =>
-          item.id === id ? { ...item, passed } : item
-        ),
-      }));
+      updateActivePlan(
+        (p) => ({
+          ...p,
+          examHistory: p.examHistory.map((item) =>
+            item.id === id ? { ...item, passed } : item
+          ),
+        }),
+        'تحديث نتيجة الاختبار'
+      );
     },
     [updateActivePlan]
   );
 
   const clearExamHistory = useCallback(() => {
-    updateActivePlan((p) => ({ ...p, examHistory: [] }));
+    updateActivePlan((p) => ({ ...p, examHistory: [] }), 'مسح سجل الاختبارات');
   }, [updateActivePlan]);
 
   const setStartDate = useCallback(
     (startDate: string) => {
-      updateActivePlan((p) => ({ ...p, startDate }));
+      updateActivePlan((p) => ({ ...p, startDate }), 'تغيير تاريخ البداية');
     },
     [updateActivePlan]
   );
 
-  const importState = useCallback((rawJson: string): boolean => {
-    const parsed = parseAnyStore(rawJson, readPreferredMode());
-    if (!parsed) return false;
-    setStore(parsed);
-    return true;
-  }, []);
+  const importState = useCallback(
+    (rawJson: string): boolean => {
+      const parsed = parseAnyStore(rawJson, readPreferredMode());
+      if (!parsed) return false;
+      commitStore(() => parsed, 'استيراد نسخة احتياطية');
+      return true;
+    },
+    [commitStore]
+  );
 
   const resetProgressOnly = useCallback(() => {
-    updateActivePlan((p) => ({
-      ...p,
-      days: createDefaultDays(
-        p.settings.scope.mode === 'default'
-          ? PLAN_DAYS.length
-          : resolveScopeSummary(p.settings.scope).estimatedDays,
-        p.settings.targets
-      ),
-      mutashabihatMastered: {},
-      khatmahDays: createDefaultKhatmahDays(),
-      examHistory: [],
-    }));
+    updateActivePlan(
+      (p) => ({
+        ...p,
+        days: createDefaultDays(
+          p.settings.scope.mode === 'default'
+            ? PLAN_DAYS.length
+            : resolveScopeSummary(p.settings.scope).estimatedDays,
+          p.settings.targets
+        ),
+        mutashabihatMastered: {},
+        khatmahDays: createDefaultKhatmahDays(),
+        examHistory: [],
+      }),
+      'تصفير التقدم'
+    );
   }, [updateActivePlan]);
 
   const resetAll = useCallback(() => {
-    try {
-      window.localStorage.removeItem(STORAGE_KEY_V2);
-      window.localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
-      window.localStorage.removeItem(MODE_PREF_KEY);
-      window.sessionStorage.removeItem(STORAGE_KEY_V2);
-      window.sessionStorage.removeItem(LEGACY_STORAGE_KEY_V1);
-    } catch {
-      // ignore
-    }
-    setStore(createInitialStore('local'));
+    commitStore(() => createInitialStore('local'), 'حذف جميع البيانات');
     setStorageBytes(0);
-  }, []);
+  }, [commitStore]);
 
   // Expose active plan shaped like AppState for compatibility
   const state: AppState = useMemo(
@@ -1518,5 +1623,9 @@ export function usePlanState() {
     importState,
     resetProgressOnly,
     resetAll,
+    canUndo: lastUndoAction !== null,
+    lastUndoAction,
+    undoLastAction,
+    clearUndo,
   };
 }

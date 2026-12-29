@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   BookOpen,
@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Compass,
   Headphones,
+  Lock,
   Mic,
   Minus,
   Plus,
@@ -82,13 +83,67 @@ export function TodayView({
     sessionTitle: string;
     portionLabel: string;
   } | null>(null);
+  const [completedPromptSession, setCompletedPromptSession] = useState<{
+    sessionKey: SessionKey;
+    title: string;
+  } | null>(null);
+  const [lockedPrompt, setLockedPrompt] = useState<{
+    title: string;
+    message: string;
+    blockerSessionKey?: SessionKey;
+    blockerDay?: number;
+    blockerLabel: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!completedPromptSession && !lockedPrompt) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCompletedPromptSession(null);
+        setLockedPrompt(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [completedPromptSession, lockedPrompt]);
+
+  const getBlockingSessionKey = (sessionKey: SessionKey): SessionKey | null => {
+    const idx = activeSessionKeys.indexOf(sessionKey);
+    if (idx <= 0) return null;
+    for (let j = 0; j < idx; j++) {
+      const prevKey = activeSessionKeys[j];
+      if (!progress?.completed[prevKey]) return prevKey;
+    }
+    return null;
+  };
+
+  const openLockedPromptForSession = (sessionKey: SessionKey, blockerKey: SessionKey) => {
+    const targetTitle = settings.sessions[sessionKey]?.title ?? sessionKey;
+    const blockerTitle = settings.sessions[blockerKey]?.title ?? blockerKey;
+    setLockedPrompt({
+      title: `الورد مقفل`,
+      message: `لا يمكن الانتقال إلى «${targetTitle}» إلا بعد إتمام «${blockerTitle}» أولاً.`,
+      blockerSessionKey: blockerKey,
+      blockerLabel: `الانتقال إلى «${blockerTitle}»`,
+    });
+  };
 
   const openToolModal = (mode: PortionToolMode, sessionKey: SessionKey) => {
     const meta = settings.sessions[sessionKey];
+    const title = meta?.title ?? sessionKey;
+    const blockerKey = getBlockingSessionKey(sessionKey);
+    if (blockerKey && !progress?.completed[sessionKey]) {
+      openLockedPromptForSession(sessionKey, blockerKey);
+      return;
+    }
+    if (progress?.completed[sessionKey]) {
+      setCompletedPromptSession({ sessionKey, title });
+      return;
+    }
     setToolModal({
       mode,
       sessionKey,
-      sessionTitle: meta?.title ?? sessionKey,
+      sessionTitle: title,
       portionLabel: getDaySessionDetail(dayPlan, sessionKey).newText,
     });
   };
@@ -383,15 +438,30 @@ export function TodayView({
         <div className="flex items-center gap-2 shrink-0">
           <select
             value={dayPlan.day}
-            onChange={(e) => onSelectDay(Number(e.target.value))}
+            onChange={(e) => {
+              const targetDay = Number(e.target.value);
+              if (!isWholePlanComplete && targetDay > stats.firstIncompleteDay) {
+                setLockedPrompt({
+                  title: 'اليوم مقفل',
+                  message: `لا يمكن الانتقال إلى اليوم ${targetDay} إلا بعد إتمام أوراد اليوم ${stats.firstIncompleteDay} أولاً.`,
+                  blockerDay: stats.firstIncompleteDay,
+                  blockerLabel: `العودة إلى اليوم ${stats.firstIncompleteDay}`,
+                });
+                return;
+              }
+              onSelectDay(targetDay);
+            }}
             aria-label="الانتقال إلى يوم محدد"
             className="h-11 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-3 text-sm font-bold text-[#1f241c] tabular-nums focus:border-[#4f5e48] cursor-pointer"
           >
-            {planDays.map((d) => (
-              <option key={d.day} value={d.day}>
-                اليوم {d.day} · ص {d.pageRange}
-              </option>
-            ))}
+            {planDays.map((d) => {
+              const dayLocked = !isWholePlanComplete && d.day > stats.firstIncompleteDay;
+              return (
+                <option key={d.day} value={d.day}>
+                  {dayLocked ? `🔒 ` : ''}اليوم {d.day} · ص {d.pageRange}
+                </option>
+              );
+            })}
           </select>
           <button
             type="button"
@@ -402,15 +472,41 @@ export function TodayView({
           >
             <ChevronRight className="w-5 h-5" />
           </button>
-          <button
-            type="button"
-            onClick={() => onSelectDay(Math.min(planDays.length, dayPlan.day + 1))}
-            disabled={dayPlan.day === planDays.length}
-            aria-label="اليوم التالي"
-            className="w-11 h-11 inline-flex items-center justify-center rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-[#1f241c] hover:bg-[#e7e2d6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
+          {(() => {
+            const nextDayNum = Math.min(planDays.length, dayPlan.day + 1);
+            const nextDayLocked =
+              !isWholePlanComplete &&
+              dayPlan.day < planDays.length &&
+              nextDayNum > stats.firstIncompleteDay;
+            return (
+              <button
+                type="button"
+                aria-disabled={nextDayLocked}
+                onClick={() => {
+                  if (nextDayLocked) {
+                    setLockedPrompt({
+                      title: 'اليوم التالي مقفل',
+                      message: `لا يمكن الانتقال إلى اليوم ${nextDayNum} إلا بعد إتمام أوراد اليوم ${stats.firstIncompleteDay} أولاً.`,
+                      blockerDay: stats.firstIncompleteDay,
+                      blockerLabel: `إكمال اليوم ${stats.firstIncompleteDay}`,
+                    });
+                    return;
+                  }
+                  onSelectDay(nextDayNum);
+                }}
+                disabled={dayPlan.day === planDays.length}
+                aria-label={nextDayLocked ? 'اليوم التالي مقفل' : 'اليوم التالي'}
+                title={nextDayLocked ? `يُفتح بعد إتمام اليوم ${stats.firstIncompleteDay}` : 'اليوم التالي'}
+                className={`w-11 h-11 inline-flex items-center justify-center rounded-lg border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                  nextDayLocked
+                    ? 'bg-[#e3dfd4] border-[#bfb9a8] text-[#5b5649] cursor-not-allowed'
+                    : 'bg-[#fffdf8] border-[#c5c0ae] text-[#1f241c] hover:bg-[#e7e2d6] cursor-pointer'
+                }`}
+              >
+                {nextDayLocked ? <Lock className="w-4 h-4" /> : <ChevronLeft className="w-5 h-5" />}
+              </button>
+            );
+          })()}
         </div>
       </section>
 
@@ -434,6 +530,9 @@ export function TodayView({
 
           const isRecommended = guidedStep.targetSession === sessionKey && !done;
           const isHighlighted = highlightedSessionKey === sessionKey;
+          const blockerKey = done ? null : getBlockingSessionKey(sessionKey);
+          const isLocked = blockerKey !== null;
+          const blockerTitle = blockerKey ? (settings.sessions[blockerKey]?.title ?? blockerKey) : '';
           const scheduleText = formatSessionScheduleSummary(meta, sessionKey);
           const frameAccent =
             idx % 4 === 1
@@ -448,51 +547,125 @@ export function TodayView({
             <article
               id={`session-card-${sessionKey}`}
               key={sessionKey}
-              className={`rounded-xl p-5 flex flex-col justify-between gap-5 transition-all ${
-                isHighlighted
-                  ? 'bg-[#fcf6e8] border-2 border-[#4f5e48] border-t-[4px] shadow-lg'
-                  : done
-                    ? 'bg-[#fffdf8] app-frame-done'
-                    : isRecommended
-                      ? 'bg-[#fcf6e8] border-2 border-[#9a7d52] border-t-[4px] border-t-[#4f5e48] shadow-[0_6px_20px_-6px_rgba(79,94,72,0.22)]'
-                      : `bg-[#fffdf8] ${frameAccent}`
+              className={`relative rounded-xl p-5 flex flex-col justify-between gap-5 transition-all ${
+                isLocked
+                  ? 'bg-[#ece9e0] border border-[#c6c1b2] border-t-[3px] border-t-[#8d8676] overflow-hidden'
+                  : isHighlighted
+                    ? 'bg-[#fcf6e8] border-2 border-[#4f5e48] border-t-[4px] shadow-lg'
+                    : done
+                      ? 'app-frame-done'
+                      : isRecommended
+                        ? 'bg-[#fcf6e8] border-2 border-[#9a7d52] border-t-[4px] border-t-[#4f5e48] shadow-[0_6px_20px_-6px_rgba(79,94,72,0.22)]'
+                        : `bg-[#fffdf8] ${frameAccent}`
               }`}
             >
-              <div className="space-y-5">
+              <div className="space-y-4">
                 {/* Session Header */}
                 <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#e2ddd0]">
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-lg font-bold text-[#1f241c]">{meta.title}</h3>
+                      <h3
+                        className={`text-lg font-bold ${
+                          isLocked
+                            ? 'text-[#4e4b41]'
+                            : done
+                              ? 'text-[#2f342b]'
+                              : 'text-[#1f241c]'
+                        }`}
+                      >
+                        {meta.title}
+                      </h3>
                       {isRecommended && (
                         <span className="px-2.5 py-0.5 rounded-md bg-[#8f3228] border border-[#6e241c] text-[#fffaf4] text-xs font-bold whitespace-nowrap shadow-xs">
                           ابدأ من هنا
                         </span>
                       )}
+                      {done && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#d4d8cc] border border-[#b6bea9] text-[#2f402a] text-xs font-bold whitespace-nowrap">
+                          مكتمل
+                        </span>
+                      )}
+                      {isLocked && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#d8d3c5] border border-[#bcb6a6] text-[#454137] text-xs font-bold whitespace-nowrap">
+                          <Lock className="w-3 h-3 shrink-0" />
+                          <span>مقفل</span>
+                        </span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-[#464b40] flex-wrap">
+                    <div
+                      className={`flex items-center gap-1.5 text-xs text-[#464b40] flex-wrap ${
+                        done ? 'done-soft-text' : isLocked ? 'opacity-70' : ''
+                      }`}
+                    >
                       {meta.reminderEnabled !== false && (
-                        <Bell className="w-3.5 h-3.5 text-[#9a7d52] shrink-0" aria-hidden="true" />
+                        <Bell
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            done || isLocked ? 'text-[#878477]' : 'text-[#9a7d52]'
+                          }`}
+                          aria-hidden="true"
+                        />
                       )}
                       <span className="tabular-nums">{scheduleText}</span>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => onToggleSession(dayPlan.day, sessionKey)}
-                    className={`min-h-[42px] px-3.5 rounded-xl text-sm font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      done
-                        ? 'bg-[#4f5e48] text-white hover:bg-[#3f4d39]'
-                        : 'bg-[#ebe7dc] text-[#1f241c] hover:bg-[#dcd7c7] border border-[#bfb9a6]'
+                    data-done-toggle={done ? 'true' : undefined}
+                    aria-disabled={done || isLocked}
+                    onClick={() => {
+                      if (isLocked && blockerKey) {
+                        openLockedPromptForSession(sessionKey, blockerKey);
+                        return;
+                      }
+                      if (done) {
+                        setCompletedPromptSession({ sessionKey, title: meta.title });
+                        return;
+                      }
+                      onToggleSession(dayPlan.day, sessionKey);
+                    }}
+                    className={`min-h-[42px] px-3.5 rounded-xl text-sm font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                      isLocked
+                        ? 'bg-[#d8d3c5] text-[#4c483d] border border-[#bbb5a4] cursor-not-allowed'
+                        : done
+                          ? 'bg-[#63725b]/80 text-[#f8f7f2] border border-[#52604b]/70 cursor-not-allowed'
+                          : 'bg-[#ebe7dc] text-[#1f241c] hover:bg-[#dcd7c7] border border-[#bfb9a6] cursor-pointer'
                     }`}
                   >
-                    <Check className="w-4 h-4" />
-                    {done ? 'منجز' : 'إتمام'}
+                    {isLocked ? (
+                      <>
+                        <Lock className="w-4 h-4 shrink-0" />
+                        <span>مقفل</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-4 h-4" />
+                        <span>{done ? 'منجز' : 'إتمام'}</span>
+                      </>
+                    )}
                   </button>
                 </div>
 
+                {isLocked && blockerKey && (
+                  <button
+                    type="button"
+                    onClick={() => openLockedPromptForSession(sessionKey, blockerKey)}
+                    className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#e1ddd0] hover:bg-[#d7d2c3] border border-[#c3bda9] px-3.5 py-2.5 text-xs sm:text-sm font-bold text-[#3f3c32] transition-colors cursor-pointer"
+                  >
+                    <Lock className="w-4 h-4 text-[#6d6657] shrink-0" />
+                    <span>يُفتح بعد إتمام «{blockerTitle}»</span>
+                  </button>
+                )}
+
                 {/* Assignments */}
-                <div className="space-y-4">
+                <div
+                  className={`space-y-4 ${
+                    done
+                      ? 'done-dim-content done-soft-text'
+                      : isLocked
+                        ? 'opacity-50 pointer-events-none select-none'
+                        : ''
+                  }`}
+                >
                   {/* Fajr Yesterday Review */}
                   {sessionKey === 'fajr' && yesterdayMax > 0 && (
                     <div className="space-y-2.5 pb-4 border-b border-[#e2ddd0]">
@@ -559,18 +732,27 @@ export function TodayView({
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
+                              aria-disabled={done}
+                              onClick={() => {
+                                if (done) {
+                                  setCompletedPromptSession({ sessionKey, title: meta.title });
+                                  return;
+                                }
                                 onUpdateStepCount(
                                   dayPlan.day,
                                   sessionKey,
                                   'yesterday',
                                   (steps.yesterday ?? 0) - 1,
                                   yesterdayMax
-                                )
-                              }
-                              disabled={(steps.yesterday ?? 0) <= 0}
+                                );
+                              }}
+                              disabled={!done && (steps.yesterday ?? 0) <= 0}
                               aria-label="إنقاص سرد الأمس القريب"
-                              className="w-11 min-h-[42px] rounded-xl bg-[#f1ede3] text-[#3d3426] inline-flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                              className={`w-11 min-h-[42px] rounded-xl inline-flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${
+                                done
+                                  ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
+                                  : 'bg-[#f1ede3] text-[#3d3426] cursor-pointer'
+                              }`}
                             >
                               <Minus className="w-4 h-4" />
                             </button>
@@ -599,11 +781,14 @@ export function TodayView({
                         {targets.listen > 0 && (
                           <button
                             type="button"
+                            aria-disabled={done}
                             onClick={() => openToolModal('listen', sessionKey)}
-                            className={`min-h-[44px] px-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                              steps.listen >= targets.listen
-                                ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9]'
-                                : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0]'
+                            className={`min-h-[44px] px-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors ${
+                              done
+                                ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
+                                : steps.listen >= targets.listen
+                                  ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9] cursor-pointer'
+                                  : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0] cursor-pointer'
                             }`}
                           >
                             {steps.listen >= targets.listen ? (
@@ -621,11 +806,14 @@ export function TodayView({
                         {targets.tafsir > 0 && (
                           <button
                             type="button"
+                            aria-disabled={done}
                             onClick={() => openToolModal('tafsir', sessionKey)}
-                            className={`min-h-[44px] px-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                              steps.tafsir >= targets.tafsir
-                                ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9]'
-                                : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0]'
+                            className={`min-h-[44px] px-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors ${
+                              done
+                                ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
+                                : steps.tafsir >= targets.tafsir
+                                  ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9] cursor-pointer'
+                                  : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0] cursor-pointer'
                             }`}
                           >
                             {steps.tafsir >= targets.tafsir ? (
@@ -643,11 +831,14 @@ export function TodayView({
                         {targets.record > 0 && (
                           <button
                             type="button"
+                            aria-disabled={done}
                             onClick={() => openToolModal('record', sessionKey)}
-                            className={`min-h-[44px] px-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                              steps.record >= targets.record
-                                ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9]'
-                                : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0]'
+                            className={`min-h-[44px] px-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors ${
+                              done
+                                ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
+                                : steps.record >= targets.record
+                                  ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9] cursor-pointer'
+                                  : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0] cursor-pointer'
                             }`}
                           >
                             {steps.record >= targets.record ? (
@@ -708,18 +899,27 @@ export function TodayView({
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          aria-disabled={done}
+                          onClick={() => {
+                            if (done) {
+                              setCompletedPromptSession({ sessionKey, title: meta.title });
+                              return;
+                            }
                             onUpdateStepCount(
                               dayPlan.day,
                               sessionKey,
                               'repeat',
                               steps.repeat - 1,
                               repeatTarget
-                            )
-                          }
-                          disabled={steps.repeat <= 0}
+                            );
+                          }}
+                          disabled={!done && steps.repeat <= 0}
                           aria-label="إنقاص التكرار"
-                          className="w-11 min-h-[46px] rounded-xl bg-[#edeae0] text-[#1f241c] inline-flex items-center justify-center hover:bg-[#dcd7c7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          className={`w-11 min-h-[46px] rounded-xl inline-flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${
+                            done
+                              ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
+                              : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#dcd7c7] cursor-pointer'
+                          }`}
                         >
                           <Minus className="w-4 h-4" />
                         </button>
@@ -817,17 +1017,36 @@ export function TodayView({
                 </div>
               </div>
 
-              {/* Quiet footer reset */}
-              <div className="flex justify-end pt-3 border-t border-[#e2ddd0]">
+              {/* Quiet footer reset / redo */}
+              <div
+                className={`flex justify-end pt-3 border-t border-[#e2ddd0] ${
+                  isLocked ? 'opacity-50 pointer-events-none select-none' : ''
+                }`}
+              >
                 <button
                   type="button"
+                  data-done-toggle={done ? 'true' : undefined}
+                  disabled={isLocked}
                   onClick={() => onResetSessionSteps(dayPlan.day, sessionKey)}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#464b40] hover:text-[#8f2424] transition-colors cursor-pointer rounded-lg px-2.5 py-1.5"
+                  className={`inline-flex items-center gap-1.5 text-sm font-bold transition-colors cursor-pointer rounded-lg px-3 py-1.5 ${
+                    done
+                      ? 'bg-[#f6f1e4] border border-[#b9a276] text-[#1f241c] hover:bg-[#ebe2cc]'
+                      : 'text-[#464b40] hover:text-[#8f2424]'
+                  }`}
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>تصفير</span>
+                  <span>{done ? 'إعادة' : 'تصفير'}</span>
                 </button>
               </div>
+
+              {isLocked && blockerKey && (
+                <button
+                  type="button"
+                  aria-label={`${meta.title} مقفل حتى إتمام ${blockerTitle}`}
+                  onClick={() => openLockedPromptForSession(sessionKey, blockerKey)}
+                  className="absolute inset-0 z-10 w-full h-full bg-transparent cursor-not-allowed"
+                />
+              )}
             </article>
           );
         })}
@@ -861,6 +1080,7 @@ export function TodayView({
           targetCount={targets[toolModal.mode]}
           onClose={() => setToolModal(null)}
           onCompleteStep={(completedMode) => {
+            if (progress?.completed[toolModal.sessionKey]) return;
             const current =
               progress?.steps[toolModal.sessionKey]?.[completedMode] ?? 0;
             const max = targets[completedMode];
@@ -875,6 +1095,119 @@ export function TodayView({
             }
           }}
         />
+      )}
+
+      {completedPromptSession && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1f241c]/55"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="completed-wird-dialog-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCompletedPromptSession(null);
+          }}
+        >
+          <div className="w-full max-w-sm bg-[#fffdf8] border-2 border-[#bdb39c] border-t-[4px] border-t-[#4f5e48] rounded-2xl p-5 space-y-4 shadow-xl">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#e3ece0] border border-[#bfd0b9] text-[#2f4528] inline-flex items-center justify-center shrink-0">
+                <Check className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h3
+                  id="completed-wird-dialog-title"
+                  className="text-base font-bold text-[#1f241c]"
+                >
+                  تم إنجاز الورد
+                </h3>
+                <p className="text-sm text-[#464b40] leading-relaxed">
+                  لقد تم إنجاز «{completedPromptSession.title}» بالفعل. هل تريد إعادة الورد من جديد بالضغط على زر «إعادة»؟
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const targetKey = completedPromptSession.sessionKey;
+                  setCompletedPromptSession(null);
+                  onResetSessionSteps(dayPlan.day, targetKey);
+                }}
+                className="min-h-[44px] px-4 rounded-xl bg-[#4f5e48] hover:bg-[#3f4d39] text-[#faf8f1] text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span>إعادة</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCompletedPromptSession(null)}
+                className="min-h-[44px] px-4 rounded-xl bg-[#edeae0] hover:bg-[#ddd7c6] border border-[#c8c2b0] text-[#1f241c] text-sm font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {lockedPrompt && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1f241c]/55"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="locked-wird-dialog-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLockedPrompt(null);
+          }}
+        >
+          <div className="w-full max-w-sm bg-[#fffdf8] border-2 border-[#bdb39c] border-t-[4px] border-t-[#8d8676] rounded-2xl p-5 space-y-4 shadow-xl">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#e6e2d6] border border-[#c3bda9] text-[#454137] inline-flex items-center justify-center shrink-0">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h3
+                  id="locked-wird-dialog-title"
+                  className="text-base font-bold text-[#1f241c]"
+                >
+                  {lockedPrompt.title}
+                </h3>
+                <p className="text-sm text-[#464b40] leading-relaxed">
+                  {lockedPrompt.message}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const sKey = lockedPrompt.blockerSessionKey;
+                  const bDay = lockedPrompt.blockerDay;
+                  setLockedPrompt(null);
+                  if (bDay !== undefined) {
+                    onSelectDay(bDay);
+                    return;
+                  }
+                  if (sKey) {
+                    const el = document.getElementById(`session-card-${sKey}`);
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }
+                }}
+                className="min-h-[44px] px-4 rounded-xl bg-[#4f5e48] hover:bg-[#3f4d39] text-[#faf8f1] text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <span>{lockedPrompt.blockerLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLockedPrompt(null)}
+                className="min-h-[44px] px-4 rounded-xl bg-[#edeae0] hover:bg-[#ddd7c6] border border-[#c8c2b0] text-[#1f241c] text-sm font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
+              >
+                حسناً
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

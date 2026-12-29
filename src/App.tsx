@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { Menu } from 'lucide-react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowRight, Menu, Undo2, X } from 'lucide-react';
 import { FontSizeControl } from './components/FontSizeControl';
 import { InstallAppButton } from './components/InstallAppButton';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -143,6 +143,9 @@ export default function App() {
     importState,
     resetProgressOnly,
     resetAll,
+    canUndo,
+    lastUndoAction,
+    undoLastAction,
   } = usePlanState();
 
   // Keep the mobile screen awake throughout the app session
@@ -157,7 +160,12 @@ export default function App() {
   const [openCreatorOnSettings, setOpenCreatorOnSettings] = useState(false);
   const [editPlanIdOnSettings, setEditPlanIdOnSettings] = useState<string | null>(null);
   const [isExportingActivePdf, setIsExportingActivePdf] = useState(false);
-  const [appToast, setAppToast] = useState<string | null>(null);
+  const [appToast, setAppToast] = useState<{ text: string; undoId?: number } | null>(null);
+  const [navHistory, setNavHistory] = useState<{ tab: ActiveTab; day: number }[]>([]);
+  const toastTimerRef = useRef<number | null>(null);
+  const isPoppingRef = useRef(false);
+  const activeTabRef = useRef<ActiveTab>(activeTab);
+  const selectedDayRef = useRef<number>(selectedDay);
   const [mushafJump, setMushafJump] = useState<{
     page: number;
     source?: 'kfgqpc' | 'text';
@@ -165,12 +173,148 @@ export default function App() {
     token: number;
   } | null>(null);
 
-  const showToast = (msg: string) => {
-    setAppToast(msg);
-    window.setTimeout(() => {
-      setAppToast((curr) => (curr === msg ? null : curr));
-    }, 4000);
-  };
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useEffect(() => {
+    selectedDayRef.current = selectedDay;
+  }, [selectedDay]);
+
+  const showToast = useCallback((msg: string, opts?: { undoId?: number; duration?: number }) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setAppToast({ text: msg, undoId: opts?.undoId });
+    toastTimerRef.current = window.setTimeout(() => {
+      setAppToast(null);
+      toastTimerRef.current = null;
+    }, opts?.duration ?? (opts?.undoId ? 7000 : 4000));
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Automatically surface an Undo/Cancel toast whenever any reversible button action runs
+  const lastSeenUndoIdRef = useRef<number>(0);
+  const suppressNextUndoToastRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (!lastUndoAction) {
+      suppressNextUndoToastRef.current = false;
+      return;
+    }
+    if (lastUndoAction.id === lastSeenUndoIdRef.current) return;
+    lastSeenUndoIdRef.current = lastUndoAction.id;
+    if (suppressNextUndoToastRef.current) {
+      suppressNextUndoToastRef.current = false;
+      return;
+    }
+    showToast(`تم: ${lastUndoAction.label}`, { undoId: lastUndoAction.id, duration: 7000 });
+  }, [lastUndoAction, showToast]);
+
+  const handleUndo = useCallback(() => {
+    suppressNextUndoToastRef.current = true;
+    const undone = undoLastAction();
+    if (undone) {
+      showToast(`تم الإلغاء والتراجع عن: ${undone}`, { duration: 3500 });
+    } else {
+      suppressNextUndoToastRef.current = false;
+    }
+  }, [undoLastAction, showToast]);
+
+  // Sync browser/Android hardware Back button with in-app navigation history
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      const stateTab = (e.state as { quranTab?: ActiveTab; quranDay?: number } | null)?.quranTab;
+      const stateDay = (e.state as { quranTab?: ActiveTab; quranDay?: number } | null)?.quranDay;
+      isPoppingRef.current = true;
+      setNavHistory((prev) => {
+        if (prev.length > 0) {
+          const nextStack = prev.slice(0, -1);
+          const target = prev[prev.length - 1];
+          setActiveTab(target.tab);
+          setSelectedDay(target.day);
+          return nextStack;
+        }
+        if (stateTab && stateTab in PAGE_META) {
+          setActiveTab(stateTab);
+          if (typeof stateDay === 'number') setSelectedDay(stateDay);
+        } else {
+          setActiveTab('today');
+        }
+        return prev;
+      });
+      window.setTimeout(() => {
+        isPoppingRef.current = false;
+      }, 0);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateTo = useCallback(
+    (nextTab: ActiveTab, options?: { day?: number }) => {
+      const currTab = activeTabRef.current;
+      const currDay = selectedDayRef.current;
+      const targetDay = options?.day ?? currDay;
+
+      if (nextTab !== currTab || (options?.day !== undefined && options.day !== currDay)) {
+        setNavHistory((prev) => {
+          const top = prev[prev.length - 1];
+          if (top && top.tab === currTab && top.day === currDay) return prev;
+          const next = [...prev, { tab: currTab, day: currDay }];
+          return next.length > 20 ? next.slice(-20) : next;
+        });
+        if (!isPoppingRef.current) {
+          try {
+            window.history.pushState({ quranTab: nextTab, quranDay: targetDay }, '');
+          } catch {
+            // ignore history restriction in sandboxed environments
+          }
+        }
+      }
+
+      if (nextTab !== 'settings') {
+        setOpenCreatorOnSettings(false);
+        setEditPlanIdOnSettings(null);
+      }
+      setActiveTab(nextTab);
+      if (options?.day !== undefined) {
+        setSelectedDay(options.day);
+      }
+      setMobileMenuOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
+  );
+
+  const handleGoBack = useCallback(() => {
+    setMobileMenuOpen(false);
+    if (navHistory.length > 0) {
+      const target = navHistory[navHistory.length - 1];
+      setNavHistory((prev) => prev.slice(0, -1));
+      if (target.tab !== 'settings') {
+        setOpenCreatorOnSettings(false);
+        setEditPlanIdOnSettings(null);
+      }
+      setActiveTab(target.tab);
+      setSelectedDay(target.day);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (activeTab !== 'today') {
+      setOpenCreatorOnSettings(false);
+      setEditPlanIdOnSettings(null);
+      setActiveTab('today');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [navHistory, activeTab]);
 
   // Keep selectedDay synced cleanly when switching between plans of different lengths
   useEffect(() => {
@@ -228,7 +372,7 @@ export default function App() {
 
   const handleStartFromReminder = (sessionKey: string) => {
     dismissReminder();
-    setActiveTab('today');
+    navigateTo('today');
     setHighlightedSessionKey(sessionKey);
     window.setTimeout(() => {
       const el = document.getElementById(`session-card-${sessionKey}`);
@@ -240,9 +384,7 @@ export default function App() {
   };
 
   const handleJumpToDay = (day: number) => {
-    setSelectedDay(day);
-    setActiveTab('today');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('today', { day });
   };
 
   const handleOpenNewPlan = () => {
@@ -252,8 +394,7 @@ export default function App() {
   const handleEditActivePlan = () => {
     setOpenCreatorOnSettings(false);
     setEditPlanIdOnSettings(activePlanId);
-    setActiveTab('settings');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('settings');
   };
 
   const openShareForPlan = (planId?: string) => {
@@ -284,29 +425,23 @@ export default function App() {
       showTafsir: options?.showTafsir,
       token: Date.now(),
     });
-    setActiveTab('mushaf');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('mushaf');
   };
 
   const handleSelectPlanWithGuide = (planId: string) => {
     selectPlan(planId);
-    const chosen = plansSummaries.find((p) => p.id === planId);
-    if (chosen) {
-      showToast(`تم تفعيل خطة «${chosen.title}» — يمكنك الشروع في وردك الحالي الآن`);
-    }
   };
 
   const handleNavClick = (id: ActiveTab) => {
-    if (id !== 'settings') {
-      setOpenCreatorOnSettings(false);
-      setEditPlanIdOnSettings(null);
-    }
-    setActiveTab(id);
-    setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo(id);
   };
 
   const currentMeta = PAGE_META[activeTab];
+  const prevNavEntry = navHistory[navHistory.length - 1];
+  const canGoBack = activeTab !== 'today' || navHistory.length > 0;
+  const backTargetLabel = prevNavEntry
+    ? PAGE_META[prevNavEntry.tab].title
+    : PAGE_META.today.title;
 
   const isMushafTab = activeTab === 'mushaf';
 
@@ -330,8 +465,8 @@ export default function App() {
       {/* Main Column */}
       <div className="flex-1 min-w-0 w-full max-w-full flex flex-col">
         {/* Clean Alabaster Top Bar */}
-        <header className="sticky top-0 z-20 min-h-[56px] sm:min-h-[60px] w-full bg-[#fffdf8] border-b border-[#d6d1c3] border-t-[3px] border-t-[#9a7d52] px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="sticky top-0 z-20 min-h-[56px] sm:min-h-[60px] w-full bg-[#fffdf8] border-b border-[#d6d1c3] border-t-[3px] border-t-[#9a7d52] px-2.5 sm:px-5 lg:px-8 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -340,11 +475,25 @@ export default function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
+
+            {canGoBack && (
+              <button
+                type="button"
+                onClick={handleGoBack}
+                title={`رجوع إلى ${backTargetLabel}`}
+                aria-label={`رجوع إلى ${backTargetLabel}`}
+                className="h-10 px-2.5 sm:px-3.5 rounded-lg inline-flex items-center gap-1.5 bg-[#f6f1e4] border border-[#b9a276] text-[#1f241c] hover:bg-[#ebe2cc] text-xs sm:text-sm font-bold transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                <ArrowRight className="w-4 h-4 shrink-0" />
+                <span>رجوع</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => handleNavClick('today')}
               aria-label={APP_INFO.name}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden border border-[#c7b899] bg-[#5b6b54] shrink-0 cursor-pointer hover:brightness-105 transition"
+              className={`${canGoBack ? 'hidden sm:inline-flex' : 'inline-flex'} w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden border border-[#c7b899] bg-[#5b6b54] shrink-0 cursor-pointer hover:brightness-105 transition`}
             >
               <img
                 src="/logo.png"
@@ -353,7 +502,7 @@ export default function App() {
               />
             </button>
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#1f241c] truncate leading-tight">
+              <h2 className="text-sm sm:text-base font-bold text-[#1f241c] truncate leading-tight">
                 {currentMeta.title}
               </h2>
               <p className="hidden md:block text-xs text-[#464b40] truncate">
@@ -363,6 +512,18 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {canUndo && (
+              <button
+                type="button"
+                onClick={handleUndo}
+                title={lastUndoAction ? `إلغاء وتراجع عن: ${lastUndoAction.label}` : 'تراجع عن آخر إجراء'}
+                aria-label={lastUndoAction ? `تراجع عن ${lastUndoAction.label}` : 'تراجع عن آخر إجراء'}
+                className="h-10 px-2.5 sm:px-3 rounded-lg inline-flex items-center gap-1.5 bg-[#fcf4f2] border border-[#c9928b] text-[#8f3228] hover:bg-[#f7e5e2] text-xs sm:text-sm font-bold transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                <Undo2 className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">تراجع</span>
+              </button>
+            )}
             <ReminderBellControl
               activeRemindersCount={activeRemindersCount}
               nextReminder={nextReminder}
@@ -728,8 +889,30 @@ export default function App() {
       />
 
       {appToast && (
-        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2.5 rounded-xl bg-[#5b6b54] text-[#faf8f1] text-xs font-semibold shadow-lg border-t-2 border-t-[#cbb589] text-center">
-          {appToast}
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[94vw] sm:max-w-lg px-3.5 py-2.5 rounded-xl bg-[#2f3a2b] text-[#faf8f1] text-xs sm:text-sm font-semibold shadow-xl border-2 border-[#cbb589] flex items-center gap-2.5"
+        >
+          <span className="truncate flex-1">{appToast.text}</span>
+          {appToast.undoId !== undefined && canUndo && (
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="min-h-[36px] px-3 rounded-lg bg-[#fffdf8] text-[#8f3228] hover:bg-[#fcf2f0] border border-[#d9b2ad] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+            >
+              <Undo2 className="w-3.5 h-3.5 shrink-0" />
+              <span>إلغاء</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setAppToast(null)}
+            aria-label="إغلاق الإشعار"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-[#e0ddd1] hover:bg-white/15 shrink-0 cursor-pointer transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 

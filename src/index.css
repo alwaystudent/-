@@ -97,9 +97,48 @@
   }
 
   .app-frame-done {
-    border: 1px solid #c3d0bd;
-    border-top: 3px solid #4a6244;
-    box-shadow: 0 2px 8px -2px rgba(74, 98, 68, 0.07);
+    background-color: #e4e2d9;
+    border: 1px solid #c2bfb2;
+    border-top: 3px solid #7f8b78;
+    box-shadow: none;
+  }
+
+  .app-frame-done h3,
+  .app-frame-done .done-dim-content p,
+  .app-frame-done .done-dim-content span {
+    color: #54594e;
+  }
+
+  .app-frame-done h3,
+  .app-frame-done .done-soft-text {
+    opacity: 0.66;
+    filter: blur(0.35px);
+    transition: opacity 0.2s ease, filter 0.2s ease;
+  }
+
+  .app-frame-done:hover h3,
+  .app-frame-done:hover .done-soft-text {
+    opacity: 0.92;
+    filter: none;
+  }
+
+  .app-frame-done [class*="border-[#e2ddd0]"] {
+    border-color: #cdcabf;
+  }
+
+  .app-frame-done .done-dim-content button:not([data-done-toggle]) {
+    filter: saturate(0.45);
+    transition: filter 0.2s ease;
+  }
+
+  .app-frame-done:hover .done-dim-content button:not([data-done-toggle]),
+  .app-frame-done .done-dim-content button:not([data-done-toggle]):hover {
+    filter: saturate(0.85);
+  }
+
+  .app-frame-done [role="progressbar"],
+  .app-frame-done .done-dim-bar {
+    filter: saturate(0.4);
   }
 
   .app-frame-hero {
