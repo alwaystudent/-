@@ -22,6 +22,12 @@ import {
 } from 'lucide-react';
 import { PLAN_DAYS } from '../data/planData';
 import type { PlanScopeConfig, SessionSplitConfig } from '../data/quranIndex';
+import {
+  RIWAYAT_LIST,
+  getRiwayahDef,
+  isValidRiwayahId,
+  type RiwayahId,
+} from '../data/riwayat';
 import { getLocaleForLang, translateSessionTitle, useI18n, type TranslationKey } from '../i18n';
 import { getNotificationPermissionSafe, isNotificationApiSupported } from '../utils/notifications';
 import {
@@ -61,6 +67,7 @@ interface ControlPanelViewProps {
   onAddPlan: (payload: {
     customPlanTitle: string;
     ownerName: string;
+    riwayah?: RiwayahId;
     scope: PlanScopeConfig;
     startDate?: string;
     inheritSettings?: boolean;
@@ -72,6 +79,7 @@ interface ControlPanelViewProps {
     payload: {
       customPlanTitle: string;
       ownerName: string;
+      riwayah?: RiwayahId;
       startDate: string;
       scope: PlanScopeConfig;
       resetProgress?: boolean;
@@ -82,6 +90,7 @@ interface ControlPanelViewProps {
   onDuplicatePlan: (id: string) => void;
   onDeletePlan: (id: string) => void;
   onUpdateOwnerInfo: (ownerName: string, customPlanTitle: string) => void;
+  onUpdatePlanRiwayah?: (riwayah: RiwayahId, planId?: string) => void;
   onApplyScope: (scope: PlanScopeConfig, resetProgress: boolean) => void;
   onSetStartDate: (date: string) => void;
   onUpdateTargets: (patch: Partial<RepetitionTargets>) => void;
@@ -151,6 +160,7 @@ export function ControlPanelView({
   onDuplicatePlan,
   onDeletePlan,
   onUpdateOwnerInfo,
+  onUpdatePlanRiwayah,
   onApplyScope,
   onSetStartDate,
   onUpdateTargets,
@@ -174,6 +184,7 @@ export function ControlPanelView({
   onOpenSharePlan,
 }: ControlPanelViewProps) {
   const { t, lang } = useI18n();
+  const isArabicUI = lang === 'ar' || lang === 'ur';
   const { isInstalled } = usePWAInstall();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -473,6 +484,45 @@ export function ControlPanelView({
                 </div>
               </div>
             </div>
+
+            {onUpdatePlanRiwayah && (
+              <div className="pt-2 border-t border-[#ece9de] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                <label className="block space-y-1 sm:w-80">
+                  <span className="text-xs font-semibold text-[#44473d] inline-flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-[#5b6b54]" />
+                    <span>{t('riwayah.planFieldLabel')}</span>
+                  </span>
+                  <select
+                    value={
+                      isValidRiwayahId(state.settings.riwayah)
+                        ? state.settings.riwayah
+                        : 'hafs'
+                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (!isValidRiwayahId(val)) return;
+                      onUpdatePlanRiwayah(val);
+                      const def = getRiwayahDef(val);
+                      showNotice(
+                        t('riwayah.linkedToast', {
+                          name: isArabicUI ? def.nameAr : def.nameEn,
+                        })
+                      );
+                    }}
+                    className="w-full h-9 rounded-lg border border-[#b7ab8f] bg-[#f3ede0] px-2.5 text-xs sm:text-sm font-semibold text-[#2c3828] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none cursor-pointer"
+                  >
+                    {RIWAYAT_LIST.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {isArabicUI ? r.nameAr : r.nameEn}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="text-xs text-[#5c5b4f] sm:pt-5 leading-relaxed">
+                  {t('riwayah.planHint')}
+                </p>
+              </div>
+            )}
           </section>
 
           {/* Scope Builder */}
@@ -873,6 +923,11 @@ export function ControlPanelView({
           onUpdatePlan={onUpdatePlan}
           onDuplicatePlan={onDuplicatePlan}
           onDeletePlan={onDeletePlan}
+          onChangePlanRiwayah={
+            onUpdatePlanRiwayah
+              ? (planId, riwayah) => onUpdatePlanRiwayah(riwayah, planId)
+              : undefined
+          }
           onNotify={(msg, type) => showNotice(msg, type)}
           onFormModeChange={setManagerFormMode}
           onOpenSharePlan={onOpenSharePlan}

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BookOpen,
   ChevronDown,
   Layers,
   Loader2,
@@ -7,12 +8,14 @@ import {
   Plus,
   Share2,
 } from 'lucide-react';
+import { RIWAYAT_LIST, isValidRiwayahId, type RiwayahId } from '../data/riwayat';
 import { translatePlanOrScopeTitle, translateQuranRefText, useI18n } from '../i18n';
 import { PlanSummaryItem } from './PlansManagerSection';
 import { RepetitionTargets } from '../types/plan';
 
 export interface PlanStageSummaryData {
   scopeLabel: string;
+  riwayah?: RiwayahId;
   totalPages: number;
   totalDays: number;
   completedDays: number;
@@ -29,6 +32,7 @@ interface PlanSwitcherBarProps {
   onOpenNewPlan: () => void;
   onEditActivePlan: () => void;
   onExportActivePdf: () => void;
+  onChangeRiwayah?: (riwayah: RiwayahId) => void;
   isExportingPdf?: boolean;
   stageSummary?: PlanStageSummaryData;
 }
@@ -65,11 +69,16 @@ export function PlanSwitcherBar({
   onOpenNewPlan,
   onEditActivePlan,
   onExportActivePdf,
+  onChangeRiwayah,
   isExportingPdf = false,
   stageSummary,
 }: PlanSwitcherBarProps) {
   const { t, lang } = useI18n();
+  const isArabicUI = lang === 'ar' || lang === 'ur';
   const shortScope = stageSummary ? shortenPlanTitle(stageSummary.scopeLabel, lang) : '';
+  const activeRiwayah: RiwayahId = isValidRiwayahId(stageSummary?.riwayah)
+    ? stageSummary.riwayah
+    : 'hafs';
   const isDone = stageSummary
     ? stageSummary.totalDays > 0 && stageSummary.completedDays >= stageSummary.totalDays
     : false;
@@ -144,20 +153,49 @@ export function PlanSwitcherBar({
         </div>
 
         {stageSummary && (
-          <p className="text-sm font-medium text-[#2f352a] tabular-nums leading-relaxed">
-            {shortScope} · {t('common.pagesCount', { n: stageSummary.totalPages })} ·{' '}
-            {isDone
-              ? t('switcher.completedAll', {
-                  done: stageSummary.completedDays,
-                  total: stageSummary.totalDays,
-                })
-              : t('switcher.progressSummary', {
-                  day: stageSummary.currentDay,
-                  done: stageSummary.completedDays,
-                  total: stageSummary.totalDays,
-                  percent: stageSummary.planPercent,
-                })}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 text-sm font-medium text-[#2f352a] tabular-nums leading-relaxed">
+            {onChangeRiwayah ? (
+              <div className="relative inline-flex items-center max-w-full">
+                <BookOpen
+                  className="w-3.5 h-3.5 text-[#3f5236] pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <select
+                  aria-label={t('riwayah.planFieldLabel')}
+                  value={activeRiwayah}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (isValidRiwayahId(val)) onChangeRiwayah(val);
+                  }}
+                  className="h-8 ps-7 pe-7 rounded-lg bg-[#e8eee3] border border-[#b5c7aa] hover:bg-[#dce6d5] text-[#263820] text-xs font-bold appearance-none cursor-pointer focus:border-[#4f5e48] focus:outline-none transition-colors"
+                >
+                  {RIWAYAT_LIST.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {isArabicUI ? r.nameAr : r.nameEn}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="w-3.5 h-3.5 text-[#3f5236] pointer-events-none absolute end-2 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+              </div>
+            ) : null}
+            <span>
+              {shortScope} · {t('common.pagesCount', { n: stageSummary.totalPages })} ·{' '}
+              {isDone
+                ? t('switcher.completedAll', {
+                    done: stageSummary.completedDays,
+                    total: stageSummary.totalDays,
+                  })
+                : t('switcher.progressSummary', {
+                    day: stageSummary.currentDay,
+                    done: stageSummary.completedDays,
+                    total: stageSummary.totalDays,
+                    percent: stageSummary.planPercent,
+                  })}
+            </span>
+          </div>
         )}
       </div>
     </div>
