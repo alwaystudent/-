@@ -680,4 +680,12 @@ export const extraMl: ExtraTranslationDict = {
   'reminder.allCaughtUp': 'മികച്ചത്! പദ്ധതിയിൽ കുടിശ്ശികയില്ല.',
   'reminder.dayShort': 'ദിവസം {day}',
   'reminder.testMissedBtn': 'കുടിശ്ശിക പരീക്ഷണം',
+  'reminder.dailyBannerTitle': 'ദൈനംദിന ഭാഗം ഓർമ്മപ്പെടുത്തൽ',
+  'reminder.dailyHeadline': 'ഇന്നത്തെ ഭാഗം തയ്യാർ — «{title}»',
+  'reminder.goToDailyBtn': 'ദൈനംദിന ഭാഗം',
+  'reminder.dailySectionTitle': 'ഇന്നത്തെ നിലവിലുള്ള ഭാഗം',
+  'install.tabDesktop': 'കമ്പ്യൂട്ടർ',
+  'install.desktopStep1': 'ബ്രൗസറിന്റെ അഡ്രസ് ബാറിലുള്ള ഇൻസ്റ്റാൾ ഐക്കണിൽ ക്ലിക്ക് ചെയ്യുക.',
+  'install.desktopStep2': 'ഡെസ്ക്ടോപ്പിൽ ചേർക്കാൻ «ഇൻസ്റ്റാൾ» തിരഞ്ഞെടുക്കുക.',
+  'install.cardDesc': 'ഓഫ്‌ലൈനായി വേഗത്തിൽ ഉപയോഗിക്കാൻ ഫോൺ, ടാബ്‌ലെറ്റ് അല്ലെങ്കിൽ കമ്പ്യൂട്ടറിൽ ഇൻസ്റ്റാൾ ചെയ്യുക.',
 };

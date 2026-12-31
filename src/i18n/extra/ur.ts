@@ -680,4 +680,12 @@ export const extraUr: ExtraTranslationDict = {
   'reminder.allCaughtUp': 'ماشاء اللہ! آپ کا کوئی سبق باقی نہیں ہے۔',
   'reminder.dayShort': 'دن {day}',
   'reminder.testMissedBtn': 'قضا ٹیسٹ',
+  'reminder.dailyBannerTitle': 'روزانہ سبق کی یاد دہانی',
+  'reminder.dailyHeadline': 'آپ کا روزانہ سبق تیار ہے — «{title}»',
+  'reminder.goToDailyBtn': 'روزانہ سبق',
+  'reminder.dailySectionTitle': 'آج کا موجودہ سبق',
+  'install.tabDesktop': 'کمپیوٹر',
+  'install.desktopStep1': 'براؤزر کے ایڈریس بار میں انسٹال آئیکن پر کلک کریں۔',
+  'install.desktopStep2': 'ڈیسک ٹاپ پر شامل کرنے کے لیے «انسٹال» منتخب کریں۔',
+  'install.cardDesc': 'آف لائن تیز استعمال کے لیے ایپ کو فون، ٹیبلیٹ یا کمپیوٹر پر انسٹال کریں۔',
 };

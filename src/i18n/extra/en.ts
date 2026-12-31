@@ -680,4 +680,12 @@ export const extraEn: ExtraTranslationDict = {
   'reminder.allCaughtUp': 'Great! You are caught up with your plan.',
   'reminder.dayShort': 'Day {day}',
   'reminder.testMissedBtn': 'Test catch-up',
+  'reminder.dailyBannerTitle': 'Daily Portion Reminder',
+  'reminder.dailyHeadline': 'Your daily portion is ready — “{title}”',
+  'reminder.goToDailyBtn': 'Daily Portion',
+  'reminder.dailySectionTitle': 'Current daily portion',
+  'install.tabDesktop': 'Desktop',
+  'install.desktopStep1': 'Click the Install icon in the browser address bar (or open the browser menu).',
+  'install.desktopStep2': 'Select “Install” to add the app directly to your desktop.',
+  'install.cardDesc': 'Install the app on your phone, tablet, or computer for fast offline access.',
 };

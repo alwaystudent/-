@@ -37,6 +37,8 @@ import {
 import { getTodayISO } from '../utils/dateUtils';
 import { exportOrSharePlanPdf } from '../utils/planPdf';
 import { getDaySessionDetail } from '../utils/sessionSchedule';
+import { usePWAInstall } from '../hooks/usePWAInstall';
+import { InstallAppButton } from './InstallAppButton';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PlanSummaryItem, PlansManagerSection } from './PlansManagerSection';
 import { ScopeBuilderSection } from './ScopeBuilderSection';
@@ -167,6 +169,7 @@ export function ControlPanelView({
   onOpenSharePlan,
 }: ControlPanelViewProps) {
   const { t, lang } = useI18n();
+  const { isInstalled } = usePWAInstall();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
@@ -345,6 +348,20 @@ export function ControlPanelView({
         </div>
         <LanguageSwitcher variant="inline" />
       </section>
+
+      {/* Cross-Device Install Card */}
+      {!isInstalled && (
+        <section className="bg-[#fffdf8] app-frame-gold rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 text-[#2c3828]">
+              <Download className="w-4 h-4 text-[#7a6544] shrink-0" />
+              <h2 className="text-sm font-bold">{t('common.install')}</h2>
+            </div>
+            <p className="text-xs text-[#5a5a4e] leading-relaxed">{t('install.cardDesc')}</p>
+          </div>
+          <InstallAppButton variant="primary" showLabelAlways className="h-10 px-4 shrink-0" />
+        </section>
+      )}
 
       {/* Clean 4-Category Navigation Tabs */}
       <nav

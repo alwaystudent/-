@@ -678,6 +678,14 @@ export const extraAr = {
   'reminder.allCaughtUp': 'أحسنت! لا توجد أوراد فائتة في خطتك.',
   'reminder.dayShort': 'اليوم {day}',
   'reminder.testMissedBtn': 'تجربة الفائت',
+  'reminder.dailyBannerTitle': 'تنبيه الورد اليومي',
+  'reminder.dailyHeadline': 'وردك اليومي جاهز — «{title}»',
+  'reminder.goToDailyBtn': 'الورد اليومي',
+  'reminder.dailySectionTitle': 'الورد اليومي الحالي',
+  'install.tabDesktop': 'كمبيوتر',
+  'install.desktopStep1': 'انقر أيقونة التثبيت في شريط العنوان أعلى المتصفح (أو افتح القائمة).',
+  'install.desktopStep2': 'اختر «تثبيت خطة الإتقان» ليظهر كبرنامج مستقل على سطح المكتب.',
+  'install.cardDesc': 'ثبّت التطبيق على هاتفك أو جهازك اللوحي أو الحاسوب للعمل السريع دون إنترنت.',
 } as const;
 
 export type ExtraTranslationKey = keyof typeof extraAr;

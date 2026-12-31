@@ -335,6 +335,7 @@ export default function App() {
     nextReminder,
     activeRemindersCount,
     missedSummary,
+    dailyTarget,
     dismissReminder,
     snoozeReminder,
     replayAlertSound,
@@ -394,10 +395,10 @@ export default function App() {
     window.setTimeout(() => {
       const el = document.getElementById(`session-card-${sessionKey}`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 180);
+    }, 260);
     window.setTimeout(() => {
       setHighlightedSessionKey((curr) => (curr === sessionKey ? null : curr));
-    }, 5000);
+    }, 5200);
   };
 
   const handleJumpToDay = (day: number) => {
@@ -555,6 +556,7 @@ export default function App() {
               activeRemindersCount={activeRemindersCount}
               nextReminder={nextReminder}
               missedSummary={missedSummary}
+              dailyTarget={dailyTarget}
               soundEnabled={state.settings.reminderSoundEnabled !== false}
               browserNotificationsEnabled={Boolean(state.settings.browserNotificationsEnabled)}
               onToggleSound={() =>
@@ -570,10 +572,13 @@ export default function App() {
                   navigateTo('today', dayNumber ? { day: dayNumber } : undefined);
                 }
               }}
+              onGoToDaily={(sessionKey, dayNumber) => {
+                handleStartFromReminder(sessionKey, dayNumber);
+              }}
               onOpenSettings={() => handleNavClick('settings')}
             />
             <FontSizeControl />
-            <InstallAppButton variant="header" label={t('common.install')} />
+            <InstallAppButton variant="header" label={t('common.install')} autoPromptOnUrl />
             <LanguageSwitcher />
           </div>
         </header>

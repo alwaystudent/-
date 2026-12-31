@@ -21,7 +21,7 @@ import {
 import { showSafeNotification } from '../utils/notifications';
 
 export interface ActiveReminderAlert {
-  kind: 'scheduled' | 'missed';
+  kind: 'scheduled' | 'missed' | 'daily';
   key: SessionKey;
   title: string;
   timeLabel: string;
@@ -30,7 +30,17 @@ export interface ActiveReminderAlert {
   dayNumber: number;
   missedDaysCount?: number;
   missedSessionsCount?: number;
-  isTest?: boolean;
+  /** Optional jump target for Today's daily portion when a missed-day banner is shown */
+  dailyKey?: SessionKey;
+  dailyDayNumber?: number;
+}
+
+export interface DailyTargetInfo {
+  key: SessionKey;
+  title: string;
+  timeLabel: string;
+  portionText: string;
+  day: number;
 }
 
 export interface OverdueTodayItem {
@@ -45,12 +55,13 @@ export interface MissedSummary {
   missedDaysCount: number;
   missedSessionsCount: number;
   firstMissedDay: number | null;
+  firstMissedSessionKey: SessionKey | null;
   overdueTodayCount: number;
   overdueTodaySessions: OverdueTodayItem[];
   totalActionable: number;
 }
 
-const FIRED_STORAGE_KEY = 'quran_tikrar_fired_reminders_v2';
+const FIRED_STORAGE_KEY = 'quran_tikrar_fired_reminders_v3';
 
 function loadFiredSet(): Set<string> {
   try {
@@ -82,7 +93,9 @@ function showBrowserNotification(alert: ActiveReminderAlert, lang: LanguageCode)
   const title =
     alert.kind === 'missed'
       ? translate(lang, 'reminder.missedBannerTitle')
-      : translate(lang, 'reminder.timeFor', { title: alert.title });
+      : alert.kind === 'daily'
+        ? translate(lang, 'reminder.dailyBannerTitle')
+        : translate(lang, 'reminder.timeFor', { title: alert.title });
   const body =
     alert.portionText ||
     `${alert.planTitle ? `${alert.planTitle} · ` : ''}${alert.timeLabel}`;
@@ -106,6 +119,7 @@ function computeMissedSummary(
     missedDaysCount: 0,
     missedSessionsCount: 0,
     firstMissedDay: null,
+    firstMissedSessionKey: null,
     overdueTodayCount: 0,
     overdueTodaySessions: [],
     totalActionable: 0,
@@ -117,25 +131,32 @@ function computeMissedSummary(
   const elapsedDays = start
     ? Math.floor((todayStart.getTime() - start.getTime()) / 86_400_000)
     : 0;
-  // Plan day corresponding to today (1-indexed). If startDate is in the future, elapsedDays < 0.
   const expectedTodayDay = elapsedDays + 1;
   if (expectedTodayDay < 1) return empty;
 
   let missedDaysCount = 0;
   let missedSessionsCount = 0;
   let firstMissedDay: number | null = null;
+  let firstMissedSessionKey: SessionKey | null = null;
 
   for (const d of activePlanDays) {
     if (d.day >= expectedTodayDay) break;
     const progress = daysProgress[d.day];
     let incompleteHere = 0;
+    let firstIncompleteKeyHere: SessionKey | null = null;
     for (const key of activeSessionKeys) {
-      if (!progress?.completed?.[key]) incompleteHere += 1;
+      if (!progress?.completed?.[key]) {
+        incompleteHere += 1;
+        if (!firstIncompleteKeyHere) firstIncompleteKeyHere = key;
+      }
     }
     if (incompleteHere > 0) {
       missedDaysCount += 1;
       missedSessionsCount += incompleteHere;
-      if (firstMissedDay === null) firstMissedDay = d.day;
+      if (firstMissedDay === null) {
+        firstMissedDay = d.day;
+        firstMissedSessionKey = firstIncompleteKeyHere;
+      }
     }
   }
 
@@ -168,7 +189,6 @@ function computeMissedSummary(
       const [hh, mm] = scheduled.split(':').map((n) => Number(n) || 0);
       const scheduledMinutes = hh * 60 + mm;
 
-      // Consider a session overdue once its scheduled time has passed by >= 15 minutes
       if (nowMinutes - scheduledMinutes >= 15) {
         overdueTodaySessions.push({
           key,
@@ -186,9 +206,60 @@ function computeMissedSummary(
     missedDaysCount,
     missedSessionsCount,
     firstMissedDay,
+    firstMissedSessionKey,
     overdueTodayCount,
     overdueTodaySessions,
     totalActionable: missedSessionsCount + overdueTodayCount,
+  };
+}
+
+function computeDailyTarget(
+  activePlanDays: DayPlan[],
+  daysProgress: Record<number, DayProgress>,
+  activeSessionKeys: SessionKey[],
+  settings: PlanSettings,
+  startDate: string,
+  now: Date,
+  lang: LanguageCode
+): DailyTargetInfo | null {
+  if (activePlanDays.length === 0 || activeSessionKeys.length === 0) return null;
+
+  const start = parseLocalDate(startDate);
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const elapsedDays = start
+    ? Math.floor((todayStart.getTime() - start.getTime()) / 86_400_000)
+    : 0;
+  const expectedTodayDay = Math.max(1, Math.min(activePlanDays.length, elapsedDays + 1));
+
+  // Prefer today's scheduled day if it has an incomplete session; otherwise first incomplete day in plan
+  let chosenDay = activePlanDays.find((d) => d.day === expectedTodayDay) ?? null;
+  let chosenKey: SessionKey | null = chosenDay
+    ? activeSessionKeys.find((k) => !daysProgress[chosenDay!.day]?.completed?.[k]) ?? null
+    : null;
+
+  if (!chosenDay || !chosenKey) {
+    for (const d of activePlanDays) {
+      const k = activeSessionKeys.find((sk) => !daysProgress[d.day]?.completed?.[sk]);
+      if (k) {
+        chosenDay = d;
+        chosenKey = k;
+        break;
+      }
+    }
+  }
+
+  if (!chosenDay || !chosenKey) return null;
+
+  const cfg = settings.sessions[chosenKey];
+  const detail = getDaySessionDetail(chosenDay, chosenKey);
+  return {
+    key: chosenKey,
+    title: translateSessionTitle(lang, chosenKey, cfg?.title),
+    timeLabel: formatTime12hLocalized(lang, normalizeSessionTime(cfg?.time, chosenKey)),
+    portionText: detail?.newText
+      ? translateQuranRefText(lang, detail.newText)
+      : translate(lang, 'session.fallbackDaily'),
+    day: chosenDay.day,
   };
 }
 
@@ -219,6 +290,7 @@ export function useSessionReminders({
   const firedRef = useRef<Set<string>>(loadFiredSet());
   const snoozeUntilRef = useRef<Record<string, number>>({});
   const missedSnoozeRef = useRef<Record<string, number>>({});
+  const dailySnoozeRef = useRef<Record<string, number>>({});
 
   const localizedPlanTitle = useMemo(
     () => translatePlanOrScopeTitle(lang, activePlanTitle),
@@ -239,7 +311,12 @@ export function useSessionReminders({
       baseTitleRef.current = document.title;
     }
     const base = baseTitleRef.current;
-    const prefix = activeReminder.kind === 'missed' ? '⚠️ ' : '🔔 ';
+    const prefix =
+      activeReminder.kind === 'missed'
+        ? '⚠️ '
+        : activeReminder.kind === 'daily'
+          ? '📖 '
+          : '🔔 ';
     let flip = true;
     document.title = `${prefix}${base}`;
     const timer = window.setInterval(() => {
@@ -256,9 +333,9 @@ export function useSessionReminders({
     (alert: ActiveReminderAlert) => {
       setActiveReminder(alert);
       if (settings.reminderSoundEnabled !== false) {
-        playGentleReminderChime(alert.kind);
+        playGentleReminderChime(alert.kind === 'missed' ? 'missed' : 'scheduled');
       }
-      if (settings.browserNotificationsEnabled && !alert.isTest) {
+      if (settings.browserNotificationsEnabled) {
         showBrowserNotification(alert, lang);
       }
     },
@@ -279,19 +356,29 @@ export function useSessionReminders({
     [planDays, daysProgress, activeSessionKeys, settings, startDate, nowTick, lang]
   );
 
+  const dailyTarget: DailyTargetInfo | null = useMemo(
+    () =>
+      computeDailyTarget(
+        planDays,
+        daysProgress,
+        activeSessionKeys,
+        settings,
+        startDate,
+        new Date(nowTick),
+        lang
+      ),
+    [planDays, daysProgress, activeSessionKeys, settings, startDate, nowTick, lang]
+  );
+
   const buildMissedAlert = useCallback(
-    (summary: MissedSummary, isTest = false): ActiveReminderAlert => {
+    (summary: MissedSummary, daily: DailyTargetInfo | null): ActiveReminderAlert => {
       const firstOverdue = summary.overdueTodaySessions[0];
       const fallbackKey = activeSessionKeys[0] ?? 'fajr';
       const fallbackCfg = settings.sessions[fallbackKey];
       const targetDay =
-        summary.firstMissedDay ?? firstOverdue?.day ?? currentDayPlan?.day ?? 1;
-      const targetKey = summary.firstMissedDay
-        ? (() => {
-            const prog = daysProgress[summary.firstMissedDay];
-            return activeSessionKeys.find((k) => !prog?.completed?.[k]) ?? fallbackKey;
-          })()
-        : firstOverdue?.key ?? fallbackKey;
+        summary.firstMissedDay ?? firstOverdue?.day ?? daily?.day ?? currentDayPlan?.day ?? 1;
+      const targetKey =
+        summary.firstMissedSessionKey ?? firstOverdue?.key ?? daily?.key ?? fallbackKey;
 
       const targetCfg = settings.sessions[targetKey] ?? fallbackCfg;
       const portionText =
@@ -320,12 +407,48 @@ export function useSessionReminders({
         planTitle: localizedPlanTitle,
         dayNumber: targetDay,
         missedDaysCount: summary.missedDaysCount,
-        missedSessionsCount: Math.max(summary.totalActionable, isTest ? 1 : 0),
-        isTest,
+        missedSessionsCount: Math.max(1, summary.totalActionable),
+        ...(daily && (daily.day !== targetDay || daily.key !== targetKey)
+          ? { dailyDayNumber: daily.day, dailyKey: daily.key }
+          : {}),
       };
     },
-    [activeSessionKeys, settings.sessions, currentDayPlan?.day, daysProgress, lang, localizedPlanTitle]
+    [activeSessionKeys, settings.sessions, currentDayPlan?.day, lang, localizedPlanTitle]
   );
+
+  const buildDailyAlert = useCallback(
+    (daily: DailyTargetInfo): ActiveReminderAlert => ({
+      kind: 'daily',
+      key: daily.key,
+      title: daily.title,
+      timeLabel: daily.timeLabel,
+      portionText: daily.portionText,
+      planTitle: localizedPlanTitle,
+      dayNumber: daily.day,
+    }),
+    [localizedPlanTitle]
+  );
+
+  // Immediately alert on app open (or when switching active plan) about missed or daily portion
+  useEffect(() => {
+    const launchKey = `launch_${activePlanId}`;
+    if (firedRef.current.has(launchKey)) return;
+
+    const timer = window.setTimeout(() => {
+      if (firedRef.current.has(launchKey)) return;
+      if (missedSummary.totalActionable > 0) {
+        firedRef.current.add(launchKey);
+        saveFiredSet(firedRef.current);
+        fireAlert(buildMissedAlert(missedSummary, dailyTarget));
+      } else if (dailyTarget) {
+        firedRef.current.add(launchKey);
+        saveFiredSet(firedRef.current);
+        fireAlert(buildDailyAlert(dailyTarget));
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [activePlanId, missedSummary, dailyTarget, buildMissedAlert, buildDailyAlert, fireAlert]);
 
   // Check scheduled reminders every 15s and immediately when returning to the tab
   useEffect(() => {
@@ -356,12 +479,40 @@ export function useSessionReminders({
           lang
         );
         if (freshSummary.totalActionable > 0) {
-          fireAlert(buildMissedAlert(freshSummary));
+          const freshDaily = computeDailyTarget(
+            planDays,
+            daysProgress,
+            activeSessionKeys,
+            settings,
+            startDate,
+            now,
+            lang
+          );
+          fireAlert(buildMissedAlert(freshSummary, freshDaily));
           return;
         }
       }
 
-      // 2. Check exact scheduled appointments and snoozed sessions
+      // 2. Check snoozed daily portion alert
+      const dailySnooze = dailySnoozeRef.current[activePlanId];
+      if (dailySnooze && nowMs >= dailySnooze) {
+        delete dailySnoozeRef.current[activePlanId];
+        const freshDaily = computeDailyTarget(
+          planDays,
+          daysProgress,
+          activeSessionKeys,
+          settings,
+          startDate,
+          now,
+          lang
+        );
+        if (freshDaily) {
+          fireAlert(buildDailyAlert(freshDaily));
+          return;
+        }
+      }
+
+      // 3. Check exact scheduled appointments and snoozed sessions
       for (const [key, cfg] of Object.entries(settings.sessions)) {
         if (!cfg.enabled || cfg.reminderEnabled === false) continue;
 
@@ -444,36 +595,7 @@ export function useSessionReminders({
     currentDayPlan,
     fireAlert,
     buildMissedAlert,
-    lang,
-  ]);
-
-  // Surface a noticeable catch-up alert once per session per active plan if portions were missed
-  useEffect(() => {
-    if (missedSummary.totalActionable <= 0) return;
-    const todayISO = getLocalDateISO(new Date());
-    const missedToken = `missed_${activePlanId}_${todayISO}_${missedSummary.missedDaysCount}_${missedSummary.overdueTodayCount}`;
-    if (firedRef.current.has(missedToken)) return;
-
-    const timer = window.setTimeout(() => {
-      if (firedRef.current.has(missedToken)) return;
-      firedRef.current.add(missedToken);
-      saveFiredSet(firedRef.current);
-      setActiveReminder((curr) => curr ?? buildMissedAlert(missedSummary));
-      if (settings.reminderSoundEnabled !== false) {
-        playGentleReminderChime('missed');
-      }
-      if (settings.browserNotificationsEnabled) {
-        showBrowserNotification(buildMissedAlert(missedSummary), lang);
-      }
-    }, 3200);
-
-    return () => window.clearTimeout(timer);
-  }, [
-    activePlanId,
-    missedSummary,
-    buildMissedAlert,
-    settings.reminderSoundEnabled,
-    settings.browserNotificationsEnabled,
+    buildDailyAlert,
     lang,
   ]);
 
@@ -500,6 +622,8 @@ export function useSessionReminders({
       const until = Date.now() + minutes * 60_000;
       if (activeReminder.kind === 'missed') {
         missedSnoozeRef.current[activePlanId] = until;
+      } else if (activeReminder.kind === 'daily') {
+        dailySnoozeRef.current[activePlanId] = until;
       } else {
         snoozeUntilRef.current[`${activePlanId}:${activeReminder.key}`] = until;
       }
@@ -509,56 +633,17 @@ export function useSessionReminders({
   );
 
   const replayAlertSound = useCallback(() => {
-    playGentleReminderChime(activeReminder?.kind ?? 'scheduled');
+    playGentleReminderChime(activeReminder?.kind === 'missed' ? 'missed' : 'scheduled');
   }, [activeReminder]);
-
-  const triggerTestReminder = useCallback(
-    (kind: 'scheduled' | 'missed' = 'scheduled') => {
-      if (kind === 'missed') {
-        const previewSummary: MissedSummary =
-          missedSummary.totalActionable > 0
-            ? missedSummary
-            : {
-                missedDaysCount: 1,
-                missedSessionsCount: 2,
-                firstMissedDay: currentDayPlan?.day ?? 1,
-                overdueTodayCount: 1,
-                overdueTodaySessions: [],
-                totalActionable: 2,
-              };
-        fireAlert(buildMissedAlert(previewSummary, true));
-        return;
-      }
-      const firstEnabledEntry =
-        Object.entries(settings.sessions).find(([, s]) => s.enabled) ??
-        Object.entries(settings.sessions)[0];
-      const key = firstEnabledEntry?.[0] ?? 'fajr';
-      const cfg = firstEnabledEntry?.[1];
-      const detail = currentDayPlan ? getDaySessionDetail(currentDayPlan, key) : undefined;
-      fireAlert({
-        kind: 'scheduled',
-        key,
-        title: translateSessionTitle(lang, key, cfg?.title),
-        timeLabel: formatTime12hLocalized(lang, normalizeSessionTime(cfg?.time, key)),
-        portionText: detail?.newText
-          ? translateQuranRefText(lang, detail.newText)
-          : translate(lang, 'session.fallbackDaily'),
-        planTitle: localizedPlanTitle,
-        dayNumber: currentDayPlan?.day ?? 1,
-        isTest: true,
-      });
-    },
-    [settings.sessions, currentDayPlan, fireAlert, lang, localizedPlanTitle, missedSummary, buildMissedAlert]
-  );
 
   return {
     activeReminder,
     nextReminder,
     activeRemindersCount,
     missedSummary,
+    dailyTarget,
     dismissReminder,
     snoozeReminder,
     replayAlertSound,
-    triggerTestReminder,
   };
 }

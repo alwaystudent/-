@@ -10,6 +10,7 @@ import {
 import { APP_INFO } from '../config/appInfo';
 import { useI18n } from '../i18n';
 import { ActiveTab } from '../types/plan';
+import { InstallAppButton } from './InstallAppButton';
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -169,9 +170,12 @@ export function Sidebar({
         </div>
       </nav>
 
-      {/* Quiet Version Line */}
-      <div className="px-4 py-3 border-t border-white/15 text-xs text-[#e0ddd0] tabular-nums">
-        {t('app.version', { version: APP_INFO.version })}
+      {/* Quiet Version Line + Install CTA */}
+      <div className="px-4 py-3 border-t border-white/15 space-y-2.5">
+        <InstallAppButton variant="sidebar" showLabelAlways />
+        <p className="text-xs text-[#e0ddd0] tabular-nums">
+          {t('app.version', { version: APP_INFO.version })}
+        </p>
       </div>
     </div>
   );

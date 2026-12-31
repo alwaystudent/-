@@ -680,4 +680,12 @@ export const extraFr: ExtraTranslationDict = {
   'reminder.allCaughtUp': 'Bravo ! Aucun retard dans votre plan.',
   'reminder.dayShort': 'Jour {day}',
   'reminder.testMissedBtn': 'Tester retard',
+  'reminder.dailyBannerTitle': 'Rappel de la portion du jour',
+  'reminder.dailyHeadline': 'Votre portion du jour est prête — « {title} »',
+  'reminder.goToDailyBtn': 'Portion du jour',
+  'reminder.dailySectionTitle': 'Portion du jour actuelle',
+  'install.tabDesktop': 'Ordinateur',
+  'install.desktopStep1': 'Cliquez sur l’icône d’installation dans la barre d’adresse du navigateur.',
+  'install.desktopStep2': 'Choisissez « Installer » pour l’ajouter à votre bureau.',
+  'install.cardDesc': 'Installez l’application sur téléphone, tablette ou ordinateur pour un accès hors ligne.',
 };

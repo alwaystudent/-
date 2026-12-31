@@ -13,6 +13,7 @@ import {
 import { APP_INFO } from '../config/appInfo';
 import { useI18n, type TranslationKey } from '../i18n';
 import { ActiveTab } from '../types/plan';
+import { InstallAppButton } from './InstallAppButton';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface AboutViewProps {
@@ -107,6 +108,13 @@ export function AboutView({
             <p className="text-sm text-[#e0ddd1] leading-relaxed max-w-2xl">
               {t('about.heroDesc')}
             </p>
+            <div className="pt-1">
+              <InstallAppButton
+                variant="header"
+                showLabelAlways
+                className="px-4 text-sm"
+              />
+            </div>
           </div>
         </div>
       </section>
