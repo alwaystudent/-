@@ -338,7 +338,6 @@ export default function App() {
     dismissReminder,
     snoozeReminder,
     replayAlertSound,
-    triggerTestReminder,
   } = useSessionReminders({
     activePlanId,
     activePlanTitle,
@@ -564,7 +563,6 @@ export default function App() {
                 })
               }
               onToggleBrowserNotifications={handleToggleBrowserNotifications}
-              onTestReminder={(kind) => triggerTestReminder(kind)}
               onCatchUp={(sessionKey, dayNumber) => {
                 if (sessionKey) {
                   handleStartFromReminder(sessionKey, dayNumber);
@@ -742,7 +740,6 @@ export default function App() {
               onRemoveSession={removeSession}
               onResetSessions={resetSessionsToDefault}
               onUpdateReminderSettings={updateReminderSettings}
-              onTestReminder={triggerTestReminder}
               onToggleBrowserNotifications={handleToggleBrowserNotifications}
               onUpdateDayOverride={updateDayOverride}
               onResetDayOverride={resetDayOverride}

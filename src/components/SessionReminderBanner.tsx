@@ -51,7 +51,7 @@ export function SessionReminderBanner({
     <div
       role="alert"
       aria-live="assertive"
-      className={`fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100vw-20px)] max-w-md rounded-2xl ${
+      className={`fixed top-3 sm:top-4 inset-x-3 mx-auto z-[60] w-auto max-w-md max-h-[calc(100vh-24px)] overflow-y-auto rounded-2xl ${
         isMissed ? 'animate-reminder-missed' : 'animate-reminder-in'
       }`}
     >
@@ -196,7 +196,6 @@ interface ReminderBellControlProps {
   browserNotificationsEnabled: boolean;
   onToggleSound: () => void;
   onToggleBrowserNotifications: () => void;
-  onTestReminder: (kind?: 'scheduled' | 'missed') => void;
   onCatchUp: (sessionKey?: string, dayNumber?: number) => void;
   onOpenSettings: () => void;
 }
@@ -210,7 +209,6 @@ export function ReminderBellControl({
   browserNotificationsEnabled,
   onToggleSound,
   onToggleBrowserNotifications,
-  onTestReminder,
   onCatchUp,
   onOpenSettings,
 }: ReminderBellControlProps) {
@@ -303,16 +301,36 @@ export function ReminderBellControl({
       </button>
 
       {open && (
-        <div className="absolute end-0 top-12 z-40 w-80 max-w-[calc(100vw-24px)] rounded-xl bg-[#fffdf8] border border-[#d2cdbd] shadow-2xl p-3.5 space-y-3 text-start">
-          <div className="space-y-0.5 pb-2 border-b border-[#e5e2d6]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#30332b]">{t('reminder.systemTitle')}</span>
-              <span className="text-[11px] font-semibold text-[#5b6b54] tabular-nums">
-                {t('reminder.activeCount', { count: activeRemindersCount })}
-              </span>
-            </div>
-            {localizedPlan && (
-              <p className="text-[11px] text-[#6b685a] truncate">
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-40 bg-black/20 lg:hidden"
+          />
+          <div
+            role="dialog"
+            aria-label={t('reminder.systemTitle')}
+            className="fixed top-[64px] inset-x-3 mx-auto w-auto max-w-[360px] max-h-[calc(100vh-80px)] overflow-y-auto z-50 lg:inset-x-auto lg:mx-0 lg:end-6 lg:w-80 lg:max-w-[calc(100vw-32px)] lg:max-h-[calc(100vh-84px)] rounded-xl bg-[#fffdf8] border border-[#d2cdbd] shadow-2xl p-3.5 space-y-3 text-start"
+          >
+            <div className="space-y-0.5 pb-2 border-b border-[#e5e2d6]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#30332b]">{t('reminder.systemTitle')}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-semibold text-[#5b6b54] tabular-nums">
+                    {t('reminder.activeCount', { count: activeRemindersCount })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    aria-label={t('reminder.closeAria')}
+                    className="w-6 h-6 rounded-md text-[#6a685b] hover:bg-[#eae6dc] inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              {localizedPlan && (
+                <p className="text-[11px] text-[#6b685a] truncate">
                 {t('reminder.activePlanLabel', { plan: localizedPlan })}
               </p>
             )}
@@ -447,42 +465,21 @@ export function ReminderBellControl({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[#e5e2d6]">
+          <div className="pt-1 border-t border-[#e5e2d6]">
             <button
               type="button"
               onClick={() => {
                 setOpen(false);
-                onTestReminder('scheduled');
+                onOpenSettings();
               }}
-              className="h-9 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+              className="w-full h-9 rounded-lg bg-[#ece8de] hover:bg-[#e1ddd0] text-[#383b31] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <BellRing className="w-3 h-3" />
-              <span>{t('reminder.testBtn')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onTestReminder('missed');
-              }}
-              className="h-9 rounded-lg bg-[#96362c] hover:bg-[#7d2b22] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <AlertTriangle className="w-3 h-3" />
-              <span>{t('reminder.testMissedBtn')}</span>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{t('reminder.appointmentsBtn')}</span>
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onOpenSettings();
-            }}
-            className="w-full h-8 rounded-lg bg-[#ece8de] hover:bg-[#e1ddd0] text-[#383b31] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3 h-3" />
-            <span>{t('reminder.appointmentsBtn')}</span>
-          </button>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

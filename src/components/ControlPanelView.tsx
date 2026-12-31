@@ -89,7 +89,6 @@ interface ControlPanelViewProps {
     reminderSoundEnabled?: boolean;
     browserNotificationsEnabled?: boolean;
   }) => void;
-  onTestReminder: () => void;
   onToggleBrowserNotifications: () => void;
   onUpdateDayOverride: (day: number, override: DayPlanOverride) => void;
   onResetDayOverride: (day: number) => void;
@@ -155,7 +154,6 @@ export function ControlPanelView({
   onRemoveSession,
   onResetSessions,
   onUpdateReminderSettings,
-  onTestReminder,
   onToggleBrowserNotifications,
   onUpdateDayOverride,
   onResetDayOverride,
@@ -751,14 +749,6 @@ export function ControlPanelView({
                     );
                   })()}
 
-                  <button
-                    type="button"
-                    onClick={onTestReminder}
-                    className="h-8 px-3 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer ms-auto"
-                  >
-                    <BellRing className="w-3.5 h-3.5" />
-                    <span>{t('ctrl.testReminder')}</span>
-                  </button>
                 </div>
 
                 <SessionScheduleEditor
