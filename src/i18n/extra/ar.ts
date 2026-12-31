@@ -832,7 +832,7 @@ export const extraAr = {
   'riwayah.kfgqpcBadge': 'مجمع الملك فهد · {name}',
   'riwayah.hafsImagesBtn': 'صور حفص',
   'riwayah.planFieldLabel': 'الرواية المعتمدة للخطة',
-  'riwayah.planHint': 'يُفتح المصحف وتلاواته تلقائياً على هذه الرواية عند اختيار الخطة.',
+  'riwayah.planHint': 'تُضبط التلاوة الصوتية وقراؤها تلقائياً على هذه الرواية عند اختيار الخطة.',
   'riwayah.linkedToast': 'تم ربط الخطة برواية {name}',
 } as const;
 
