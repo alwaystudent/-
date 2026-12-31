@@ -1,8 +1,8 @@
 import React from 'react';
 import {
   BarChart3,
+  BookOpen,
   CalendarCheck,
-  Headphones,
   MessageSquare,
   Settings,
   Star,
@@ -32,7 +32,7 @@ export function MobileBottomNav({
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
     { id: 'today', label: t('nav.today'), icon: CalendarCheck },
-    { id: 'mushaf', label: t('nav.mushaf'), icon: Headphones },
+    { id: 'mushaf', label: t('nav.mushaf'), icon: BookOpen },
     { id: 'schedule', label: t('nav.schedule'), icon: TableProperties },
     { id: 'stats', label: t('nav.stats'), icon: BarChart3 },
   ];

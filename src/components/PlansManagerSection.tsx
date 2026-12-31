@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Check, ChevronDown, Copy, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
 import {
   ALL_JUZ,
   ALL_SURAHS,
@@ -83,7 +83,6 @@ interface PlansManagerSectionProps {
   ) => void;
   onDuplicatePlan: (id: string) => void;
   onDeletePlan: (id: string) => void;
-  onChangePlanRiwayah?: (planId: string, riwayah: RiwayahId) => void;
   onNotify: (msg: string, type?: 'ok' | 'err') => void;
   onFormModeChange?: (mode: 'closed' | 'create' | 'edit') => void;
   onOpenSharePlan?: (planId: string) => void;
@@ -193,7 +192,6 @@ export function PlansManagerSection({
   onUpdatePlan,
   onDuplicatePlan,
   onDeletePlan,
-  onChangePlanRiwayah,
   onNotify,
   onFormModeChange,
   onOpenSharePlan,
@@ -891,49 +889,14 @@ export function PlansManagerSection({
                       {p.ownerName ? `${p.ownerName} · ` : ''}
                       {dispScope}
                     </p>
-                    {onChangePlanRiwayah ? (
-                      <div className="relative inline-flex items-center mt-1.5 max-w-full">
-                        <BookOpen
-                          className="w-3 h-3 text-[#4a5b43] pointer-events-none absolute start-2 top-1/2 -translate-y-1/2"
-                          aria-hidden="true"
-                        />
-                        <select
-                          aria-label={t('riwayah.planFieldLabel')}
-                          value={isValidRiwayahId(p.riwayah) ? p.riwayah : 'hafs'}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (!isValidRiwayahId(val)) return;
-                            onChangePlanRiwayah(p.id, val);
-                            const def = getRiwayahDef(val);
-                            onNotify(
-                              t('riwayah.linkedToast', {
-                                name: isArabicUI ? def.nameAr : def.nameEn,
-                              })
-                            );
-                          }}
-                          className="h-7 ps-6 pe-6 rounded-md bg-[#e8eee3] border border-[#b9cbb0] hover:bg-[#dde7d6] text-[11px] font-bold text-[#2b3f25] appearance-none cursor-pointer focus:border-[#5b6b54] focus:outline-none max-w-full"
-                        >
-                          {RIWAYAT_LIST.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {isArabicUI ? r.nameAr : r.nameEn}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="w-3 h-3 text-[#4a5b43] pointer-events-none absolute end-1.5 top-1/2 -translate-y-1/2"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    ) : (
-                      <p className="text-[11px] font-semibold text-[#4a5b43] inline-flex items-center gap-1 mt-1">
-                        <BookOpen className="w-3 h-3 shrink-0" />
-                        <span className="truncate">
-                          {isArabicUI
-                            ? getRiwayahDef(p.riwayah ?? 'hafs').nameAr
-                            : getRiwayahDef(p.riwayah ?? 'hafs').nameEn}
-                        </span>
-                      </p>
-                    )}
+                    <p className="text-[11px] font-semibold text-[#4a5b43] inline-flex items-center gap-1 mt-1">
+                      <BookOpen className="w-3 h-3 shrink-0" />
+                      <span className="truncate">
+                        {isArabicUI
+                          ? getRiwayahDef(p.riwayah ?? 'hafs').nameAr
+                          : getRiwayahDef(p.riwayah ?? 'hafs').nameEn}
+                      </span>
+                    </p>
                   </div>
                   {isActive && (
                     <span className="text-[11px] font-bold text-[#5b6b54] whitespace-nowrap shrink-0">

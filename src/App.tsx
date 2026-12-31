@@ -25,7 +25,7 @@ import {
 } from './utils/notifications';
 import { MUTASHABIHAT_DATA, PLAN_DAYS } from './data/planData';
 import { buildCustomPlanDays, resolveScopeSummary } from './data/quranIndex';
-import { getRiwayahDef, type RiwayahId } from './data/riwayat';
+import type { RiwayahId } from './data/riwayat';
 import { ActiveTab, DayPlan, SavedPlan } from './types/plan';
 
 // Lazy-load secondary views and modals so initial mobile startup stays small and fast
@@ -601,15 +601,6 @@ export default function App() {
               onOpenNewPlan={handleOpenNewPlan}
               onEditActivePlan={handleEditActivePlan}
               onExportActivePdf={() => openShareForPlan(activePlanId)}
-              onChangeRiwayah={(riwayah) => {
-                updatePlanRiwayah(riwayah);
-                const def = getRiwayahDef(riwayah);
-                showToast(
-                  t('riwayah.linkedToast', {
-                    name: lang === 'ar' || lang === 'ur' ? def.nameAr : def.nameEn,
-                  })
-                );
-              }}
               isExportingPdf={false}
               stageSummary={{
                 scopeLabel: stats.scopeLabel,

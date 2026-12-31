@@ -834,6 +834,6 @@ export const extraUr: ExtraTranslationDict = {
   'riwayah.kfgqpcBadge': 'KFGQPC · {name}',
   'riwayah.hafsImagesBtn': 'حفص صفحات',
   'riwayah.planFieldLabel': 'منصوبے کی منظور شدہ روایت',
-  'riwayah.planHint': 'اس منصوبے کو منتخب کرنے پر آڈیو تلاوت اور قراء خودبخود اسی روایت پر منتقل ہوں گے۔',
+  'riwayah.planHint': 'اس منصوبے کو منتخب کرنے پر مصحف اور تلاوت خودبخود اسی روایت پر کھلیں گے۔',
   'riwayah.linkedToast': 'منصوبہ {name} روایت سے منسلک ہو گیا',
 };

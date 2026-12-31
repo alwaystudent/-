@@ -976,24 +976,17 @@ export function usePlanState() {
   );
 
   const updatePlanRiwayah = useCallback(
-    (riwayah: RiwayahId, planId?: string) => {
+    (riwayah: RiwayahId) => {
       if (!isValidRiwayahId(riwayah)) return;
-      commitStore((prev) => {
-        const targetId = planId ?? prev.activePlanId;
-        let changed = false;
-        const plans = prev.plans.map((p) => {
-          if (p.id !== targetId) return p;
-          if ((p.settings.riwayah ?? 'hafs') === riwayah) return p;
-          changed = true;
-          return {
-            ...p,
-            settings: { ...p.settings, riwayah },
-          };
-        });
-        return changed ? { ...prev, plans } : prev;
+      updateActivePlan((p) => {
+        if ((p.settings.riwayah ?? 'hafs') === riwayah) return p;
+        return {
+          ...p,
+          settings: { ...p.settings, riwayah },
+        };
       });
     },
-    [commitStore]
+    [updateActivePlan]
   );
 
   const applyPlanScope = useCallback(

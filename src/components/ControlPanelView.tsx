@@ -90,7 +90,7 @@ interface ControlPanelViewProps {
   onDuplicatePlan: (id: string) => void;
   onDeletePlan: (id: string) => void;
   onUpdateOwnerInfo: (ownerName: string, customPlanTitle: string) => void;
-  onUpdatePlanRiwayah?: (riwayah: RiwayahId, planId?: string) => void;
+  onUpdatePlanRiwayah?: (riwayah: RiwayahId) => void;
   onApplyScope: (scope: PlanScopeConfig, resetProgress: boolean) => void;
   onSetStartDate: (date: string) => void;
   onUpdateTargets: (patch: Partial<RepetitionTargets>) => void;
@@ -923,11 +923,6 @@ export function ControlPanelView({
           onUpdatePlan={onUpdatePlan}
           onDuplicatePlan={onDuplicatePlan}
           onDeletePlan={onDeletePlan}
-          onChangePlanRiwayah={
-            onUpdatePlanRiwayah
-              ? (planId, riwayah) => onUpdatePlanRiwayah(riwayah, planId)
-              : undefined
-          }
           onNotify={(msg, type) => showNotice(msg, type)}
           onFormModeChange={setManagerFormMode}
           onOpenSharePlan={onOpenSharePlan}
