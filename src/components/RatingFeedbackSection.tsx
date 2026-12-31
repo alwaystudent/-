@@ -401,14 +401,12 @@ export function RatingFeedbackSection({
     };
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      persistOutcome('local');
-      setNotice({ type: 'warn', text: t('feedback.offlineSavedLocal') });
+      setNotice({ type: 'err', text: t('feedback.offlineSavedLocal') });
       return;
     }
 
     if (!challenge.token && challenge.failed) {
-      persistOutcome('local');
-      setNotice({ type: 'warn', text: t('feedback.mailNotConfigured') });
+      setNotice({ type: 'err', text: t('feedback.captchaLoadFailed') });
       void loadChallenge();
       return;
     }
@@ -450,13 +448,8 @@ export function RatingFeedbackSection({
         }
         void loadChallenge();
       } else {
-        const shouldKeepLocal =
-          res.code === 'MAIL_NOT_CONFIGURED' || res.code === 'SEND_FAILED' || !res.code;
-        if (shouldKeepLocal) {
-          persistOutcome('local');
-        }
         setNotice({
-          type: res.code === 'MAIL_NOT_CONFIGURED' ? 'warn' : 'err',
+          type: 'err',
           text: mapServerErrorText(res.code),
         });
         if (res.code !== 'TOO_FAST') {
@@ -464,7 +457,6 @@ export function RatingFeedbackSection({
         }
       }
     } catch {
-      persistOutcome('local');
       setNotice({ type: 'err', text: t('feedback.sendError') });
       void loadChallenge();
     } finally {

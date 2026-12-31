@@ -100,21 +100,21 @@ export function AboutView({
           />
           <div className="space-y-2 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight text-[#faf8f1]">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#faf8f1]">
                 {t('app.fullName')}
               </h1>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#a88c62] text-[#2b2e26] text-xs font-bold tabular-nums">
                 {t('app.version', { version: APP_INFO.version })}
               </span>
             </div>
-            <p className="text-sm text-[#e0ddd1] leading-relaxed max-w-2xl">
+            <p className="text-base text-[#e0ddd1] leading-relaxed max-w-2xl">
               {t('about.heroDesc')}
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-2.5">
               <InstallAppButton
                 variant="header"
                 showLabelAlways
-                className="px-4 text-sm"
+                className="px-4 text-sm sm:text-base"
               />
               <ShareAppButton variant="hero" />
             </div>
@@ -152,12 +152,12 @@ export function AboutView({
                   <div className="w-8 h-8 rounded-lg bg-[#e8eee3] text-[#5b6b54] flex items-center justify-center">
                     <Icon className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm font-bold text-[#30332b]">{t(feat.titleKey)}</h3>
-                  <p className="text-xs text-[#5a5a4e] leading-relaxed">{t(feat.descKey)}</p>
+                  <h3 className="text-base font-bold text-[#30332b]">{t(feat.titleKey)}</h3>
+                  <p className="text-sm text-[#5a5a4e] leading-relaxed">{t(feat.descKey)}</p>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5b6b54] pt-1">
+                <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#5b6b54] pt-1">
                   <span>{t('about.openSection')}</span>
-                  <ArrowIcon className="w-3 h-3" />
+                  <ArrowIcon className="w-3.5 h-3.5" />
                 </span>
               </button>
             );
@@ -169,9 +169,9 @@ export function AboutView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <section className="lg:col-span-7 bg-[#fffdf8] app-frame rounded-xl overflow-hidden">
           <div className="px-5 py-4 border-b border-[#e5e2d6]">
-            <h2 className="text-sm font-bold text-[#30332b]">{t('about.detailsHeading')}</h2>
+            <h2 className="text-base font-bold text-[#30332b]">{t('about.detailsHeading')}</h2>
           </div>
-          <dl className="divide-y divide-[#e5e2d6] text-xs">
+          <dl className="divide-y divide-[#e5e2d6] text-sm">
             {details.map((item) => (
               <div
                 key={item.label}
@@ -193,14 +193,14 @@ export function AboutView({
         <section className="lg:col-span-5 bg-[#f1ede1] app-frame-gold rounded-xl p-5 space-y-3">
           <div className="flex items-center gap-2 text-[#5f4e35]">
             <ShieldCheck className="w-5 h-5 shrink-0" />
-            <h2 className="text-sm font-bold">{t('about.privacyTitle')}</h2>
+            <h2 className="text-base font-bold">{t('about.privacyTitle')}</h2>
           </div>
-          <p className="text-xs text-[#505246] leading-relaxed">{t('about.privacy1')}</p>
-          <p className="text-xs text-[#505246] leading-relaxed">{t('about.privacy2')}</p>
+          <p className="text-sm text-[#505246] leading-relaxed">{t('about.privacy1')}</p>
+          <p className="text-sm text-[#505246] leading-relaxed">{t('about.privacy2')}</p>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="mt-1 h-8 px-3.5 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold hover:bg-[#4a5844] transition-colors cursor-pointer"
+            className="mt-1 h-10 px-4 rounded-lg bg-[#5b6b54] text-white text-sm font-bold hover:bg-[#4a5844] transition-colors cursor-pointer"
           >
             {t('about.goSettings')}
           </button>

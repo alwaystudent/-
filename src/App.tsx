@@ -12,6 +12,9 @@ import {
   SessionReminderBanner,
 } from './components/SessionReminderBanner';
 import { Sidebar } from './components/Sidebar';
+import { HomeStepBar } from './components/HomeStepBar';
+import { getHomeFlowCopy, type HomeStep } from './components/homeFlowLabels';
+import { PlansHomeView } from './components/PlansHomeView';
 import { TodayView } from './components/TodayView';
 import { APP_INFO } from './config/appInfo';
 import { translatePlanOrScopeTitle, translateUndoLabel, useI18n } from './i18n';
@@ -26,7 +29,7 @@ import {
 import { MUTASHABIHAT_DATA, PLAN_DAYS } from './data/planData';
 import { buildCustomPlanDays, resolveScopeSummary } from './data/quranIndex';
 import { getRiwayahDef, type RiwayahId } from './data/riwayat';
-import { ActiveTab, DayPlan, SavedPlan } from './types/plan';
+import { ActiveTab, DayPlan, SavedPlan, SessionKey } from './types/plan';
 
 // Lazy-load secondary views and modals so initial mobile startup stays small and fast
 const AboutView = lazy(() =>
@@ -155,22 +158,29 @@ export default function App() {
   // Keep the mobile screen awake throughout the app session
   useWakeLock(true, 'app');
 
+  const homeCopy = getHomeFlowCopy(lang);
   const [activeTab, setActiveTab] = useState<ActiveTab>('today');
+  const [homeStep, setHomeStep] = useState<HomeStep>('plans');
+  const [focusedSessionKey, setFocusedSessionKey] = useState<SessionKey | null>(null);
   const [selectedDay, setSelectedDay] = useState<number>(() => stats.firstIncompleteDay);
   const [sharePlanId, setSharePlanId] = useState<string | null>(null);
   const [createPlanModalOpen, setCreatePlanModalOpen] = useState(false);
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
-  const [highlightedSessionKey, setHighlightedSessionKey] = useState<string | null>(null);
+  const [highlightedSessionKey, setHighlightedSessionKey] = useState<SessionKey | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openCreatorOnSettings, setOpenCreatorOnSettings] = useState(false);
   const [editPlanIdOnSettings, setEditPlanIdOnSettings] = useState<string | null>(null);
   const [isExportingActivePdf, setIsExportingActivePdf] = useState(false);
   const [appToast, setAppToast] = useState<{ text: string } | null>(null);
-  const [navHistory, setNavHistory] = useState<{ tab: ActiveTab; day: number }[]>([]);
+  const [navHistory, setNavHistory] = useState<
+    { tab: ActiveTab; day: number; step: HomeStep; sessionKey: SessionKey | null }[]
+  >([]);
   const toastTimerRef = useRef<number | null>(null);
   const isPoppingRef = useRef(false);
   const activeTabRef = useRef<ActiveTab>(activeTab);
   const selectedDayRef = useRef<number>(selectedDay);
+  const homeStepRef = useRef<HomeStep>(homeStep);
+  const focusedSessionKeyRef = useRef<SessionKey | null>(focusedSessionKey);
   const [mushafJump, setMushafJump] = useState<{
     page: number;
     riwayah?: RiwayahId;
@@ -186,6 +196,14 @@ export default function App() {
   useEffect(() => {
     selectedDayRef.current = selectedDay;
   }, [selectedDay]);
+
+  useEffect(() => {
+    homeStepRef.current = homeStep;
+  }, [homeStep]);
+
+  useEffect(() => {
+    focusedSessionKeyRef.current = focusedSessionKey;
+  }, [focusedSessionKey]);
 
   const showToast = useCallback((msg: string, opts?: { duration?: number }) => {
     if (toastTimerRef.current !== null) {
@@ -218,8 +236,12 @@ export default function App() {
   // Sync browser/Android hardware Back button with in-app navigation history
   useEffect(() => {
     const onPopState = (e: PopStateEvent) => {
-      const stateTab = (e.state as { quranTab?: ActiveTab; quranDay?: number } | null)?.quranTab;
-      const stateDay = (e.state as { quranTab?: ActiveTab; quranDay?: number } | null)?.quranDay;
+      const popState = e.state as {
+        quranTab?: ActiveTab;
+        quranDay?: number;
+        quranStep?: HomeStep;
+        quranSessionKey?: SessionKey | null;
+      } | null;
       isPoppingRef.current = true;
       setNavHistory((prev) => {
         if (prev.length > 0) {
@@ -227,13 +249,20 @@ export default function App() {
           const target = prev[prev.length - 1];
           setActiveTab(target.tab);
           setSelectedDay(target.day);
+          setHomeStep(target.step);
+          setFocusedSessionKey(target.sessionKey);
           return nextStack;
         }
-        if (stateTab && VALID_TABS.has(stateTab)) {
-          setActiveTab(stateTab);
-          if (typeof stateDay === 'number') setSelectedDay(stateDay);
+        if (popState?.quranTab && VALID_TABS.has(popState.quranTab)) {
+          setActiveTab(popState.quranTab);
+          if (typeof popState.quranDay === 'number') setSelectedDay(popState.quranDay);
+          if (popState.quranStep) setHomeStep(popState.quranStep);
+          if (popState.quranSessionKey !== undefined) {
+            setFocusedSessionKey(popState.quranSessionKey);
+          }
         } else {
           setActiveTab('today');
+          setHomeStep('plans');
         }
         return prev;
       });
@@ -247,21 +276,55 @@ export default function App() {
   }, []);
 
   const navigateTo = useCallback(
-    (nextTab: ActiveTab, options?: { day?: number }) => {
+    (
+      nextTab: ActiveTab,
+      options?: { day?: number; step?: HomeStep; sessionKey?: SessionKey | null }
+    ) => {
       const currTab = activeTabRef.current;
       const currDay = selectedDayRef.current;
-      const targetDay = options?.day ?? currDay;
+      const currStep = homeStepRef.current;
+      const currSession = focusedSessionKeyRef.current;
 
-      if (nextTab !== currTab || (options?.day !== undefined && options.day !== currDay)) {
+      const targetDay = options?.day ?? currDay;
+      const targetStep =
+        options?.step ?? (nextTab === 'today' ? 'plans' : currStep);
+      const targetSession =
+        options?.sessionKey !== undefined ? options.sessionKey : currSession;
+
+      const changed =
+        nextTab !== currTab ||
+        targetDay !== currDay ||
+        (nextTab === 'today' && (targetStep !== currStep || targetSession !== currSession));
+
+      if (changed) {
         setNavHistory((prev) => {
           const top = prev[prev.length - 1];
-          if (top && top.tab === currTab && top.day === currDay) return prev;
-          const next = [...prev, { tab: currTab, day: currDay }];
-          return next.length > 20 ? next.slice(-20) : next;
+          if (
+            top &&
+            top.tab === currTab &&
+            top.day === currDay &&
+            top.step === currStep &&
+            top.sessionKey === currSession
+          ) {
+            return prev;
+          }
+          const next = [
+            ...prev,
+            { tab: currTab, day: currDay, step: currStep, sessionKey: currSession },
+          ];
+          return next.length > 25 ? next.slice(-25) : next;
         });
         if (!isPoppingRef.current) {
           try {
-            window.history.pushState({ quranTab: nextTab, quranDay: targetDay }, '');
+            window.history.pushState(
+              {
+                quranTab: nextTab,
+                quranDay: targetDay,
+                quranStep: targetStep,
+                quranSessionKey: targetSession,
+              },
+              ''
+            );
           } catch {
             // ignore history restriction in sandboxed environments
           }
@@ -275,6 +338,12 @@ export default function App() {
       setActiveTab(nextTab);
       if (options?.day !== undefined) {
         setSelectedDay(options.day);
+      }
+      if (nextTab === 'today') {
+        setHomeStep(targetStep);
+        if (options?.sessionKey !== undefined) {
+          setFocusedSessionKey(options.sessionKey);
+        }
       }
       setMobileMenuOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -293,6 +362,21 @@ export default function App() {
       }
       setActiveTab(target.tab);
       setSelectedDay(target.day);
+      setHomeStep(target.step);
+      setFocusedSessionKey(target.sessionKey);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (activeTab === 'today' && homeStep !== 'plans') {
+      const fallbackStep: HomeStep =
+        homeStep === 'session'
+          ? 'sessions'
+          : homeStep === 'notes'
+            ? 'sessions'
+            : homeStep === 'sessions'
+              ? 'overview'
+              : 'plans';
+      setHomeStep(fallbackStep);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -300,9 +384,10 @@ export default function App() {
       setOpenCreatorOnSettings(false);
       setEditPlanIdOnSettings(null);
       setActiveTab('today');
+      setHomeStep('plans');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [navHistory, activeTab]);
+  }, [navHistory, activeTab, homeStep]);
 
   // Keep selectedDay synced cleanly when switching between plans of different lengths
   useEffect(() => {
@@ -371,23 +456,19 @@ export default function App() {
 
   const handleStartFromReminder = (sessionKey: string, dayNumber?: number) => {
     dismissReminder();
-    if (typeof dayNumber === 'number' && dayNumber >= 1) {
-      navigateTo('today', { day: dayNumber });
-    } else {
-      navigateTo('today');
-    }
+    navigateTo('today', {
+      day: typeof dayNumber === 'number' && dayNumber >= 1 ? dayNumber : undefined,
+      step: 'session',
+      sessionKey,
+    });
     setHighlightedSessionKey(sessionKey);
-    window.setTimeout(() => {
-      const el = document.getElementById(`session-card-${sessionKey}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 260);
     window.setTimeout(() => {
       setHighlightedSessionKey((curr) => (curr === sessionKey ? null : curr));
     }, 5200);
   };
 
   const handleJumpToDay = (day: number) => {
-    navigateTo('today', { day });
+    navigateTo('today', { day, step: 'overview' });
   };
 
   const handleOpenNewPlan = () => {
@@ -436,16 +517,53 @@ export default function App() {
     selectPlan(planId);
   };
 
-  const handleNavClick = (id: ActiveTab) => {
-    navigateTo(id);
+  const handleOpenPlanScreen = (planId: string) => {
+    selectPlan(planId);
+    navigateTo('today', { step: 'overview', sessionKey: null });
   };
 
-  const currentMeta = pageMeta[activeTab];
+  const handleNavigateHomeStep = (nextStep: HomeStep, sessionKey?: SessionKey | null) => {
+    navigateTo('today', {
+      step: nextStep,
+      ...(sessionKey !== undefined ? { sessionKey } : {}),
+    });
+  };
+
+  const handleNavClick = (id: ActiveTab) => {
+    navigateTo(id, id === 'today' ? { step: 'plans', sessionKey: null } : undefined);
+  };
+
+  const stepMetaLabel: Record<HomeStep, string> = {
+    plans: homeCopy.stepPlans,
+    overview: homeCopy.stepOverview,
+    sessions: homeCopy.stepSessions,
+    session: homeCopy.stepSession,
+    notes: homeCopy.stepNotes,
+  };
+  const currentMeta =
+    activeTab === 'today'
+      ? {
+          title:
+            homeStep === 'plans'
+              ? homeCopy.stepPlans
+              : homeStep === 'overview'
+                ? homeCopy.stepOverview
+                : homeStep === 'sessions'
+                  ? homeCopy.stepSessions
+                  : homeStep === 'session'
+                    ? homeCopy.stepSession
+                    : homeCopy.stepNotes,
+          subtitle:
+            homeStep === 'plans' ? homeCopy.plansHeaderSub : pageMeta.today.subtitle,
+        }
+      : pageMeta[activeTab];
   const prevNavEntry = navHistory[navHistory.length - 1];
-  const canGoBack = activeTab !== 'today' || navHistory.length > 0;
+  const canGoBack = activeTab !== 'today' || homeStep !== 'plans' || navHistory.length > 0;
   const backTargetLabel = prevNavEntry
-    ? pageMeta[prevNavEntry.tab].title
-    : pageMeta.today.title;
+    ? prevNavEntry.tab === 'today'
+      ? stepMetaLabel[prevNavEntry.step]
+      : pageMeta[prevNavEntry.tab].title
+    : stepMetaLabel.plans;
   const BackArrow = isRTL ? ArrowRight : ArrowLeft;
 
   const isMushafTab = activeTab === 'mushaf';
@@ -468,6 +586,7 @@ export default function App() {
         currentDay={selectedDay}
         masteredMutashabihat={stats.masteredMutashabihat}
         totalMutashabihat={stats.totalMutashabihat}
+        hideProgress={activeTab === 'today' && homeStep === 'plans'}
       />
 
       {/* Main Column */}
@@ -490,7 +609,7 @@ export default function App() {
                 onClick={handleGoBack}
                 title={t('common.backTo', { target: backTargetLabel })}
                 aria-label={t('common.backTo', { target: backTargetLabel })}
-                className="h-10 px-2.5 sm:px-3.5 rounded-lg inline-flex items-center gap-1.5 bg-[#f6f1e4] border border-[#b9a276] text-[#1f241c] hover:bg-[#ebe2cc] text-xs sm:text-sm font-bold transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+                className="h-10 px-3 sm:px-4 rounded-lg inline-flex items-center gap-1.5 bg-[#f6f1e4] border border-[#b9a276] text-[#1f241c] hover:bg-[#ebe2cc] text-sm sm:text-base font-bold transition-colors shrink-0 cursor-pointer whitespace-nowrap"
               >
                 <BackArrow className="w-4 h-4 shrink-0" />
                 <span>{t('common.back')}</span>
@@ -510,12 +629,9 @@ export default function App() {
               />
             </button>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-[#1f241c] truncate leading-tight">
+              <h2 className="text-base sm:text-lg font-bold text-[#1f241c] truncate leading-tight">
                 {currentMeta.title}
               </h2>
-              <p className="hidden md:block text-xs text-[#464b40] truncate">
-                {currentMeta.subtitle}
-              </p>
             </div>
           </div>
 
@@ -534,7 +650,7 @@ export default function App() {
                     ? t('common.undoAction', { label: translateUndoLabel(lang, lastUndoAction.label) })
                     : t('common.undoLast')
                 }
-                className="h-10 px-2.5 sm:px-3 rounded-lg inline-flex items-center gap-1.5 bg-[#fcf4f2] border border-[#c9928b] text-[#8f3228] hover:bg-[#f7e5e2] text-xs sm:text-sm font-bold transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+                className="h-10 px-3 sm:px-3.5 rounded-lg inline-flex items-center gap-1.5 bg-[#fcf4f2] border border-[#c9928b] text-[#8f3228] hover:bg-[#f7e5e2] text-sm sm:text-base font-bold transition-colors shrink-0 cursor-pointer whitespace-nowrap"
               >
                 <Undo2 className="w-4 h-4 shrink-0" />
                 <span className="hidden sm:inline">{t('common.undo')}</span>
@@ -576,7 +692,7 @@ export default function App() {
         <main
           className={
             isMushafTab
-              ? 'flex-1 w-full max-w-full min-w-0 px-2 sm:px-4 py-2 sm:py-3 flex flex-col'
+              ? 'flex-1 w-full max-w-full min-w-0 px-2 sm:px-4 pt-2 pb-20 sm:pt-3 lg:pb-3 flex flex-col'
               : 'flex-1 w-full min-w-0 px-3 sm:px-5 lg:px-8 xl:px-10 2xl:px-12 pt-4 pb-24 lg:pt-6 lg:pb-10 space-y-6'
           }
         >
@@ -591,7 +707,7 @@ export default function App() {
             />
           </Suspense>
         )}
-        {(activeTab === 'today' || activeTab === 'schedule') && (
+        {activeTab === 'schedule' && (
           <div className="space-y-2.5 w-full max-w-full min-w-0">
             <PlanVerseHeader />
             <PlanSwitcherBar
@@ -626,24 +742,57 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'today' && (
-          <TodayView
-            selectedDay={selectedDay}
-            onSelectDay={setSelectedDay}
-            startDate={state.startDate}
-            planDays={effectivePlanDays}
-            activeSessionKeys={activeSessionKeys}
-            settings={state.settings}
-            daysProgress={state.days}
-            stats={stats}
-            onToggleSession={toggleSession}
-            onUpdateStepCount={updateStepCount}
-            onResetSessionSteps={resetSessionSteps}
-            onUpdateDayNote={updateDayNote}
-            onOpenMushaf={handleOpenMushaf}
-            onOpenTest={() => handleNavClick('test')}
-            highlightedSessionKey={highlightedSessionKey}
-          />
+        {activeTab === 'today' && homeStep === 'plans' && (
+          <div className="space-y-5 w-full max-w-full min-w-0">
+            <PlanVerseHeader />
+            <PlansHomeView
+              plans={plansSummaries}
+              onOpenPlan={handleOpenPlanScreen}
+              onCreatePlan={handleOpenNewPlan}
+            />
+          </div>
+        )}
+
+        {activeTab === 'today' && homeStep !== 'plans' && (
+          <div className="space-y-5 w-full max-w-full min-w-0">
+            <HomeStepBar
+              currentStep={homeStep}
+              onSelectStep={(step) => handleNavigateHomeStep(step)}
+              canOpenSession={activeSessionKeys.length > 0}
+            />
+            <TodayView
+              step={homeStep}
+              focusedSessionKey={focusedSessionKey}
+              onNavigateStep={handleNavigateHomeStep}
+              onGoToPlans={() => handleNavigateHomeStep('plans', null)}
+              onEditPlan={handleEditActivePlan}
+              onSharePlan={() => openShareForPlan(activePlanId)}
+              onChangeRiwayah={(riwayah) => {
+                updatePlanRiwayah(riwayah);
+                const def = getRiwayahDef(riwayah);
+                showToast(
+                  t('riwayah.linkedToast', {
+                    name: lang === 'ar' || lang === 'ur' ? def.nameAr : def.nameEn,
+                  })
+                );
+              }}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+              startDate={state.startDate}
+              planDays={effectivePlanDays}
+              activeSessionKeys={activeSessionKeys}
+              settings={state.settings}
+              daysProgress={state.days}
+              stats={stats}
+              onToggleSession={toggleSession}
+              onUpdateStepCount={updateStepCount}
+              onResetSessionSteps={resetSessionSteps}
+              onUpdateDayNote={updateDayNote}
+              onOpenMushaf={handleOpenMushaf}
+              onOpenTest={() => handleNavClick('test')}
+              highlightedSessionKey={highlightedSessionKey}
+            />
+          </div>
         )}
 
         {activeTab === 'test' && (
@@ -774,8 +923,8 @@ export default function App() {
         )}
         </main>
 
-        {/* Quiet Footer (hidden on Mushaf tab so reader fills screen height) */}
-        {!isMushafTab && (
+        {/* Quiet Footer (hidden on Mushaf reader and focused sequential home flow) */}
+        {!isMushafTab && activeTab !== 'today' && (
           <footer className="border-t border-[#d2cdbd] bg-[#fffdf8] w-full mb-16 lg:mb-0">
             <div className="w-full px-3 sm:px-5 lg:px-8 xl:px-10 2xl:px-12 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm text-[#464b40]">
               <span className="font-semibold text-[#1f241c]">
@@ -805,15 +954,13 @@ export default function App() {
         )}
       </div>
 
-      {/* Ergonomic Mobile Bottom Navigation Dock (hidden on Mushaf to avoid double bars) */}
-      {!isMushafTab && (
-        <MobileBottomNav
-          activeTab={activeTab}
-          onSelectTab={handleNavClick}
-          onOpenFeedback={() => setFeedbackModalOpen(true)}
-          feedbackOpen={feedbackModalOpen}
-        />
-      )}
+      {/* Ergonomic Mobile Bottom Navigation Dock */}
+      <MobileBottomNav
+        activeTab={activeTab}
+        onSelectTab={handleNavClick}
+        onOpenFeedback={() => setFeedbackModalOpen(true)}
+        feedbackOpen={feedbackModalOpen}
+      />
 
       {sharePlanId !== null &&
         (() => {
@@ -928,7 +1075,7 @@ export default function App() {
             onCreatePlan={(payload) => {
               addPlan(payload);
               setSelectedDay(1);
-              setActiveTab('today');
+              navigateTo('today', { day: 1, step: 'overview', sessionKey: null });
               showToast(t('toast.planCreated', { title: payload.customPlanTitle }));
             }}
           />

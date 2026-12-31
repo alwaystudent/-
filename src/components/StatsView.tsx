@@ -193,14 +193,14 @@ export function StatsView({
               <span className="text-3xl font-bold text-[#faf8f1] tabular-nums leading-none">
                 {stats.planPercent}%
               </span>
-              <span className="text-[11px] text-[#d8d5c9] mt-1">{t('stats.overallProgress')}</span>
+              <span className="text-xs text-[#d8d5c9] mt-1">{t('stats.overallProgress')}</span>
             </div>
           </div>
 
           {/* Copy + Actions */}
           <div className="flex-1 min-w-0 text-center md:text-start space-y-3">
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-[#dccaa5]">
+              <p className="text-sm font-semibold text-[#dccaa5]">
                 {settings.ownerName.trim()
                   ? settings.ownerName.trim()
                   : t('nav.stats.title')}
@@ -208,50 +208,50 @@ export function StatsView({
               <h1 className="text-xl sm:text-2xl font-bold text-[#faf8f1] leading-snug">
                 {displayTitle}
               </h1>
-              <p className="text-xs sm:text-sm text-[#e4dfd2] tabular-nums">
+              <p className="text-sm sm:text-base text-[#e4dfd2] tabular-nums">
                 {remainingDays === 0
                   ? t('guided.planDoneTitle')
                   : `${t('common.daysCount', { n: remainingDays })} · ${t('common.pagesCount', { n: remainingPages })}`}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => onJumpToDay(stats.firstIncompleteDay)}
-                className="h-9 px-4 rounded-lg bg-[#a88c62] text-[#2b2e26] text-xs font-bold hover:bg-[#ca9c60] transition-colors cursor-pointer whitespace-nowrap"
+                className="h-11 px-5 rounded-lg bg-[#a88c62] text-[#2b2e26] text-sm sm:text-base font-bold hover:bg-[#ca9c60] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {t('common.dayNum', { n: stats.firstIncompleteDay })}
               </button>
               <button
                 type="button"
                 onClick={onOpenShare}
-                className="h-9 px-4 rounded-lg bg-white/12 border border-white/25 text-[#faf8f1] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-11 px-5 rounded-lg bg-white/12 border border-white/25 text-[#faf8f1] text-sm sm:text-base font-semibold inline-flex items-center gap-2 hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Share2 className="w-3.5 h-3.5" />
+                <Share2 className="w-4 h-4" />
                 <span>{t('stats.shareBtn')}</span>
               </button>
             </div>
           </div>
 
           {/* Quick Streak Side Highlight */}
-          <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5 shrink-0 md:w-44">
-            <div className="rounded-xl bg-white/10 px-3.5 py-2.5 flex items-center gap-2.5">
-              <Flame className="w-4 h-4 text-[#dccaa5] shrink-0" />
+          <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5 shrink-0 md:w-48">
+            <div className="rounded-xl bg-white/10 px-3.5 py-3 flex items-center gap-2.5">
+              <Flame className="w-5 h-5 text-[#dccaa5] shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm font-bold text-[#faf8f1] tabular-nums leading-tight">
+                <p className="text-base font-bold text-[#faf8f1] tabular-nums leading-tight">
                   {t('common.daysCount', { n: analytics.bestStreak })}
                 </p>
-                <p className="text-[11px] text-[#d8d5c9] truncate">{t('stats.bestStreak')}</p>
+                <p className="text-xs text-[#d8d5c9] truncate">{t('stats.bestStreak')}</p>
               </div>
             </div>
-            <div className="rounded-xl bg-white/10 px-3.5 py-2.5 flex items-center gap-2.5">
-              <Repeat className="w-4 h-4 text-[#dccaa5] shrink-0" />
+            <div className="rounded-xl bg-white/10 px-3.5 py-3 flex items-center gap-2.5">
+              <Repeat className="w-5 h-5 text-[#dccaa5] shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm font-bold text-[#faf8f1] tabular-nums leading-tight">
+                <p className="text-base font-bold text-[#faf8f1] tabular-nums leading-tight">
                   {analytics.totalRepeats}
                 </p>
-                <p className="text-[11px] text-[#d8d5c9] truncate">{t('ctrl.tab.targets')}</p>
+                <p className="text-xs text-[#d8d5c9] truncate">{t('ctrl.tab.targets')}</p>
               </div>
             </div>
           </div>
@@ -262,14 +262,14 @@ export function StatsView({
       <section className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 w-full max-w-full">
         <div className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5c5b4f] truncate">{t('stats.completedDays')}</span>
-            <CalendarCheck className="w-4 h-4 text-[#5b6b54] shrink-0" />
+            <span className="text-sm font-semibold text-[#5c5b4f] truncate">{t('stats.completedDays')}</span>
+            <CalendarCheck className="w-5 h-5 text-[#5b6b54] shrink-0" />
           </div>
           <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-2xl font-bold text-[#30332b]">{stats.completedDays}</span>
-            <span className="text-xs text-[#656357]">/ {stats.totalDays}</span>
+            <span className="text-2xl sm:text-3xl font-bold text-[#30332b]">{stats.completedDays}</span>
+            <span className="text-sm text-[#656357]">/ {stats.totalDays}</span>
           </div>
-          <div className="h-1.5 bg-[#e5e2d6] rounded-full overflow-hidden">
+          <div className="h-2 bg-[#e5e2d6] rounded-full overflow-hidden">
             <div
               className={`h-full bg-[#5b6b54] rounded-full transition-transform duration-300 ${isRTL ? 'origin-right' : 'origin-left'}`}
               style={{ transform: `scaleX(${Math.max(0.01, daysPercent / 100)})` }}
@@ -279,14 +279,14 @@ export function StatsView({
 
         <div className="bg-[#fffdf8] app-frame-gold rounded-xl p-4 sm:p-5 space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5c5b4f] truncate">{t('stats.pagesFixed')}</span>
-            <Target className="w-4 h-4 text-[#7a6544] shrink-0" />
+            <span className="text-sm font-semibold text-[#5c5b4f] truncate">{t('stats.pagesFixed')}</span>
+            <Target className="w-5 h-5 text-[#7a6544] shrink-0" />
           </div>
           <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-2xl font-bold text-[#30332b]">{stats.memorizedPages}</span>
-            <span className="text-xs text-[#656357]">/ {stats.totalPages}</span>
+            <span className="text-2xl sm:text-3xl font-bold text-[#30332b]">{stats.memorizedPages}</span>
+            <span className="text-sm text-[#656357]">/ {stats.totalPages}</span>
           </div>
-          <div className="h-1.5 bg-[#e5e2d6] rounded-full overflow-hidden">
+          <div className="h-2 bg-[#e5e2d6] rounded-full overflow-hidden">
             <div
               className={`h-full bg-[#a88c62] rounded-full transition-transform duration-300 ${isRTL ? 'origin-right' : 'origin-left'}`}
               style={{ transform: `scaleX(${Math.max(0.01, pagesPercent / 100)})` }}
@@ -296,14 +296,14 @@ export function StatsView({
 
         <div className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-3 min-w-0 col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#5c5b4f] truncate">{t('stats.appointmentsDone')}</span>
-            <CheckCircle2 className="w-4 h-4 text-[#5b6b54] shrink-0" />
+            <span className="text-sm font-semibold text-[#5c5b4f] truncate">{t('stats.appointmentsDone')}</span>
+            <CheckCircle2 className="w-5 h-5 text-[#5b6b54] shrink-0" />
           </div>
           <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-2xl font-bold text-[#30332b]">{stats.completedSessions}</span>
-            <span className="text-xs text-[#656357]">/ {stats.totalSessions}</span>
+            <span className="text-2xl sm:text-3xl font-bold text-[#30332b]">{stats.completedSessions}</span>
+            <span className="text-sm text-[#656357]">/ {stats.totalSessions}</span>
           </div>
-          <div className="h-1.5 bg-[#e5e2d6] rounded-full overflow-hidden">
+          <div className="h-2 bg-[#e5e2d6] rounded-full overflow-hidden">
             <div
               className={`h-full bg-[#587051] rounded-full transition-transform duration-300 ${isRTL ? 'origin-right' : 'origin-left'}`}
               style={{ transform: `scaleX(${Math.max(0.01, stats.planPercent / 100)})` }}

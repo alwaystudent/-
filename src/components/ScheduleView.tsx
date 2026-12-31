@@ -155,14 +155,14 @@ export function ScheduleView({
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#30332b]">
               {t('nav.schedule.title')} ({t('common.daysCount', { n: planDays.length })})
             </h1>
-            <span className="px-2 py-0.5 rounded-md bg-[#e8eee3] text-[#5b6b54] text-[11px] font-semibold tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-md bg-[#e8eee3] text-[#5b6b54] text-sm font-bold tabular-nums">
               {counts.percent}%
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#5a5a4e]">
+          <p className="text-sm text-[#5a5a4e]">
             {t('nav.schedule.sub')}
           </p>
-          <div className="h-1.5 w-full max-w-sm bg-[#dcd9cc] rounded-full overflow-hidden pt-0">
+          <div className="h-2 w-full max-w-sm bg-[#dcd9cc] rounded-full overflow-hidden pt-0">
             <div
               className={`h-full bg-gradient-to-l from-[#6a7a63] to-[#5b6b54] rounded-full transition-transform duration-300 ${
                 isRTL ? 'origin-right' : 'origin-left'
@@ -175,25 +175,25 @@ export function ScheduleView({
         {/* Search, Status Filter, View Toggle & Export */}
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 shrink-0">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#69665a] absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#69665a] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('sched.searchPlaceholder')}
-              className="w-full sm:w-52 h-8 ps-8 pe-2.5 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-xs text-[#30332b] placeholder:text-[#7d7a6e] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
+              className="w-full sm:w-56 h-10 ps-9 pe-3 rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-sm text-[#30332b] placeholder:text-[#7d7a6e] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
             />
           </div>
 
           <div
-            className="inline-flex items-center p-0.5 bg-[#e5e2d6] rounded-lg shrink-0"
+            className="inline-flex items-center p-1 bg-[#e5e2d6] rounded-lg shrink-0"
             role="group"
             aria-label={t('sched.filterAll')}
           >
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className={`h-7 px-2.5 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+              className={`h-8 px-3 rounded-md text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
                 filter === 'all'
                   ? 'bg-[#fffdf8] text-[#30332b] shadow-xs'
                   : 'text-[#5a5a4e] hover:text-[#30332b]'
@@ -204,7 +204,7 @@ export function ScheduleView({
             <button
               type="button"
               onClick={() => setFilter('pending')}
-              className={`h-7 px-2.5 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+              className={`h-8 px-3 rounded-md text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
                 filter === 'pending'
                   ? 'bg-[#fffdf8] text-[#30332b] shadow-xs'
                   : 'text-[#5a5a4e] hover:text-[#30332b]'
@@ -215,7 +215,7 @@ export function ScheduleView({
             <button
               type="button"
               onClick={() => setFilter('done')}
-              className={`h-7 px-2.5 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+              className={`h-8 px-3 rounded-md text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
                 filter === 'done'
                   ? 'bg-[#fffdf8] text-[#30332b] shadow-xs'
                   : 'text-[#5a5a4e] hover:text-[#30332b]'

@@ -393,19 +393,14 @@ export function ControlPanelView({
               type="button"
               onClick={() => setActiveTab(tab.id)}
               aria-current={active ? 'page' : undefined}
-              className={`h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              className={`h-10 px-3 rounded-lg text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                 active
                   ? 'bg-[#fffdf8] text-[#4a5844] shadow-xs font-bold'
                   : 'text-[#5c5a4e] hover:text-[#30332b] hover:bg-[#eeebe2]/60'
               }`}
             >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <Icon className="w-4 h-4 shrink-0" />
               <span className="truncate">{t(tab.labelKey)}</span>
-              {tab.id === 'plans' && (
-                <span className="text-[10px] opacity-70 tabular-nums">
-                  ({plansSummaries.length})
-                </span>
-              )}
             </button>
           );
         })}
@@ -416,13 +411,13 @@ export function ControlPanelView({
         <div className="space-y-4">
           {/* Basic Info */}
           <section className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-4">
-            <h2 className="text-sm font-bold text-[#30332b] pb-2 border-b border-[#e8e5da]">
+            <h2 className="text-base font-bold text-[#30332b] pb-2 border-b border-[#e8e5da]">
               {t('ctrl.basicInfo')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <label className="block space-y-1">
-                <span className="text-xs font-semibold text-[#44473d]">{t('ctrl.planTitle')}</span>
+                <span className="text-sm font-semibold text-[#44473d]">{t('ctrl.planTitle')}</span>
                 <input
                   type="text"
                   value={state.settings.customPlanTitle}

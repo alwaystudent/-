@@ -3,6 +3,7 @@ import { Minus, Plus } from 'lucide-react';
 import { useI18n, type TranslationKey } from '../i18n';
 
 const STORAGE_KEY = 'quran_app_font_scale_v1';
+const BASE_FONT_PX = 18;
 
 const SCALE_PRESETS: { value: number; key: TranslationKey }[] = [
   { value: 100, key: 'font.normal' },
@@ -33,7 +34,8 @@ export function FontSizeControl() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    document.documentElement.style.fontSize = `${scale}%`;
+    const px = Number(((BASE_FONT_PX * scale) / 100).toFixed(2));
+    document.documentElement.style.fontSize = `${px}px`;
     try {
       window.localStorage.setItem(STORAGE_KEY, String(scale));
     } catch {
@@ -80,7 +82,7 @@ export function FontSizeControl() {
           <span className="text-base">A</span>
           <span className="text-xs">a</span>
         </span>
-        <span className="hidden sm:inline text-xs font-bold">{t('font.label')}</span>
+        <span className="hidden sm:inline text-sm font-bold">{t('font.label')}</span>
       </button>
 
       {open && (

@@ -49,7 +49,7 @@ export function MobileBottomNav({
         key={item.id}
         type="button"
         onClick={() => onSelectTab(item.id)}
-        className={`flex flex-col items-center justify-center gap-1 text-[11px] sm:text-xs transition-colors cursor-pointer relative px-0.5 ${
+        className={`flex flex-col items-center justify-center gap-1 text-xs transition-colors cursor-pointer relative px-0.5 ${
           isActive
             ? 'text-[#354430] font-bold bg-[#f1ede1]/70'
             : 'text-[#4a4f44] font-semibold'
@@ -59,7 +59,7 @@ export function MobileBottomNav({
           <span className="absolute top-0 inset-x-2.5 h-[3px] rounded-b-full bg-[#9a7d52]" />
         )}
         <Icon className={`w-5 h-5 ${isActive ? 'text-[#4f5e48]' : 'text-[#555a4e]'}`} />
-        <span className="truncate max-w-full leading-none">{item.label}</span>
+        <span className="truncate max-w-full leading-tight">{item.label}</span>
       </button>
     );
   };
@@ -69,7 +69,7 @@ export function MobileBottomNav({
       aria-label={t('nav.mobileAria')}
       className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8] border-t-2 border-[#d2cdbd] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="grid grid-cols-6 h-15 w-full">
+      <div className="grid grid-cols-6 h-16 w-full">
         {leadingItems.map(renderTabButton)}
 
         <button
@@ -77,7 +77,7 @@ export function MobileBottomNav({
           onClick={onOpenFeedback}
           title={t('feedback.navBtn')}
           aria-label={t('feedback.navBtn')}
-          className={`flex flex-col items-center justify-center gap-1 text-[11px] sm:text-xs transition-colors cursor-pointer relative px-0.5 ${
+          className={`flex flex-col items-center justify-center gap-1 text-xs transition-colors cursor-pointer relative px-0.5 ${
             feedbackOpen
               ? 'text-[#354430] font-bold bg-[#f1ede1]/70'
               : 'text-[#4a4f44] font-semibold'
@@ -99,7 +99,7 @@ export function MobileBottomNav({
               <Star className="w-2.5 h-2.5 text-[#9a6b12] fill-[#e6b94c]" strokeWidth={2} />
             </span>
           </span>
-          <span className="truncate max-w-full leading-none">{t('feedback.shortLabel')}</span>
+          <span className="truncate max-w-full leading-tight">{t('feedback.shortLabel')}</span>
         </button>
 
         {renderTabButton({

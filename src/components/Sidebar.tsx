@@ -8,7 +8,6 @@ import {
   Settings,
   X,
 } from 'lucide-react';
-import { APP_INFO } from '../config/appInfo';
 import { useI18n } from '../i18n';
 import { ActiveTab } from '../types/plan';
 import { InstallAppButton } from './InstallAppButton';
@@ -27,6 +26,7 @@ interface SidebarProps {
   currentDay: number;
   masteredMutashabihat: number;
   totalMutashabihat: number;
+  hideProgress?: boolean;
 }
 
 interface NavEntry {
@@ -45,6 +45,7 @@ export function Sidebar({
   planPercent,
   completedDays,
   totalDays,
+  hideProgress = false,
 }: SidebarProps) {
   const { t, isRTL } = useI18n();
 
@@ -95,30 +96,32 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* Clear Progress Card */}
-      <div className="px-4 pt-4">
-        <button
-          type="button"
-          onClick={() => handleSelect('stats')}
-          className="w-full text-start rounded-xl bg-white/10 hover:bg-white/15 border border-[#dccaa5]/35 p-3.5 space-y-2 transition-colors cursor-pointer"
-        >
-          <div className="flex items-baseline justify-between gap-2 text-sm">
-            <span className="font-semibold text-[#faf8f1]">{t('nav.stats')}</span>
-            <span className="font-bold text-[#f0dfbd] tabular-nums">{planPercent}%</span>
-          </div>
-          <div className="h-2 w-full bg-white/20 rounded-full overflow-hidden">
-            <div
-              className={`h-full bg-[#e3cfa6] rounded-full transition-transform duration-300 ${
-                isRTL ? 'origin-right' : 'origin-left'
-              }`}
-              style={{ transform: `scaleX(${Math.max(0.01, planPercent / 100)})` }}
-            />
-          </div>
-          <p className="text-xs text-[#e7e4d8] tabular-nums">
-            {t('sidebar.completedOf', { done: completedDays, total: totalDays })}
-          </p>
-        </button>
-      </div>
+      {/* Clear Progress Card (hidden on simplified home screen) */}
+      {!hideProgress && (
+        <div className="px-4 pt-4">
+          <button
+            type="button"
+            onClick={() => handleSelect('stats')}
+            className="w-full text-start rounded-xl bg-white/10 hover:bg-white/15 border border-[#dccaa5]/35 p-3.5 space-y-2 transition-colors cursor-pointer"
+          >
+            <div className="flex items-baseline justify-between gap-2 text-base">
+              <span className="font-semibold text-[#faf8f1]">{t('nav.stats')}</span>
+              <span className="font-bold text-[#f0dfbd] tabular-nums">{planPercent}%</span>
+            </div>
+            <div className="h-2.5 w-full bg-white/20 rounded-full overflow-hidden">
+              <div
+                className={`h-full bg-[#e3cfa6] rounded-full transition-transform duration-300 ${
+                  isRTL ? 'origin-right' : 'origin-left'
+                }`}
+                style={{ transform: `scaleX(${Math.max(0.01, planPercent / 100)})` }}
+              />
+            </div>
+            <p className="text-sm text-[#e7e4d8] tabular-nums">
+              {t('sidebar.completedOf', { done: completedDays, total: totalDays })}
+            </p>
+          </button>
+        </div>
+      )}
 
       {/* Simplified Navigation */}
       <nav
@@ -133,7 +136,7 @@ export function Sidebar({
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
-              className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center gap-3 text-[15px] transition-colors cursor-pointer ${
+              className={`w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-base transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-[#fffdf8] text-[#283324] font-bold shadow-xs'
                   : 'text-[#f2efe5] hover:bg-white/12 font-semibold'
@@ -149,7 +152,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => handleSelect('settings')}
-            className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center gap-3 text-[15px] transition-colors cursor-pointer ${
+            className={`w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-base transition-colors cursor-pointer ${
               activeTab === 'settings'
                 ? 'bg-[#e3cfa6] text-[#23281f] font-bold'
                 : 'text-[#f2efe5] hover:bg-white/12 font-semibold'
@@ -162,7 +165,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => handleSelect('about')}
-            className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center gap-3 text-[15px] transition-colors cursor-pointer ${
+            className={`w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-base transition-colors cursor-pointer ${
               activeTab === 'about'
                 ? 'bg-[#fffdf8] text-[#283324] font-bold'
                 : 'text-[#f2efe5] hover:bg-white/12 font-semibold'
@@ -179,7 +182,7 @@ export function Sidebar({
                 onOpenFeedback();
                 onCloseMobile();
               }}
-              className="w-full min-h-[46px] px-3.5 rounded-xl flex items-center gap-3 text-[15px] transition-colors cursor-pointer text-[#f2efe5] hover:bg-white/12 font-semibold"
+              className="w-full min-h-[48px] px-3.5 rounded-xl flex items-center gap-3 text-base transition-colors cursor-pointer text-[#f2efe5] hover:bg-white/12 font-semibold"
             >
               <MessageSquare className="w-5 h-5 shrink-0 text-[#f0dfbd]" />
               <span className="truncate">{t('feedback.navBtn')}</span>
@@ -188,13 +191,10 @@ export function Sidebar({
         </div>
       </nav>
 
-      {/* Quiet Version Line + Share & Install CTAs */}
-      <div className="px-4 py-3 border-t border-white/15 space-y-2">
+      {/* Share & Install CTAs */}
+      <div className="px-4 py-3.5 border-t border-white/15 space-y-2">
         <ShareAppButton variant="sidebar" />
         <InstallAppButton variant="sidebar" showLabelAlways />
-        <p className="text-xs text-[#e0ddd0] tabular-nums pt-0.5">
-          {t('app.version', { version: APP_INFO.version })}
-        </p>
       </div>
     </div>
   );

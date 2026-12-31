@@ -135,7 +135,7 @@ export function MutashabihatView({
             <button
               type="button"
               onClick={() => handleSwitchMode('study')}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-4 py-2 rounded-md text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 mode === 'study'
                   ? 'bg-[#fffdf8] text-[#30332b] shadow-sm'
                   : 'text-[#5a5a4e] hover:text-[#30332b]'
@@ -146,7 +146,7 @@ export function MutashabihatView({
             <button
               type="button"
               onClick={() => handleSwitchMode('quiz')}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-4 py-2 rounded-md text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 mode === 'quiz'
                   ? 'bg-[#fffdf8] text-[#30332b] shadow-sm'
                   : 'text-[#5a5a4e] hover:text-[#30332b]'

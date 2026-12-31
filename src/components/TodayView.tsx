@@ -1,19 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Bell,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Compass,
+  FileText,
   Headphones,
+  Layers,
   Lock,
   Mic,
   Minus,
+  Pencil,
   Plus,
   RotateCcw,
+  Share2,
   Sparkles,
 } from 'lucide-react';
+import { RIWAYAT_LIST, isValidRiwayahId, type RiwayahId } from '../data/riwayat';
 import {
   formatDateLocalized,
   formatDaysSummaryLocalized,
@@ -25,8 +33,16 @@ import {
 import { DayPlan, DayProgress, PlanSettings, SessionKey, SessionSteps } from '../types/plan';
 import { getDaySessionDetail, normalizeSessionTime } from '../utils/sessionSchedule';
 import { PortionToolMode, PortionToolsModal } from './PortionToolsModal';
+import { formatHomeText, getHomeFlowCopy, type HomeStep } from './homeFlowLabels';
 
 interface TodayViewProps {
+  step?: Exclude<HomeStep, 'plans'>;
+  focusedSessionKey?: SessionKey | null;
+  onNavigateStep?: (step: HomeStep, sessionKey?: SessionKey | null) => void;
+  onGoToPlans?: () => void;
+  onEditPlan?: () => void;
+  onSharePlan?: () => void;
+  onChangeRiwayah?: (riwayah: RiwayahId) => void;
   selectedDay: number;
   onSelectDay: (day: number) => void;
   startDate: string;
@@ -64,6 +80,13 @@ interface TodayViewProps {
 }
 
 export function TodayView({
+  step = 'overview',
+  focusedSessionKey = null,
+  onNavigateStep,
+  onGoToPlans,
+  onEditPlan,
+  onSharePlan,
+  onChangeRiwayah,
   selectedDay,
   onSelectDay,
   startDate,
@@ -82,8 +105,13 @@ export function TodayView({
 }: TodayViewProps) {
 
   const { t, lang, isRTL } = useI18n();
+  const copy = getHomeFlowCopy(lang);
+  const isArabicUI = lang === 'ar' || lang === 'ur';
   const PrevChevron = isRTL ? ChevronRight : ChevronLeft;
   const NextChevron = isRTL ? ChevronLeft : ChevronRight;
+  const ForwardArrow = isRTL ? ArrowLeft : ArrowRight;
+  const BackArrow = isRTL ? ArrowRight : ArrowLeft;
+  const activeRiwayah: RiwayahId = isValidRiwayahId(settings.riwayah) ? settings.riwayah : 'hafs';
   const targets = settings.targets;
   const dayPlan = planDays.find((d) => d.day === selectedDay) ?? planDays[0];
   const progress = daysProgress[dayPlan.day];
@@ -104,6 +132,9 @@ export function TodayView({
     blockerDay?: number;
     blockerLabel: string;
   } | null>(null);
+  const [autoAdvanceMsg, setAutoAdvanceMsg] = useState<string | null>(null);
+  const prevCompletionRef = useRef<{ key: string; done: boolean } | null>(null);
+  const autoAdvanceTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!completedPromptSession && !lockedPrompt) return;
@@ -116,6 +147,14 @@ export function TodayView({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [completedPromptSession, lockedPrompt]);
+
+  useEffect(() => {
+    return () => {
+      if (autoAdvanceTimerRef.current !== null) {
+        window.clearTimeout(autoAdvanceTimerRef.current);
+      }
+    };
+  }, []);
 
   const getBlockingSessionKey = (sessionKey: SessionKey): SessionKey | null => {
     const idx = activeSessionKeys.indexOf(sessionKey);
@@ -351,191 +390,550 @@ export function TodayView({
     };
   })();
 
-  return (
-    <div className="space-y-6 sm:space-y-7 w-full max-w-full min-w-0">
-      {/* Focused Plan Title + Guided Wird Card (Stats intentionally hidden from Home) */}
-      <section className="space-y-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1 min-w-0">
-            <h1 className="text-xl sm:text-2xl xl:text-[28px] font-bold tracking-tight text-[#1f241c] leading-snug">
-              {displayTitle}
-            </h1>
-            <p className="text-sm text-[#464b40]">
-              {settings.ownerName.trim()
-                ? `${settings.ownerName.trim()} · ${displayScopeLabel}`
-                : displayScopeLabel}
-            </p>
-          </div>
-          {selectedDay !== stats.firstIncompleteDay && (
+  const resolvedSessionKey: SessionKey =
+    (focusedSessionKey && activeSessionKeys.includes(focusedSessionKey)
+      ? focusedSessionKey
+      : nextIncompleteSessionKey && activeSessionKeys.includes(nextIncompleteSessionKey)
+        ? nextIncompleteSessionKey
+        : activeSessionKeys[0]) ?? 'fajr';
+
+  const resolvedSessionIndex = Math.max(0, activeSessionKeys.indexOf(resolvedSessionKey));
+  const prevSessionKey = resolvedSessionIndex > 0 ? activeSessionKeys[resolvedSessionIndex - 1] : null;
+  const nextSessionKey =
+    resolvedSessionIndex < activeSessionKeys.length - 1
+      ? activeSessionKeys[resolvedSessionIndex + 1]
+      : null;
+
+  const openSingleSession = (sKey: SessionKey) => {
+    const blockerKey = progress?.completed[sKey] ? null : getBlockingSessionKey(sKey);
+    if (blockerKey) {
+      openLockedPromptForSession(sKey, blockerKey);
+      return;
+    }
+    onNavigateStep?.('session', sKey);
+  };
+
+  // Automatically advance to the next session (or day notes after the last session)
+  // as soon as the currently focused session transitions from incomplete to complete.
+  const isFocusedSessionDone = Boolean(progress?.completed[resolvedSessionKey]);
+
+  useEffect(() => {
+    const identity = `${dayPlan.day}:${resolvedSessionKey}`;
+    const prev = prevCompletionRef.current;
+
+    if (step !== 'session') {
+      if (autoAdvanceTimerRef.current !== null) {
+        window.clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
+      prevCompletionRef.current = null;
+      setAutoAdvanceMsg(null);
+      return;
+    }
+
+    prevCompletionRef.current = { key: identity, done: isFocusedSessionDone };
+
+    if (!prev || prev.key !== identity) {
+      if (autoAdvanceTimerRef.current !== null) {
+        window.clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
+      setAutoAdvanceMsg(null);
+      return;
+    }
+
+    if (!isFocusedSessionDone) {
+      if (autoAdvanceTimerRef.current !== null) {
+        window.clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
+      setAutoAdvanceMsg(null);
+      return;
+    }
+
+    if (!prev.done && isFocusedSessionDone) {
+      if (autoAdvanceTimerRef.current !== null) {
+        window.clearTimeout(autoAdvanceTimerRef.current);
+      }
+      const nextTargetLabel = nextSessionKey
+        ? translateSessionTitle(lang, nextSessionKey, settings.sessions[nextSessionKey]?.title)
+        : copy.goToNotesBtn;
+      setAutoAdvanceMsg(`${copy.nextSessionBtn}: ${nextTargetLabel}`);
+
+      autoAdvanceTimerRef.current = window.setTimeout(() => {
+        autoAdvanceTimerRef.current = null;
+        setAutoAdvanceMsg(null);
+        if (nextSessionKey) {
+          onNavigateStep?.('session', nextSessionKey);
+        } else {
+          onNavigateStep?.('notes');
+        }
+      }, 700);
+    }
+  }, [
+    step,
+    dayPlan.day,
+    resolvedSessionKey,
+    nextSessionKey,
+    isFocusedSessionDone,
+    lang,
+    settings.sessions,
+    copy.nextSessionBtn,
+    copy.goToNotesBtn,
+    onNavigateStep,
+  ]);
+
+  const renderDayNavigator = (compact = false) => (
+    <section
+      className={`bg-[#fffdf8] app-frame-subtle rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${
+        compact ? '' : ''
+      }`}
+    >
+      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+        <h2 className="text-xl font-bold text-[#1f241c] whitespace-nowrap">
+          {t('common.dayNum', { n: dayPlan.day })}
+        </h2>
+        <span className="text-base font-semibold text-[#464b40] tabular-nums whitespace-nowrap">
+          {t('common.pageShort', { range: dayPlan.pageRange })}
+        </span>
+        {calendarDate && (
+          <>
+            <span className="text-[#a8a290] hidden sm:inline" aria-hidden="true">·</span>
+            <span className="text-sm text-[#464b40] whitespace-nowrap hidden sm:inline">
+              {calendarDate}
+            </span>
+          </>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2 shrink-0">
+        <select
+          value={dayPlan.day}
+          onChange={(e) => {
+            const targetDay = Number(e.target.value);
+            if (!isWholePlanComplete && targetDay > stats.firstIncompleteDay) {
+              setLockedPrompt({
+                title: t('today.dayLockedTitle'),
+                message: t('today.dayLockedMsg', {
+                  target: targetDay,
+                  current: stats.firstIncompleteDay,
+                }),
+                blockerDay: stats.firstIncompleteDay,
+                blockerLabel: t('today.backToDay', { day: stats.firstIncompleteDay }),
+              });
+              return;
+            }
+            onSelectDay(targetDay);
+          }}
+          aria-label={t('today.jumpDayAria')}
+          className="h-11 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-3 text-sm font-bold text-[#1f241c] tabular-nums focus:border-[#4f5e48] cursor-pointer"
+        >
+          {planDays.map((d) => {
+            const dayLocked = !isWholePlanComplete && d.day > stats.firstIncompleteDay;
+            return (
+              <option key={d.day} value={d.day}>
+                {dayLocked ? '🔒 ' : ''}
+                {t('common.dayNum', { n: d.day })} · {t('common.pageShort', { range: d.pageRange })}
+              </option>
+            );
+          })}
+        </select>
+        <button
+          type="button"
+          onClick={() => onSelectDay(Math.max(1, dayPlan.day - 1))}
+          disabled={dayPlan.day === 1}
+          aria-label={t('today.prevDay')}
+          className="w-11 h-11 inline-flex items-center justify-center rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-[#1f241c] hover:bg-[#e7e2d6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+        >
+          <PrevChevron className="w-5 h-5" />
+        </button>
+        {(() => {
+          const nextDayNum = Math.min(planDays.length, dayPlan.day + 1);
+          const nextDayLocked =
+            !isWholePlanComplete &&
+            dayPlan.day < planDays.length &&
+            nextDayNum > stats.firstIncompleteDay;
+          return (
             <button
               type="button"
-              onClick={() => onSelectDay(stats.firstIncompleteDay)}
-              className="px-4 h-10 text-sm font-bold text-[#2c3828] bg-[#fffdf8] border border-[#bdb7a2] rounded-lg hover:bg-[#e7e6dc] transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+              aria-disabled={nextDayLocked}
+              onClick={() => {
+                if (nextDayLocked) {
+                  setLockedPrompt({
+                    title: t('today.nextDayLockedTitle'),
+                    message: t('today.dayLockedMsg', {
+                      target: nextDayNum,
+                      current: stats.firstIncompleteDay,
+                    }),
+                    blockerDay: stats.firstIncompleteDay,
+                    blockerLabel: t('today.completeDay', { day: stats.firstIncompleteDay }),
+                  });
+                  return;
+                }
+                onSelectDay(nextDayNum);
+              }}
+              disabled={dayPlan.day === planDays.length}
+              aria-label={nextDayLocked ? t('today.nextDayLocked') : t('today.nextDay')}
+              title={
+                nextDayLocked
+                  ? t('today.opensAfterDay', { day: stats.firstIncompleteDay })
+                  : t('today.nextDay')
+              }
+              className={`w-11 h-11 inline-flex items-center justify-center rounded-lg border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                nextDayLocked
+                  ? 'bg-[#e3dfd4] border-[#bfb9a8] text-[#5b5649] cursor-not-allowed'
+                  : 'bg-[#fffdf8] border-[#c5c0ae] text-[#1f241c] hover:bg-[#e7e2d6] cursor-pointer'
+              }`}
             >
-              {t('today.returnCurrentDay', { day: stats.firstIncompleteDay })}
+              {nextDayLocked ? <Lock className="w-4 h-4" /> : <NextChevron className="w-5 h-5" />}
             </button>
-          )}
-        </div>
+          );
+        })()}
+      </div>
+    </section>
+  );
 
-        {/* Guided Wird Action Card ("مرشد الشروع في الورد") */}
-        <div className="relative pt-5">
-          <span className="inline-flex -translate-x-1/2 absolute top-0 left-1/2 z-10 items-center gap-1.5 px-5 py-1.5 rounded-full bg-[#e3cfa6] border-2 border-[#4f5e48] text-[#1f241c] text-base sm:text-lg font-bold shadow-sm whitespace-nowrap">
-            <Compass className="w-5 h-5 shrink-0" />
-            <span>{t('today.requiredOfYou')}</span>
-          </span>
+  const visibleSessionKeys =
+    step === 'session' ? [resolvedSessionKey] : activeSessionKeys;
 
-          <div className="bg-gradient-to-l from-[#4f5e48] to-[#3f4d39] app-frame-hero rounded-2xl px-5 sm:px-6 pt-8 pb-5 sm:pb-6 text-[#faf8f1] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-            <div className="space-y-2 min-w-0 max-w-3xl">
-              <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base font-semibold text-[#f3e6c7]">
+  return (
+    <div className="space-y-6 w-full max-w-full min-w-0">
+      {/* === SCREEN 2: PLAN OVERVIEW & START SCREEN (single clean frame) === */}
+      {step === 'overview' && (
+        <section className="max-w-2xl mx-auto space-y-4">
+          <div className="bg-gradient-to-l from-[#4f5e48] to-[#3f4d39] app-frame-hero rounded-2xl p-5 sm:p-7 text-[#faf8f1] space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-snug">
+                  {displayTitle}
+                </h1>
+                <p className="text-xs sm:text-sm text-[#e8e3d5]">
+                  {settings.ownerName.trim()
+                    ? `${settings.ownerName.trim()} · ${displayScopeLabel}`
+                    : displayScopeLabel}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {onEditPlan && (
+                  <button
+                    type="button"
+                    onClick={onEditPlan}
+                    title={copy.editPlanShort}
+                    aria-label={copy.editPlanShort}
+                    className="w-9 h-9 rounded-lg bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                )}
+                {onSharePlan && (
+                  <button
+                    type="button"
+                    onClick={onSharePlan}
+                    title={copy.sharePdfShort}
+                    aria-label={copy.sharePdfShort}
+                    className="w-9 h-9 rounded-lg bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="h-2 w-full bg-white/20 rounded-full overflow-hidden">
+                <div
+                  className={`h-full bg-[#e3cfa6] rounded-full transition-transform duration-300 ${
+                    isRTL ? 'origin-right' : 'origin-left'
+                  }`}
+                  style={{ transform: `scaleX(${Math.max(0.01, stats.planPercent / 100)})` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base text-[#efeadd]">
+                <span className="tabular-nums font-semibold">
+                  {formatHomeText(copy.progressLine, {
+                    done: stats.completedDays,
+                    total: stats.totalDays,
+                    percent: stats.planPercent,
+                  })}
+                </span>
+                {onChangeRiwayah && (
+                  <div className="relative inline-flex items-center">
+                    <BookOpen
+                      className="w-4 h-4 text-[#f3e6c7] pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2"
+                      aria-hidden="true"
+                    />
+                    <select
+                      aria-label={t('riwayah.planFieldLabel')}
+                      value={activeRiwayah}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (isValidRiwayahId(val)) onChangeRiwayah(val);
+                      }}
+                      className="h-9 ps-8 pe-7 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-sm font-bold appearance-none cursor-pointer focus:outline-none"
+                    >
+                      {RIWAYAT_LIST.map((r) => (
+                        <option key={r.id} value={r.id} className="text-[#1f241c]">
+                          {isArabicUI ? r.nameAr : r.nameEn}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="w-3.5 h-3.5 text-[#f3e6c7] pointer-events-none absolute end-1.5 top-1/2 -translate-y-1/2"
+                      aria-hidden="true"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-white/15 space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#f3e6c7]">
+                <Compass className="w-4 h-4 shrink-0" />
                 <span>{guidedStep.badge}</span>
-                <span className="text-[#e7e4d8]/80" aria-hidden="true">·</span>
-                <span className="text-[#faf8f1] tabular-nums">
-                  {t('common.dayNum', { n: dayPlan.day })} ({t('common.pageShort', { range: dayPlan.pageRange })})
+                <span className="opacity-70" aria-hidden="true">·</span>
+                <span className="tabular-nums">
+                  {formatHomeText(copy.dayShortLabel, { day: dayPlan.day, range: dayPlan.pageRange })}
                 </span>
               </div>
               <h2 className="text-lg sm:text-xl font-bold leading-snug text-white">
                 {guidedStep.title}
               </h2>
-              <p className="text-sm sm:text-base text-[#efece2] leading-relaxed">
-                {guidedStep.detail}
-              </p>
             </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={guidedStep.onPrimary}
-              className="min-h-[46px] px-5 rounded-xl bg-[#e3cfa6] hover:bg-[#eddab4] text-[#1f241c] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {guidedStep.primaryIcon === 'book' && <BookOpen className="w-4 h-4" />}
-              {guidedStep.primaryIcon === 'mic' && <Mic className="w-4 h-4" />}
-              {guidedStep.primaryIcon === 'plus' && <Plus className="w-4 h-4" />}
-              {guidedStep.primaryIcon === 'check' && <Check className="w-4 h-4" />}
-              {guidedStep.primaryIcon === 'sparkles' && <Sparkles className="w-4 h-4" />}
-              {guidedStep.primaryIcon === 'next' && <NextChevron className="w-4 h-4" />}
-              <span>{guidedStep.primaryLabel}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={guidedStep.onSecondary}
-              className="min-h-[46px] px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <span>{guidedStep.secondaryLabel}</span>
-            </button>
-          </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Clean Day Navigator */}
-      <section className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <h2 className="text-xl font-bold text-[#1f241c] whitespace-nowrap">
-            {t('common.dayNum', { n: dayPlan.day })}
-          </h2>
-          <span className="text-base font-semibold text-[#464b40] tabular-nums whitespace-nowrap">
-            {t('common.pageShort', { range: dayPlan.pageRange })}
-          </span>
-          {calendarDate && (
-            <>
-              <span className="text-[#a8a290] hidden sm:inline" aria-hidden="true">·</span>
-              <span className="text-sm text-[#464b40] whitespace-nowrap hidden sm:inline">
-                {calendarDate}
-              </span>
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <select
-            value={dayPlan.day}
-            onChange={(e) => {
-              const targetDay = Number(e.target.value);
-              if (!isWholePlanComplete && targetDay > stats.firstIncompleteDay) {
-                setLockedPrompt({
-                  title: t('today.dayLockedTitle'),
-                  message: t('today.dayLockedMsg', {
-                    target: targetDay,
-                    current: stats.firstIncompleteDay,
-                  }),
-                  blockerDay: stats.firstIncompleteDay,
-                  blockerLabel: t('today.backToDay', { day: stats.firstIncompleteDay }),
-                });
-                return;
-              }
-              onSelectDay(targetDay);
-            }}
-            aria-label={t('today.jumpDayAria')}
-            className="h-11 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-3 text-sm font-bold text-[#1f241c] tabular-nums focus:border-[#4f5e48] cursor-pointer"
-          >
-            {planDays.map((d) => {
-              const dayLocked = !isWholePlanComplete && d.day > stats.firstIncompleteDay;
-              return (
-                <option key={d.day} value={d.day}>
-                  {dayLocked ? '🔒 ' : ''}
-                  {t('common.dayNum', { n: d.day })} · {t('common.pageShort', { range: d.pageRange })}
-                </option>
-              );
-            })}
-          </select>
-          <button
-            type="button"
-            onClick={() => onSelectDay(Math.max(1, dayPlan.day - 1))}
-            disabled={dayPlan.day === 1}
-            aria-label={t('today.prevDay')}
-            className="w-11 h-11 inline-flex items-center justify-center rounded-lg bg-[#fffdf8] border border-[#c5c0ae] text-[#1f241c] hover:bg-[#e7e2d6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <PrevChevron className="w-5 h-5" />
-          </button>
-          {(() => {
-            const nextDayNum = Math.min(planDays.length, dayPlan.day + 1);
-            const nextDayLocked =
-              !isWholePlanComplete &&
-              dayPlan.day < planDays.length &&
-              nextDayNum > stats.firstIncompleteDay;
-            return (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <button
                 type="button"
-                aria-disabled={nextDayLocked}
                 onClick={() => {
-                  if (nextDayLocked) {
-                    setLockedPrompt({
-                      title: t('today.nextDayLockedTitle'),
-                      message: t('today.dayLockedMsg', {
-                        target: nextDayNum,
-                        current: stats.firstIncompleteDay,
-                      }),
-                      blockerDay: stats.firstIncompleteDay,
-                      blockerLabel: t('today.completeDay', { day: stats.firstIncompleteDay }),
-                    });
+                  if (isWholePlanComplete) {
+                    onOpenTest();
                     return;
                   }
-                  onSelectDay(nextDayNum);
+                  if (isDayComplete) {
+                    const nextDayNum =
+                      dayPlan.day < planDays.length ? dayPlan.day + 1 : stats.firstIncompleteDay;
+                    onSelectDay(nextDayNum);
+                    return;
+                  }
+                  if (guidedStep.targetSession) {
+                    openSingleSession(guidedStep.targetSession);
+                    return;
+                  }
+                  onNavigateStep?.('sessions');
                 }}
-                disabled={dayPlan.day === planDays.length}
-                aria-label={nextDayLocked ? t('today.nextDayLocked') : t('today.nextDay')}
-                title={
-                  nextDayLocked
-                    ? t('today.opensAfterDay', { day: stats.firstIncompleteDay })
-                    : t('today.nextDay')
-                }
-                className={`w-11 h-11 inline-flex items-center justify-center rounded-lg border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                  nextDayLocked
-                    ? 'bg-[#e3dfd4] border-[#bfb9a8] text-[#5b5649] cursor-not-allowed'
-                    : 'bg-[#fffdf8] border-[#c5c0ae] text-[#1f241c] hover:bg-[#e7e2d6] cursor-pointer'
-                }`}
+                className="flex-1 min-h-[52px] px-6 rounded-xl bg-[#e3cfa6] hover:bg-[#eddab4] text-[#1f241c] text-base sm:text-lg font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                {nextDayLocked ? <Lock className="w-4 h-4" /> : <NextChevron className="w-5 h-5" />}
+                {isWholePlanComplete ? (
+                  <Sparkles className="w-5 h-5" />
+                ) : (
+                  <ForwardArrow className="w-5 h-5" />
+                )}
+                <span>
+                  {isWholePlanComplete || isDayComplete
+                    ? guidedStep.primaryLabel
+                    : copy.openPlanBtn}
+                </span>
               </button>
-            );
-          })()}
-        </div>
-      </section>
 
-      {/* Active Day Sessions Grid */}
-      <section className={`grid grid-cols-1 ${gridColsClass} gap-5 items-stretch`}>
-        {activeSessionKeys.map((sessionKey, idx) => {
+              <button
+                type="button"
+                onClick={() => onNavigateStep?.('sessions')}
+                className="min-h-[52px] px-5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-base font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <span>{copy.viewAllSessionsBtn}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {selectedDay !== stats.firstIncompleteDay && (
+              <button
+                type="button"
+                onClick={() => onSelectDay(stats.firstIncompleteDay)}
+                className="min-h-[40px] px-3.5 rounded-lg bg-[#fffdf8] border border-[#c8c2b0] hover:bg-[#f0ece0] text-[#2c3828] text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                {t('today.returnCurrentDay', { day: stats.firstIncompleteDay })}
+              </button>
+            )}
+            {onGoToPlans && (
+              <button
+                type="button"
+                onClick={onGoToPlans}
+                className="min-h-[40px] px-3.5 rounded-lg text-[#464b40] hover:bg-[#ece8dc] text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <BackArrow className="w-4 h-4" />
+                <span>{copy.changePlanBtn}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigateStep?.('notes')}
+              className="min-h-[40px] px-3.5 rounded-lg text-[#464b40] hover:bg-[#ece8dc] text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ms-auto"
+            >
+              <FileText className="w-4 h-4 text-[#6b5536]" />
+              <span>{copy.openNotesBtn}</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* === SCREEN 3: DAY SESSIONS LIST === */}
+      {step === 'sessions' && (
+        <div className="space-y-5 max-w-4xl mx-auto">
+          {renderDayNavigator(true)}
+
+          <section className={`grid grid-cols-1 ${gridColsClass} gap-4 items-stretch`}>
+            {activeSessionKeys.map((sessionKey, idx) => {
+              const meta = settings.sessions[sessionKey];
+              if (!meta) return null;
+              const detail = getDaySessionDetail(dayPlan, sessionKey);
+              const done = Boolean(progress?.completed[sessionKey]);
+              const steps = progress?.steps[sessionKey] ?? {
+                listen: 0,
+                tafsir: 0,
+                record: 0,
+                repeat: 0,
+              };
+              const repeatTarget = Math.max(1, targets.repeat);
+              const repeatPct = Math.min(100, Math.round((steps.repeat / repeatTarget) * 100));
+              const isRecommended = guidedStep.targetSession === sessionKey && !done;
+              const blockerKey = done ? null : getBlockingSessionKey(sessionKey);
+              const isLocked = blockerKey !== null;
+              const sessionTitle = translateSessionTitle(lang, sessionKey, meta.title);
+              const blockerTitle = blockerKey
+                ? translateSessionTitle(lang, blockerKey, settings.sessions[blockerKey]?.title)
+                : '';
+              const timeStr = formatTime12hLocalized(
+                lang,
+                normalizeSessionTime(meta.time, sessionKey)
+              );
+              const frameAccent =
+                idx % 4 === 1
+                  ? 'app-frame-accent-blue'
+                  : idx % 4 === 2
+                    ? 'app-frame-accent-burgundy'
+                    : idx % 4 === 3
+                      ? 'app-frame-gold'
+                      : 'app-frame';
+
+              return (
+                <article
+                  key={sessionKey}
+                  className={`rounded-2xl p-5 flex flex-col justify-between gap-4 transition-all ${
+                    isLocked
+                      ? 'bg-[#ece9e0] border border-[#c6c1b2] border-t-[3px] border-t-[#8d8676]'
+                      : done
+                        ? 'app-frame-done'
+                        : isRecommended
+                          ? 'bg-[#fcf6e8] border-2 border-[#9a7d52] border-t-[4px] border-t-[#4f5e48] shadow-md'
+                          : `bg-[#fffdf8] ${frameAccent}`
+                  }`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-xl font-bold text-[#1f241c]">{sessionTitle}</h3>
+                          {isRecommended && (
+                            <span className="px-2.5 py-0.5 rounded-md bg-[#8f3228] text-[#fffaf4] text-xs sm:text-sm font-bold whitespace-nowrap">
+                              {t('today.startHere')}
+                            </span>
+                          )}
+                          {isLocked && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#d8d3c5] text-[#454137] text-xs sm:text-sm font-bold whitespace-nowrap">
+                              <Lock className="w-3.5 h-3.5" />
+                              <span>{t('today.lockedBadge')}</span>
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-[#464b40] tabular-nums">{timeStr}</p>
+                      </div>
+                    </div>
+
+                    <p className="text-base sm:text-lg font-semibold text-[#1f241c] leading-relaxed">
+                      {detail.newText}
+                    </p>
+
+                    <div className="space-y-1.5">
+                      <div className="h-2.5 w-full bg-[#dedad0] rounded-full overflow-hidden">
+                        <div
+                          className={`h-full bg-[#4f5e48] rounded-full transition-transform duration-200 ${
+                            isRTL ? 'origin-right' : 'origin-left'
+                          }`}
+                          style={{ transform: `scaleX(${Math.max(0.01, repeatPct / 100)})` }}
+                        />
+                      </div>
+                      <p className="text-sm font-semibold text-[#464b40] tabular-nums">
+                        {steps.repeat} / {repeatTarget}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openSingleSession(sessionKey)}
+                    className={`w-full min-h-[50px] px-4 rounded-xl text-base font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      isLocked
+                        ? 'bg-[#ded9cc] text-[#4a463c] border border-[#bdb7a6]'
+                        : done
+                          ? 'bg-[#e3ece0] hover:bg-[#d5e3d0] text-[#284222] border border-[#b7c7ad]'
+                          : isRecommended
+                            ? 'bg-[#4f5e48] hover:bg-[#3f4d39] text-[#faf8f1]'
+                            : 'bg-[#edeae0] hover:bg-[#e1dcd0] text-[#1f241c] border border-[#c8c2b0]'
+                    }`}
+                  >
+                    {isLocked ? (
+                      <>
+                        <Lock className="w-4 h-4 shrink-0" />
+                        <span>{t('today.opensAfterSession', { title: blockerTitle })}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{done ? t('today.doneBtn') : copy.openSessionBtn}</span>
+                        <ForwardArrow className="w-5 h-5 shrink-0" />
+                      </>
+                    )}
+                  </button>
+                </article>
+              );
+            })}
+          </section>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => onNavigateStep?.('notes')}
+              className="min-h-[46px] px-5 rounded-xl bg-[#fffdf8] border border-[#d6d1c3] hover:bg-[#f0ece0] text-[#2c3828] text-base font-bold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <FileText className="w-5 h-5 text-[#6b5536]" />
+              <span>{copy.openNotesBtn}</span>
+              <ForwardArrow className="w-4 h-4 shrink-0" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* === SCREEN 4: SINGLE FOCUSED SESSION EXECUTION === */}
+      {step === 'session' && (
+        <div className="space-y-5 max-w-2xl mx-auto">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="font-bold text-[#1f241c] tabular-nums">
+              {formatHomeText(copy.dayShortLabel, { day: dayPlan.day, range: dayPlan.pageRange })}
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigateStep?.('sessions')}
+              className="text-xs sm:text-sm font-bold text-[#4f5e48] hover:underline cursor-pointer"
+            >
+              {copy.viewAllSessionsBtn}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Active Single Session Card (Screen 4 only) */}
+      {step === 'session' && (
+      <section className="max-w-2xl mx-auto w-full space-y-5">
+        {visibleSessionKeys.map((sessionKey, idx) => {
           const meta = settings.sessions[sessionKey];
           if (!meta) return null;
           const detail = getDaySessionDetail(dayPlan, sessionKey);
@@ -560,13 +958,6 @@ export function TodayView({
             ? translateSessionTitle(lang, blockerKey, settings.sessions[blockerKey]?.title)
             : '';
           const timeStr = formatTime12hLocalized(lang, normalizeSessionTime(meta.time, sessionKey));
-          const daysStr = formatDaysSummaryLocalized(
-            lang,
-            meta.days,
-            meta.repeatWeekly === true,
-            meta.onceDate
-          );
-          const scheduleText = `${timeStr} · ${daysStr}`;
           const frameAccent =
             idx % 4 === 1
               ? 'app-frame-accent-blue'
@@ -598,7 +989,7 @@ export function TodayView({
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3
-                        className={`text-lg font-bold ${
+                        className={`text-xl font-bold ${
                           isLocked
                             ? 'text-[#4e4b41]'
                             : done
@@ -608,37 +999,27 @@ export function TodayView({
                       >
                         {sessionTitle}
                       </h3>
-                      {isRecommended && (
-                        <span className="px-2.5 py-0.5 rounded-md bg-[#8f3228] border border-[#6e241c] text-[#fffaf4] text-xs font-bold whitespace-nowrap shadow-xs">
-                          {t('today.startHere')}
-                        </span>
-                      )}
-                      {done && (
-                        <span className="px-2 py-0.5 rounded-md bg-[#d4d8cc] border border-[#b6bea9] text-[#2f402a] text-xs font-bold whitespace-nowrap">
-                          {t('today.completedBadge')}
-                        </span>
-                      )}
                       {isLocked && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#d8d3c5] border border-[#bcb6a6] text-[#454137] text-xs font-bold whitespace-nowrap">
-                          <Lock className="w-3 h-3 shrink-0" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#d8d3c5] border border-[#bcb6a6] text-[#454137] text-xs sm:text-sm font-bold whitespace-nowrap">
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
                           <span>{t('today.lockedBadge')}</span>
                         </span>
                       )}
                     </div>
                     <div
-                      className={`flex items-center gap-1.5 text-xs text-[#464b40] flex-wrap ${
+                      className={`flex items-center gap-1.5 text-sm text-[#464b40] flex-wrap ${
                         done ? 'done-soft-text' : isLocked ? 'opacity-70' : ''
                       }`}
                     >
                       {meta.reminderEnabled !== false && (
                         <Bell
-                          className={`w-3.5 h-3.5 shrink-0 ${
+                          className={`w-4 h-4 shrink-0 ${
                             done || isLocked ? 'text-[#878477]' : 'text-[#9a7d52]'
                           }`}
                           aria-hidden="true"
                         />
                       )}
-                      <span className="tabular-nums">{scheduleText}</span>
+                      <span className="tabular-nums">{timeStr}</span>
                     </div>
                   </div>
                   <button
@@ -656,7 +1037,7 @@ export function TodayView({
                       }
                       onToggleSession(dayPlan.day, sessionKey);
                     }}
-                    className={`min-h-[42px] px-3.5 rounded-xl text-sm font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                    className={`min-h-[46px] px-4 rounded-xl text-base font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                       isLocked
                         ? 'bg-[#d8d3c5] text-[#4c483d] border border-[#bbb5a4] cursor-not-allowed'
                         : done
@@ -816,7 +1197,7 @@ export function TodayView({
                             type="button"
                             aria-disabled={done}
                             onClick={() => openToolModal('listen', sessionKey)}
-                            className={`min-h-[44px] px-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors ${
+                            className={`min-h-[48px] px-2 rounded-xl text-sm sm:text-base font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                               done
                                 ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
                                 : steps.listen >= targets.listen
@@ -830,7 +1211,7 @@ export function TodayView({
                               <Headphones className="w-4 h-4 shrink-0 text-[#4f5e48]" />
                             )}
                             <span className="truncate">{t('today.listen')}</span>
-                            <span className="tabular-nums text-[11px] font-semibold opacity-85">
+                            <span className="tabular-nums text-xs sm:text-sm font-semibold opacity-85">
                               {steps.listen}/{targets.listen}
                             </span>
                           </button>
@@ -841,7 +1222,7 @@ export function TodayView({
                             type="button"
                             aria-disabled={done}
                             onClick={() => openToolModal('tafsir', sessionKey)}
-                            className={`min-h-[44px] px-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors ${
+                            className={`min-h-[48px] px-2 rounded-xl text-sm sm:text-base font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                               done
                                 ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
                                 : steps.tafsir >= targets.tafsir
@@ -855,7 +1236,7 @@ export function TodayView({
                               <BookOpen className="w-4 h-4 shrink-0 text-[#6b5536]" />
                             )}
                             <span className="truncate">{t('today.tafsir')}</span>
-                            <span className="tabular-nums text-[11px] font-semibold opacity-85">
+                            <span className="tabular-nums text-xs sm:text-sm font-semibold opacity-85">
                               {steps.tafsir}/{targets.tafsir}
                             </span>
                           </button>
@@ -866,7 +1247,7 @@ export function TodayView({
                             type="button"
                             aria-disabled={done}
                             onClick={() => openToolModal('record', sessionKey)}
-                            className={`min-h-[44px] px-1.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors ${
+                            className={`min-h-[48px] px-2 rounded-xl text-sm sm:text-base font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                               done
                                 ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
                                 : steps.record >= targets.record
@@ -880,7 +1261,7 @@ export function TodayView({
                               <Mic className="w-4 h-4 shrink-0 text-[#8f2424]" />
                             )}
                             <span className="truncate">{t('today.record')}</span>
-                            <span className="tabular-nums text-[11px] font-semibold opacity-85">
+                            <span className="tabular-nums text-xs sm:text-sm font-semibold opacity-85">
                               {steps.record}/{targets.record}
                             </span>
                           </button>
@@ -890,7 +1271,7 @@ export function TodayView({
 
                     {/* Dynamic Repetition Counter */}
                     <div className="space-y-2.5 pt-1">
-                      <div className="h-2 w-full bg-[#dedad0] rounded-full overflow-hidden">
+                      <div className="h-2.5 w-full bg-[#dedad0] rounded-full overflow-hidden">
                         <div
                           className={`h-full bg-[#4f5e48] rounded-full transition-transform duration-200 ${
                             isRTL ? 'origin-right' : 'origin-left'
@@ -911,9 +1292,9 @@ export function TodayView({
                             )
                           }
                           disabled={steps.repeat >= repeatTarget}
-                          className="flex-1 min-h-[46px] rounded-xl bg-[#4f5e48] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#3f4d39] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          className="flex-1 min-h-[50px] rounded-xl bg-[#4f5e48] text-white text-base font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#3f4d39] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
                         >
-                          <Plus className="w-4 h-4" />
+                          <Plus className="w-5 h-5" />
                           <span>{t('today.repeatPlus1')}</span>
                         </button>
                         <button
@@ -928,7 +1309,7 @@ export function TodayView({
                             )
                           }
                           disabled={steps.repeat >= repeatTarget}
-                          className="min-h-[46px] px-4 rounded-xl bg-[#e7e3d8] text-[#1f241c] text-sm font-bold tabular-nums hover:bg-[#dcd7c7] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          className="min-h-[50px] px-4 rounded-xl bg-[#e7e3d8] text-[#1f241c] text-base font-bold tabular-nums hover:bg-[#dcd7c7] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
                         >
                           +5
                         </button>
@@ -1055,27 +1436,48 @@ export function TodayView({
                 </div>
               </div>
 
-              {/* Quiet footer reset / redo */}
-              <div
-                className={`flex justify-end pt-3 border-t border-[#e2ddd0] ${
-                  isLocked ? 'opacity-50 pointer-events-none select-none' : ''
-                }`}
-              >
-                <button
-                  type="button"
-                  data-done-toggle={done ? 'true' : undefined}
-                  disabled={isLocked}
-                  onClick={() => onResetSessionSteps(dayPlan.day, sessionKey)}
-                  className={`inline-flex items-center gap-1.5 text-sm font-bold transition-colors cursor-pointer rounded-lg px-3 py-1.5 ${
-                    done
-                      ? 'bg-[#f6f1e4] border border-[#b9a276] text-[#1f241c] hover:bg-[#ebe2cc]'
-                      : 'text-[#464b40] hover:text-[#8f2424]'
+              {/* Show reset/redo only when the user actually has progress to reset */}
+              {(done ||
+                steps.repeat > 0 ||
+                steps.listen > 0 ||
+                steps.tafsir > 0 ||
+                steps.record > 0 ||
+                (steps.yesterday ?? 0) > 0 ||
+                (steps.far ?? 0) > 0 ||
+                (steps.nearLink ?? 0) > 0) && (
+                <div
+                  className={`flex justify-end pt-3 border-t border-[#e2ddd0] ${
+                    isLocked ? 'opacity-50 pointer-events-none select-none' : ''
                   }`}
                 >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>{done ? t('common.redo') : t('common.reset')}</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    data-done-toggle={done ? 'true' : undefined}
+                    disabled={isLocked}
+                    onClick={() => onResetSessionSteps(dayPlan.day, sessionKey)}
+                    className={`inline-flex items-center gap-1.5 text-sm font-bold transition-colors cursor-pointer rounded-lg px-3 py-1.5 ${
+                      done
+                        ? 'bg-[#f6f1e4] border border-[#b9a276] text-[#1f241c] hover:bg-[#ebe2cc]'
+                        : 'text-[#464b40] hover:text-[#8f2424]'
+                    }`}
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>{done ? t('common.redo') : t('common.reset')}</span>
+                  </button>
+                </div>
+              )}
+
+              {autoAdvanceMsg && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-xl bg-[#e3ece0] border border-[#adc2a5] px-4 py-3 text-sm font-bold text-[#253f20] flex items-center justify-center gap-2"
+                >
+                  <Check className="w-4 h-4 shrink-0" />
+                  <span>{autoAdvanceMsg}</span>
+                  <ForwardArrow className="w-4 h-4 shrink-0" />
+                </div>
+              )}
 
               {isLocked && blockerKey && (
                 <button
@@ -1091,21 +1493,129 @@ export function TodayView({
             </article>
           );
         })}
-      </section>
 
-      {/* Simple Personal Note */}
-      <section className="bg-[#fffdf8] app-frame-subtle rounded-xl p-5 space-y-3">
-        <h3 className="text-base font-bold text-[#1f241c]">
-          {t('today.notesTitle', { day: dayPlan.day })}
-        </h3>
-        <textarea
-          value={progress?.note ?? ''}
-          onChange={(e) => onUpdateDayNote(dayPlan.day, e.target.value)}
-          rows={2}
-          placeholder={t('today.notesPlaceholder')}
-          className="w-full rounded-xl border border-[#bdb7a2] bg-[#f8f6f0] px-4 py-3 text-base text-[#1f241c] placeholder:text-[#5c5f55] focus:bg-[#fffdf8] focus:border-[#4f5e48] resize-y"
-        />
+        {/* Sequential Previous / Next Session Navigation */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          {prevSessionKey ? (
+            <button
+              type="button"
+              onClick={() => openSingleSession(prevSessionKey)}
+              className="min-h-[48px] px-5 rounded-xl bg-[#fffdf8] border border-[#c5c0ae] hover:bg-[#f0ece0] text-[#1f241c] text-base font-bold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <BackArrow className="w-4 h-4 shrink-0" />
+              <span>
+                {translateSessionTitle(
+                  lang,
+                  prevSessionKey,
+                  settings.sessions[prevSessionKey]?.title
+                )}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigateStep?.('sessions')}
+              className="min-h-[48px] px-5 rounded-xl bg-[#fffdf8] border border-[#c5c0ae] hover:bg-[#f0ece0] text-[#1f241c] text-base font-bold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <BackArrow className="w-4 h-4 shrink-0" />
+              <span>{copy.backToSessionsBtn}</span>
+            </button>
+          )}
+
+          {nextSessionKey ? (
+            <button
+              type="button"
+              onClick={() => openSingleSession(nextSessionKey)}
+              className="min-h-[48px] px-5 rounded-xl bg-[#4f5e48] hover:bg-[#3f4d39] text-[#faf8f1] text-base font-bold inline-flex items-center gap-2 cursor-pointer ms-auto"
+            >
+              <span>
+                {copy.nextSessionBtn}:{' '}
+                {translateSessionTitle(
+                  lang,
+                  nextSessionKey,
+                  settings.sessions[nextSessionKey]?.title
+                )}
+              </span>
+              <ForwardArrow className="w-4 h-4 shrink-0" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigateStep?.('notes')}
+              className="min-h-[48px] px-5 rounded-xl bg-[#4f5e48] hover:bg-[#3f4d39] text-[#faf8f1] text-base font-bold inline-flex items-center gap-2 cursor-pointer ms-auto"
+            >
+              <span>
+                {copy.nextSessionBtn}: {copy.goToNotesBtn}
+              </span>
+              <ForwardArrow className="w-4 h-4 shrink-0" />
+            </button>
+          )}
+        </div>
       </section>
+      )}
+
+      {/* === SCREEN 5: STANDALONE DAY NOTES SCREEN === */}
+      {step === 'notes' && (
+        <section className="max-w-2xl mx-auto space-y-5">
+          <div className="bg-[#fffdf8] app-frame-gold rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-[#1f241c]">
+                <FileText className="w-5 h-5 text-[#6b5536] shrink-0" />
+                <h2 className="text-xl font-bold">
+                  {t('today.notesTitle', { day: dayPlan.day })}
+                </h2>
+              </div>
+              <p className="text-sm text-[#464b40]">{copy.notesCardSub}</p>
+            </div>
+
+            <textarea
+              value={progress?.note ?? ''}
+              onChange={(e) => onUpdateDayNote(dayPlan.day, e.target.value)}
+              rows={6}
+              placeholder={t('today.notesPlaceholder')}
+              className="w-full rounded-xl border border-[#bdb7a2] bg-[#f8f6f0] px-4 py-3 text-lg text-[#1f241c] placeholder:text-[#5c5f55] focus:bg-[#fffdf8] focus:border-[#4f5e48] resize-y"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigateStep?.('sessions')}
+              className="min-h-[48px] px-5 rounded-xl bg-[#fffdf8] border border-[#c5c0ae] hover:bg-[#f0ece0] text-[#1f241c] text-base font-bold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <BackArrow className="w-4 h-4 shrink-0" />
+              <span>{copy.backToSessionsBtn}</span>
+            </button>
+
+            <div className="flex flex-wrap items-center gap-2 ms-auto">
+              {isDayComplete && dayPlan.day < planDays.length ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectDay(dayPlan.day + 1);
+                    onNavigateStep?.('overview');
+                  }}
+                  className="min-h-[48px] px-5 rounded-xl bg-[#4f5e48] hover:bg-[#3f4d39] text-[#faf8f1] text-base font-bold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <span>{copy.nextDayBtn}</span>
+                  <ForwardArrow className="w-4 h-4 shrink-0" />
+                </button>
+              ) : (
+                onGoToPlans && (
+                  <button
+                    type="button"
+                    onClick={onGoToPlans}
+                    className="min-h-[48px] px-5 rounded-xl bg-[#4f5e48] hover:bg-[#3f4d39] text-[#faf8f1] text-base font-bold inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <Layers className="w-4 h-4 shrink-0" />
+                    <span>{copy.backToPlansBtn}</span>
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {toolModal && (
         <PortionToolsModal
@@ -1231,8 +1741,8 @@ export function TodayView({
                     return;
                   }
                   if (sKey) {
-                    const el = document.getElementById(`session-card-${sKey}`);
-                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    onNavigateStep?.('session', sKey);
+                    return;
                   }
                 }}
                 className="min-h-[44px] px-4 rounded-xl bg-[#4f5e48] hover:bg-[#3f4d39] text-[#faf8f1] text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
