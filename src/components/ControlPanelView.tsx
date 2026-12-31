@@ -48,6 +48,7 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 import { InstallAppButton } from './InstallAppButton';
 import { getHomeFlowCopy } from './homeFlowLabels';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { getLegalLabels, type LegalTab } from './LegalModal';
 import { PlanSummaryItem, PlansManagerSection } from './PlansManagerSection';
 import { ScopeBuilderSection } from './ScopeBuilderSection';
 import { SessionScheduleEditor } from './SessionScheduleEditor';
@@ -119,6 +120,7 @@ interface ControlPanelViewProps {
   onOpenSharePlan?: (planId: string) => void;
   hintsDisabled?: boolean;
   onSetHintsDisabled?: (disabled: boolean) => void;
+  onOpenLegal?: (tab: LegalTab) => void;
 }
 
 const TARGET_FIELDS: {
@@ -188,8 +190,10 @@ export function ControlPanelView({
   onOpenSharePlan,
   hintsDisabled = false,
   onSetHintsDisabled,
+  onOpenLegal,
 }: ControlPanelViewProps) {
   const { t, lang } = useI18n();
+  const legalLabels = getLegalLabels(lang);
   const homeCopy = getHomeFlowCopy(lang);
   const isArabicUI = lang === 'ar' || lang === 'ur';
   const { isInstalled } = usePWAInstall();
@@ -1120,6 +1124,31 @@ export function ControlPanelView({
               </div>
             )}
           </section>
+
+          {onOpenLegal && (
+            <section className="bg-[#f7f4ec] border border-[#ddd7c7] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[#4e5044]">
+                {legalLabels.privacyLabel} &amp; {legalLabels.termsLabel}
+              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('privacy')}
+                  className="font-bold text-[#4f5e48] hover:underline cursor-pointer"
+                >
+                  {legalLabels.privacyLabel}
+                </button>
+                <span aria-hidden="true" className="text-[#a5a092]">·</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('terms')}
+                  className="font-bold text-[#4f5e48] hover:underline cursor-pointer"
+                >
+                  {legalLabels.termsLabel}
+                </button>
+              </div>
+            </section>
+          )}
         </div>
       )}
 

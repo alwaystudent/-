@@ -14,6 +14,7 @@ import {
 import { Sidebar } from './components/Sidebar';
 import { HomeStepBar } from './components/HomeStepBar';
 import { getHomeFlowCopy, type HomeStep } from './components/homeFlowLabels';
+import { LegalModal, getLegalLabels, type LegalTab } from './components/LegalModal';
 import { PlansHomeView } from './components/PlansHomeView';
 import { TodayView } from './components/TodayView';
 import { APP_INFO } from './config/appInfo';
@@ -40,6 +41,9 @@ const ControlPanelView = lazy(() =>
 );
 const FeedbackModal = lazy(() =>
   import('./components/FeedbackModal').then((m) => ({ default: m.FeedbackModal }))
+);
+const VisualGuideModal = lazy(() =>
+  import('./components/VisualGuideModal').then((m) => ({ default: m.VisualGuideModal }))
 );
 const MushafView = lazy(() =>
   import('./components/MushafView').then((m) => ({ default: m.MushafView }))
@@ -166,6 +170,14 @@ export default function App() {
   const [sharePlanId, setSharePlanId] = useState<string | null>(null);
   const [createPlanModalOpen, setCreatePlanModalOpen] = useState(false);
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [guideModalOpen, setGuideModalOpen] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
+  const legalLabels = getLegalLabels(lang);
+  const openLegal = useCallback((tab: LegalTab) => {
+    setFeedbackModalOpen(false);
+    setGuideModalOpen(false);
+    setLegalModalTab(tab);
+  }, []);
   const [highlightedSessionKey, setHighlightedSessionKey] = useState<SessionKey | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openCreatorOnSettings, setOpenCreatorOnSettings] = useState(false);
@@ -596,8 +608,11 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
         onSelectTab={handleNavClick}
         onOpenFeedback={() => {
+          setLegalModalTab(null);
+          setGuideModalOpen(false);
           setFeedbackModalOpen(true);
         }}
+        onOpenLegal={openLegal}
         ownerName={state.settings.ownerName}
         planPercent={stats.planPercent}
         completedDays={stats.completedDays}
@@ -931,6 +946,7 @@ export default function App() {
               onOpenSharePlan={(planId) => openShareForPlan(planId)}
               hintsDisabled={hintsDisabled}
               onSetHintsDisabled={handleSetHintsDisabled}
+              onOpenLegal={openLegal}
             />
           </Suspense>
         )}
@@ -941,6 +957,7 @@ export default function App() {
               storageMode={state.settings.storageMode}
               onOpenSettings={() => handleNavClick('settings')}
               onSelectTab={(tab) => handleNavClick(tab)}
+              onOpenLegal={openLegal}
             />
           </Suspense>
         )}
@@ -957,7 +974,23 @@ export default function App() {
                 )}
                 {state.settings.ownerName.trim() ? ` · ${state.settings.ownerName.trim()}` : ''}
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                <button
+                  type="button"
+                  onClick={() => openLegal('privacy')}
+                  className="text-[#4f5e48] font-semibold hover:underline cursor-pointer"
+                >
+                  {legalLabels.privacyLabel}
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => openLegal('terms')}
+                  className="text-[#4f5e48] font-semibold hover:underline cursor-pointer"
+                >
+                  {legalLabels.termsLabel}
+                </button>
+                <span aria-hidden="true">·</span>
                 <button
                   type="button"
                   onClick={() => handleNavClick('about')}
@@ -980,9 +1013,21 @@ export default function App() {
       {/* Ergonomic Mobile Bottom Navigation Dock */}
       <MobileBottomNav
         activeTab={activeTab}
-        onSelectTab={handleNavClick}
-        onOpenFeedback={() => setFeedbackModalOpen(true)}
+        onSelectTab={(tab) => {
+          setGuideModalOpen(false);
+          setFeedbackModalOpen(false);
+          handleNavClick(tab);
+        }}
+        onOpenFeedback={() => {
+          setGuideModalOpen(false);
+          setFeedbackModalOpen(true);
+        }}
+        onOpenGuide={() => {
+          setFeedbackModalOpen(false);
+          setGuideModalOpen(true);
+        }}
         feedbackOpen={feedbackModalOpen}
+        guideOpen={guideModalOpen}
       />
 
       {sharePlanId !== null &&
@@ -1112,6 +1157,28 @@ export default function App() {
             onClose={() => setFeedbackModalOpen(false)}
           />
         </Suspense>
+      )}
+
+      {guideModalOpen && (
+        <Suspense fallback={null}>
+          <VisualGuideModal
+            open={guideModalOpen}
+            onClose={() => setGuideModalOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {legalModalTab && (
+        <LegalModal
+          open={true}
+          initialTab={legalModalTab}
+          onChangeTab={setLegalModalTab}
+          onClose={() => setLegalModalTab(null)}
+          onOpenFeedback={() => {
+            setLegalModalTab(null);
+            setFeedbackModalOpen(true);
+          }}
+        />
       )}
 
       <SessionReminderBanner

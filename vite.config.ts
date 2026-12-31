@@ -5,8 +5,26 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+function readAppVersion(): string {
+  try {
+    const appInfoPath = path.resolve(__dirname, 'src/config/appInfo.ts');
+    const content = fs.readFileSync(appInfoPath, 'utf8');
+    const match = content.match(/version:\s*['"]([^'"]+)['"]/);
+    if (match?.[1]) return match[1];
+  } catch {
+    // ignore read error
+  }
+  return '1.0.0';
+}
+
 export default defineConfig(() => {
+  const appVersion = readAppVersion();
+  const buildId = `${appVersion}-${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}`;
+
   return {
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(buildId),
+    },
     build: {
       target: ['es2018', 'chrome64', 'safari12'],
       cssTarget: 'chrome61',
@@ -53,10 +71,12 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /^\/version\.json$/],
           // Precache core shell once (manifest icons are added automatically by vite-plugin-pwa)
           globPatterns: [
             'index.html',
@@ -69,12 +89,21 @@ export default defineConfig(() => {
             '**/node_modules/**/*',
             'sw.js',
             'workbox-*.js',
+            'version.json',
             '**/html2canvas*.js',
             '**/jspdf*.js',
             '**/purify*.js',
             '**/index.es*.js',
           ],
           runtimeCaching: [
+            {
+              urlPattern: /\/version\.json(\?.*)?$/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /\/(sw\.js|registerSW\.js|manifest\.webmanifest)(\?.*)?$/i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/www\.mp3quran\.net\/api\/v3\/tafsir.*/i,
               handler: 'StaleWhileRevalidate',
@@ -96,12 +125,12 @@ export default defineConfig(() => {
             },
             {
               urlPattern: /\/assets\/.*\.js$/i,
-              handler: 'StaleWhileRevalidate',
+              handler: 'CacheFirst',
               options: {
                 cacheName: 'app-chunks-cache',
                 expiration: {
-                  maxEntries: 35,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 24 * 14,
                   purgeOnQuotaError: true,
                 },
                 cacheableResponse: {
@@ -175,6 +204,26 @@ export default defineConfig(() => {
           enabled: false,
         },
       }),
+      // Emits a fresh uncached version.json on every production build so installed PWAs detect updates reliably
+      {
+        name: 'emit-version-manifest',
+        apply: 'build',
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'version.json',
+            source: JSON.stringify(
+              {
+                buildId,
+                version: appVersion,
+                builtAt: new Date().toISOString(),
+              },
+              null,
+              2
+            ),
+          });
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

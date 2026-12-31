@@ -11,6 +11,7 @@ import {
 import { useI18n } from '../i18n';
 import { ActiveTab } from '../types/plan';
 import { InstallAppButton } from './InstallAppButton';
+import { getLegalLabels, type LegalTab } from './LegalModal';
 import { ShareAppButton } from './ShareAppButton';
 
 interface SidebarProps {
@@ -19,6 +20,7 @@ interface SidebarProps {
   onCloseMobile: () => void;
   onSelectTab: (tab: ActiveTab) => void;
   onOpenFeedback?: () => void;
+  onOpenLegal?: (tab: LegalTab) => void;
   ownerName: string;
   planPercent: number;
   completedDays: number;
@@ -41,13 +43,15 @@ export function Sidebar({
   onCloseMobile,
   onSelectTab,
   onOpenFeedback,
+  onOpenLegal,
   ownerName,
   planPercent,
   completedDays,
   totalDays,
   hideProgress = false,
 }: SidebarProps) {
-  const { t, isRTL } = useI18n();
+  const { t, lang, isRTL } = useI18n();
+  const legalLabels = getLegalLabels(lang);
 
   const mainItems: NavEntry[] = [
     { id: 'today', label: t('nav.today'), icon: CalendarCheck },
@@ -191,10 +195,35 @@ export function Sidebar({
         </div>
       </nav>
 
-      {/* Share & Install CTAs */}
+      {/* Share & Install CTAs + Quiet Legal Links */}
       <div className="px-4 py-3.5 border-t border-white/15 space-y-2">
         <ShareAppButton variant="sidebar" />
         <InstallAppButton variant="sidebar" showLabelAlways />
+        {onOpenLegal && (
+          <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-[#e0ddd1]/85">
+            <button
+              type="button"
+              onClick={() => {
+                onOpenLegal('privacy');
+                onCloseMobile();
+              }}
+              className="hover:text-white underline-offset-2 hover:underline cursor-pointer"
+            >
+              {legalLabels.privacyLabel}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenLegal('terms');
+                onCloseMobile();
+              }}
+              className="hover:text-white underline-offset-2 hover:underline cursor-pointer"
+            >
+              {legalLabels.termsLabel}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

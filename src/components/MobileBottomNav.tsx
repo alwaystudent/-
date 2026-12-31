@@ -3,6 +3,7 @@ import {
   BarChart3,
   CalendarCheck,
   Headphones,
+  HelpCircle,
   MessageSquare,
   Settings,
   Star,
@@ -14,16 +15,30 @@ interface MobileBottomNavProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   onOpenFeedback: () => void;
+  onOpenGuide?: () => void;
   feedbackOpen?: boolean;
+  guideOpen?: boolean;
 }
 
 export function MobileBottomNav({
   activeTab,
   onSelectTab,
   onOpenFeedback,
+  onOpenGuide,
   feedbackOpen = false,
+  guideOpen = false,
 }: MobileBottomNavProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const guideLabel =
+    lang === 'ar'
+      ? 'الدليل'
+      : lang === 'fr'
+        ? 'Guide'
+        : lang === 'ur'
+          ? 'رہنما'
+          : lang === 'ml'
+            ? 'ഗൈഡ്'
+            : 'Guide';
 
   const leadingItems: {
     id: ActiveTab;
@@ -41,20 +56,20 @@ export function MobileBottomNav({
     icon: React.ComponentType<{ className?: string }>;
   }) => {
     const Icon = item.icon;
-    const isActive = !feedbackOpen && activeTab === item.id;
+    const isActive = !feedbackOpen && !guideOpen && activeTab === item.id;
     return (
       <button
         key={item.id}
         type="button"
         onClick={() => onSelectTab(item.id)}
-        className={`flex flex-col items-center justify-center gap-1 text-xs transition-colors cursor-pointer relative px-0.5 ${
+        className={`flex flex-col items-center justify-center gap-1 text-[11px] sm:text-xs transition-colors cursor-pointer relative px-0.5 ${
           isActive
             ? 'text-[#354430] font-bold bg-[#f1ede1]/70'
             : 'text-[#4a4f44] font-semibold'
         }`}
       >
         {isActive && (
-          <span className="absolute top-0 inset-x-2.5 h-[3px] rounded-b-full bg-[#9a7d52]" />
+          <span className="absolute top-0 inset-x-2 h-[3px] rounded-b-full bg-[#9a7d52]" />
         )}
         <Icon className={`w-5 h-5 ${isActive ? 'text-[#4f5e48]' : 'text-[#555a4e]'}`} />
         <span className="truncate max-w-full leading-tight">{item.label}</span>
@@ -67,22 +82,44 @@ export function MobileBottomNav({
       aria-label={t('nav.mobileAria')}
       className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8] border-t-2 border-[#d2cdbd] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="grid grid-cols-5 h-16 w-full">
+      <div className={`grid ${onOpenGuide ? 'grid-cols-6' : 'grid-cols-5'} h-16 w-full`}>
         {leadingItems.map(renderTabButton)}
+
+        {onOpenGuide && (
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            title={guideLabel}
+            aria-label={guideLabel}
+            className={`flex flex-col items-center justify-center gap-1 text-[11px] sm:text-xs transition-colors cursor-pointer relative px-0.5 ${
+              guideOpen
+                ? 'text-[#354430] font-bold bg-[#f1ede1]/70'
+                : 'text-[#4a4f44] font-semibold'
+            }`}
+          >
+            {guideOpen && (
+              <span className="absolute top-0 inset-x-2 h-[3px] rounded-b-full bg-[#9a7d52]" />
+            )}
+            <HelpCircle
+              className={`w-5 h-5 ${guideOpen ? 'text-[#4f5e48]' : 'text-[#9e6d1c]'}`}
+            />
+            <span className="truncate max-w-full leading-tight">{guideLabel}</span>
+          </button>
+        )}
 
         <button
           type="button"
           onClick={onOpenFeedback}
           title={t('feedback.navBtn')}
           aria-label={t('feedback.navBtn')}
-          className={`flex flex-col items-center justify-center gap-1 text-xs transition-colors cursor-pointer relative px-0.5 ${
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] sm:text-xs transition-colors cursor-pointer relative px-0.5 ${
             feedbackOpen
               ? 'text-[#354430] font-bold bg-[#f1ede1]/70'
               : 'text-[#4a4f44] font-semibold'
           }`}
         >
           {feedbackOpen && (
-            <span className="absolute top-0 inset-x-2.5 h-[3px] rounded-b-full bg-[#9a7d52]" />
+            <span className="absolute top-0 inset-x-2 h-[3px] rounded-b-full bg-[#9a7d52]" />
           )}
           <span className="relative inline-flex items-center justify-center shrink-0" aria-hidden="true">
             <MessageSquare

@@ -16,6 +16,7 @@ import { ActiveTab } from '../types/plan';
 import { InstallAppButton } from './InstallAppButton';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ShareAppButton } from './ShareAppButton';
+import { getLegalLabels, type LegalTab } from './LegalModal';
 import { RatingFeedbackSection } from './RatingFeedbackSection';
 
 interface AboutViewProps {
@@ -23,6 +24,7 @@ interface AboutViewProps {
   storageMode: 'local' | 'session';
   onOpenSettings: () => void;
   onSelectTab?: (tab: ActiveTab) => void;
+  onOpenLegal?: (tab: LegalTab) => void;
 }
 
 const FEATURES: {
@@ -68,8 +70,10 @@ export function AboutView({
   storageMode,
   onOpenSettings,
   onSelectTab,
+  onOpenLegal,
 }: AboutViewProps) {
-  const { t, isRTL } = useI18n();
+  const { t, lang, isRTL } = useI18n();
+  const legalLabels = getLegalLabels(lang);
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 
   const details = [
@@ -197,13 +201,33 @@ export function AboutView({
           </div>
           <p className="text-sm text-[#505246] leading-relaxed">{t('about.privacy1')}</p>
           <p className="text-sm text-[#505246] leading-relaxed">{t('about.privacy2')}</p>
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="mt-1 h-10 px-4 rounded-lg bg-[#5b6b54] text-white text-sm font-bold hover:bg-[#4a5844] transition-colors cursor-pointer"
-          >
-            {t('about.goSettings')}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {onOpenLegal && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('privacy')}
+                  className="h-9 px-3.5 rounded-lg bg-[#fffdf8] border border-[#c8bea5] text-[#3c4a36] text-xs sm:text-sm font-bold hover:bg-[#faf5e8] transition-colors cursor-pointer"
+                >
+                  {legalLabels.privacyLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('terms')}
+                  className="h-9 px-3.5 rounded-lg bg-[#fffdf8] border border-[#c8bea5] text-[#3c4a36] text-xs sm:text-sm font-bold hover:bg-[#faf5e8] transition-colors cursor-pointer"
+                >
+                  {legalLabels.termsLabel}
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="h-9 px-4 rounded-lg bg-[#5b6b54] text-white text-xs sm:text-sm font-bold hover:bg-[#4a5844] transition-colors cursor-pointer"
+            >
+              {t('about.goSettings')}
+            </button>
+          </div>
         </section>
       </div>
 

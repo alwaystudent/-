@@ -2,6 +2,8 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { LANGUAGE_MAP, translate } from '../i18n';
 import { isValidLanguageCode, type LanguageCode } from '../i18n/types';
 
+import { forceRefreshForError } from '../utils/autoUpdate';
+
 interface ErrorBoundaryProps {
   children: ReactNode;
 }
@@ -32,7 +34,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   handleReload = () => {
-    window.location.reload();
+    void forceRefreshForError();
   };
 
   render() {
