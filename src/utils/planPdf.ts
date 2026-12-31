@@ -43,10 +43,12 @@ function getActiveSessionKeys(plan: SavedPlan): SessionKey[] {
 }
 
 function getEffectivePlanDays(plan: SavedPlan): DayPlan[] {
-  const baseList =
-    plan.settings.scope.mode === 'default'
-      ? PLAN_DAYS
-      : buildCustomPlanDays(plan.settings.scope);
+  const activeKeys = getActiveSessionKeys(plan);
+  const splitOpts = {
+    sessionKeys: activeKeys,
+    sessionSplit: plan.settings.sessionSplit,
+  };
+  const baseList = buildCustomPlanDays(plan.settings.scope, splitOpts);
 
   return baseList.map((baseDay) => {
     const ov = plan.dayOverrides[baseDay.day];
@@ -301,13 +303,7 @@ function buildReportHtml(
   const distText =
     scopeCfg.distributionMode === 'totalDays'
       ? translate(lang, 'common.daysCount', { n: totalDays })
-      : scopeCfg.distributionMode === 'linesPerDay'
-        ? `${scopeCfg.linesPerDay ?? 15} ${translate(lang, 'scope.unitLine')} / ${translate(lang, 'common.day')}`
-        : scopeCfg.distributionMode === 'ayahsPerDay'
-          ? `${scopeCfg.ayahsPerDay ?? 10} ${translate(lang, 'common.ayah')} / ${translate(lang, 'common.day')}`
-          : scopeCfg.distributionMode === 'topics'
-            ? `${scopeCfg.topicsPerDay ?? 1} ${translate(lang, 'scope.unitTopic')} / ${translate(lang, 'common.day')}`
-            : `${scopeCfg.pagesPerDay} ${translate(lang, 'mushaf.mode.page')} / ${translate(lang, 'common.day')}`;
+      : `${scopeCfg.pagesPerDay} ${translate(lang, 'mushaf.mode.page')} / ${translate(lang, 'common.day')}`;
 
   const activeSessionNames = activeKeys
     .map((k) => translateSessionTitle(lang, k, plan.settings.sessions[k].title))

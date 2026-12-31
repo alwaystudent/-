@@ -1,4 +1,4 @@
-import type { PlanScopeConfig } from '../data/quranIndex';
+import type { PlanScopeConfig, SessionSplitConfig } from '../data/quranIndex';
 
 export type SessionKey = string;
 export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6; // Matches Date.getDay(): 0=Sun ... 6=Sat
@@ -115,6 +115,7 @@ export interface PlanSettings {
   scope: PlanScopeConfig;
   targets: RepetitionTargets;
   sessions: Record<SessionKey, SessionConfig>;
+  sessionSplit?: SessionSplitConfig;
   storageMode: StorageMode;
   reminderSoundEnabled?: boolean;
   browserNotificationsEnabled?: boolean;

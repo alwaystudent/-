@@ -5,6 +5,7 @@ import {
   ALL_SURAHS,
   PlanScopeConfig,
   ScopeMode,
+  SessionSplitConfig,
   getSurahByNumber,
   resolveScopeSummary,
 } from '../data/quranIndex';
@@ -28,6 +29,7 @@ import {
   suggestNewSessionMeta,
 } from '../utils/sessionSchedule';
 import { SessionScheduleEditor } from './SessionScheduleEditor';
+import { SessionSplitControls } from './SessionSplitControls';
 
 export interface PlanSummaryItem {
   id: string;
@@ -56,6 +58,7 @@ interface PlansManagerSectionProps {
     startDate?: string;
     inheritSettings?: boolean;
     sessions?: Record<SessionKey, SessionConfig>;
+    sessionSplit?: SessionSplitConfig;
   }) => void;
   onUpdatePlan: (
     planId: string,
@@ -66,6 +69,7 @@ interface PlansManagerSectionProps {
       scope: PlanScopeConfig;
       resetProgress?: boolean;
       sessions?: Record<SessionKey, SessionConfig>;
+      sessionSplit?: SessionSplitConfig;
     }
   ) => void;
   onDuplicatePlan: (id: string) => void;
@@ -93,9 +97,6 @@ const INITIAL_DRAFT_SCOPE: PlanScopeConfig = {
   fromPage: 582,
   toPage: 604,
   pagesPerDay: 2,
-  linesPerDay: 15,
-  ayahsPerDay: 10,
-  topicsPerDay: 1,
   distributionMode: 'pagesPerDay',
   targetDays: 12,
 };
@@ -219,6 +220,11 @@ export function PlansManagerSection({
       ? cloneSessionsMap(initialEditPlan.settings.sessions)
       : createDefaultSessionsDraft()
   );
+  const [sessionSplitDraft, setSessionSplitDraft] = useState<SessionSplitConfig>(() =>
+    initialEditPlan?.settings.sessionSplit
+      ? { ...initialEditPlan.settings.sessionSplit }
+      : { mode: 'balanced' }
+  );
 
   const fromSurahMeta = useMemo(() => getSurahByNumber(draft.fromSurah), [draft.fromSurah]);
   const toSurahMeta = useMemo(() => getSurahByNumber(draft.toSurah), [draft.toSurah]);
@@ -247,6 +253,7 @@ export function PlansManagerSection({
     setResetOnEdit(false);
     setDraft({ ...INITIAL_DRAFT_SCOPE });
     setSessionsDraft(createDefaultSessionsDraft());
+    setSessionSplitDraft({ mode: 'balanced' });
     updateFormMode('create');
   };
 
@@ -260,6 +267,11 @@ export function PlansManagerSection({
     setResetOnEdit(false);
     setDraft(toEditableScope(target.settings.scope));
     setSessionsDraft(cloneSessionsMap(target.settings.sessions));
+    setSessionSplitDraft(
+      target.settings.sessionSplit
+        ? { ...target.settings.sessionSplit }
+        : { mode: 'balanced' }
+    );
     updateFormMode('edit');
     setConfirmDeleteId(null);
   };
@@ -321,6 +333,7 @@ export function PlansManagerSection({
         scope: draft,
         resetProgress: resetOnEdit,
         sessions: sessionsDraft,
+        sessionSplit: sessionSplitDraft,
       });
       onNotify(
         t('plans.updatedNotice', {
@@ -340,6 +353,7 @@ export function PlansManagerSection({
       startDate: newStartDate,
       inheritSettings: false,
       sessions: sessionsDraft,
+      sessionSplit: sessionSplitDraft,
     });
     onNotify(
       t('plans.addedNotice', {
@@ -740,6 +754,16 @@ export function PlansManagerSection({
                   ).length,
                 })}
               </span>
+            </div>
+
+            <div className="rounded-xl bg-[#fffdf8] border border-[#d2cdbd] p-3">
+              <SessionSplitControls
+                sessionSplit={sessionSplitDraft}
+                scope={draft}
+                sessions={sessionsDraft}
+                onChange={setSessionSplitDraft}
+                compact
+              />
             </div>
 
             <SessionScheduleEditor

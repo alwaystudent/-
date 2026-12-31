@@ -120,3 +120,43 @@ export function getTopicRangesInSpan(startIdx: number, endIdx: number): Array<[n
   }
   return out;
 }
+
+let cachedAyahLines: Float32Array | null = null;
+let cachedAyahLinePrefix: Float64Array | null = null;
+
+/**
+ * Returns estimated Mushaf line count for each of the 6236 ayahs,
+ * normalized per Madinah Mushaf page so every page sums to 15.0 lines.
+ */
+export function getAyahEstimatedLines(): Float32Array {
+  if (!cachedAyahLines) {
+    const weights = getAyahWeights();
+    const starts = getPageStartAyahIndices();
+    const lines = new Float32Array(TOTAL_QURAN_AYAHS);
+    for (let p = 0; p < 604; p++) {
+      const s = starts[p];
+      const e = starts[p + 1];
+      let sum = 0;
+      for (let i = s; i < e; i++) sum += weights[i];
+      const scale = sum > 0 ? LINES_PER_MUSHAF_PAGE / sum : 1;
+      for (let i = s; i < e; i++) {
+        lines[i] = weights[i] * scale;
+      }
+    }
+    cachedAyahLines = lines;
+  }
+  return cachedAyahLines;
+}
+
+export function getAyahLinePrefixSum(): Float64Array {
+  if (!cachedAyahLinePrefix) {
+    const lines = getAyahEstimatedLines();
+    const pref = new Float64Array(lines.length + 1);
+    for (let i = 0; i < lines.length; i++) {
+      pref[i + 1] = pref[i] + lines[i];
+    }
+    cachedAyahLinePrefix = pref;
+  }
+  return cachedAyahLinePrefix;
+}
+

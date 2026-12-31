@@ -5,6 +5,7 @@ import {
   ALL_SURAHS,
   PlanScopeConfig,
   ScopeMode,
+  SessionSplitConfig,
   getSurahByNumber,
   resolveScopeSummary,
 } from '../data/quranIndex';
@@ -28,6 +29,7 @@ import {
   suggestNewSessionMeta,
 } from '../utils/sessionSchedule';
 import { SessionScheduleEditor } from './SessionScheduleEditor';
+import { SessionSplitControls } from './SessionSplitControls';
 
 interface PlanCreatorModalProps {
   isOpen: boolean;
@@ -39,6 +41,7 @@ interface PlanCreatorModalProps {
     startDate: string;
     targets: RepetitionTargets;
     sessions: Record<SessionKey, SessionConfig>;
+    sessionSplit: SessionSplitConfig;
   }) => void;
 }
 
@@ -60,9 +63,6 @@ const FULL_QURAN_SCOPE: PlanScopeConfig = {
   fromPage: 1,
   toPage: 604,
   pagesPerDay: 6,
-  linesPerDay: 15,
-  ayahsPerDay: 10,
-  topicsPerDay: 1,
   distributionMode: 'pagesPerDay',
   targetDays: 101,
 };
@@ -124,6 +124,7 @@ export function PlanCreatorModal({
   const [draft, setDraft] = useState<PlanScopeConfig>(() => ({ ...FULL_QURAN_SCOPE }));
   const [targets, setTargets] = useState<RepetitionTargets>(() => ({ ...DEFAULT_TARGETS }));
   const [sessions, setSessions] = useState<Record<SessionKey, SessionConfig>>(cloneDefaultSessions);
+  const [sessionSplit, setSessionSplit] = useState<SessionSplitConfig>({ mode: 'balanced' });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -133,6 +134,7 @@ export function PlanCreatorModal({
     setDraft({ ...FULL_QURAN_SCOPE });
     setTargets({ ...DEFAULT_TARGETS });
     setSessions(cloneDefaultSessions());
+    setSessionSplit({ mode: 'balanced' });
   }, [isOpen]);
 
   useEffect(() => {
@@ -209,6 +211,7 @@ export function PlanCreatorModal({
       startDate,
       targets,
       sessions,
+      sessionSplit,
     });
     onClose();
   };
@@ -612,6 +615,16 @@ export function PlanCreatorModal({
                   reminders: Object.values(sessions).filter((s) => s.enabled && s.reminderEnabled !== false).length,
                 })}
               </span>
+            </div>
+
+            <div className="rounded-xl bg-[#faf8f2] border border-[#e0ddd1] p-3">
+              <SessionSplitControls
+                sessionSplit={sessionSplit}
+                scope={draft}
+                sessions={sessions}
+                onChange={setSessionSplit}
+                compact
+              />
             </div>
 
             <SessionScheduleEditor

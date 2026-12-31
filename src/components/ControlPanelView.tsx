@@ -21,7 +21,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { PLAN_DAYS } from '../data/planData';
-import type { PlanScopeConfig } from '../data/quranIndex';
+import type { PlanScopeConfig, SessionSplitConfig } from '../data/quranIndex';
 import { getLocaleForLang, translateSessionTitle, useI18n, type TranslationKey } from '../i18n';
 import { getNotificationPermissionSafe, isNotificationApiSupported } from '../utils/notifications';
 import {
@@ -43,6 +43,7 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { PlanSummaryItem, PlansManagerSection } from './PlansManagerSection';
 import { ScopeBuilderSection } from './ScopeBuilderSection';
 import { SessionScheduleEditor } from './SessionScheduleEditor';
+import { SessionSplitControls } from './SessionSplitControls';
 
 type SettingsTab = 'current' | 'schedule' | 'plans' | 'data';
 
@@ -64,6 +65,7 @@ interface ControlPanelViewProps {
     startDate?: string;
     inheritSettings?: boolean;
     sessions?: Record<SessionKey, SessionConfig>;
+    sessionSplit?: SessionSplitConfig;
   }) => void;
   onUpdatePlan: (
     planId: string,
@@ -74,6 +76,7 @@ interface ControlPanelViewProps {
       scope: PlanScopeConfig;
       resetProgress?: boolean;
       sessions?: Record<SessionKey, SessionConfig>;
+      sessionSplit?: SessionSplitConfig;
     }
   ) => void;
   onDuplicatePlan: (id: string) => void;
@@ -84,6 +87,7 @@ interface ControlPanelViewProps {
   onUpdateTargets: (patch: Partial<RepetitionTargets>) => void;
   onResetTargets: () => void;
   onUpdateSessionConfig: (key: SessionKey, patch: Partial<SessionConfig>) => void;
+  onUpdateSessionSplit: (next: SessionSplitConfig) => void;
   onAddSession: () => void;
   onRemoveSession: (key: SessionKey) => void;
   onResetSessions: () => void;
@@ -152,6 +156,7 @@ export function ControlPanelView({
   onUpdateTargets,
   onResetTargets,
   onUpdateSessionConfig,
+  onUpdateSessionSplit,
   onAddSession,
   onRemoveSession,
   onResetSessions,
@@ -659,6 +664,19 @@ export function ControlPanelView({
       {/* === TAB 2: SCHEDULE & REPETITION === */}
       {activeTab === 'schedule' && (
         <div className="space-y-4">
+          {/* Session Portion Splitting (Pages / Lines / Ayahs / Topics / Balanced) */}
+          <section className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5">
+            <SessionSplitControls
+              sessionSplit={state.settings.sessionSplit ?? { mode: 'balanced' }}
+              scope={state.settings.scope}
+              sessions={state.settings.sessions}
+              onChange={(next) => {
+                onUpdateSessionSplit(next);
+                showNotice(t('sessSplit.savedNotice'));
+              }}
+            />
+          </section>
+
           {/* Sessions, Schedule & Reminders (collapsed behind pencil icon) */}
           <section className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-4">
             <div

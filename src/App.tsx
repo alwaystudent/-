@@ -120,6 +120,7 @@ export default function App() {
     updateTargets,
     resetTargetsToDefault,
     updateSessionConfig,
+    updateSessionSplit,
     addSession,
     removeSession,
     updateReminderSettings,
@@ -741,6 +742,7 @@ export default function App() {
               onUpdateTargets={updateTargets}
               onResetTargets={resetTargetsToDefault}
               onUpdateSessionConfig={updateSessionConfig}
+              onUpdateSessionSplit={updateSessionSplit}
               onAddSession={addSession}
               onRemoveSession={removeSession}
               onResetSessions={resetSessionsToDefault}
@@ -820,10 +822,20 @@ export default function App() {
           let shareStats = stats;
 
           if (!isTargetActive) {
-            const baseList =
-              targetPlan.settings.scope.mode === 'default'
-                ? PLAN_DAYS
-                : buildCustomPlanDays(targetPlan.settings.scope);
+            const targetAllKeys = Object.keys(targetPlan.settings.sessions);
+            const targetEnabledKeys = targetAllKeys.filter(
+              (k) => targetPlan.settings.sessions[k]?.enabled
+            );
+            const splitOpts = {
+              sessionKeys:
+                targetEnabledKeys.length > 0
+                  ? targetEnabledKeys
+                  : targetAllKeys.length > 0
+                    ? [targetAllKeys[0]]
+                    : ['fajr'],
+              sessionSplit: targetPlan.settings.sessionSplit,
+            };
+            const baseList = buildCustomPlanDays(targetPlan.settings.scope, splitOpts);
             const effectiveDays: DayPlan[] = baseList.map((baseDay) => {
               const ov = targetPlan.dayOverrides[baseDay.day];
               if (!ov) return baseDay;

@@ -1,5 +1,6 @@
 import { DayPlan } from '../types/plan';
 import {
+  getAyahLinePrefixSum,
   getAyahPrefixWeights,
   getPageForGlobalAyah,
   getPageStartAyahIndices,
@@ -175,12 +176,25 @@ export const ALL_JUZ: JuzMeta[] = [
 ];
 
 export type ScopeMode = 'default' | 'surahs' | 'juz' | 'pages' | 'ayahs';
-export type DistributionMode =
-  | 'pagesPerDay'
-  | 'linesPerDay'
-  | 'ayahsPerDay'
-  | 'topics'
-  | 'totalDays';
+export type DistributionMode = 'pagesPerDay' | 'totalDays';
+
+export type SessionSplitMode = 'balanced' | 'pages' | 'lines' | 'ayahs' | 'topics';
+
+export interface SessionSplitConfig {
+  mode: SessionSplitMode;
+  /** 0 or undefined = split automatically evenly across active sessions using the chosen unit */
+  pagesPerSession?: number;
+  linesPerSession?: number;
+  ayahsPerSession?: number;
+  topicsPerSession?: number;
+}
+
+export interface BuildPlanOptions {
+  /** Active enabled session keys in display order (defaults to ['fajr', 'dhuhr', 'isha']) */
+  sessionKeys?: string[];
+  /** How each day's portion is split across the active sessions */
+  sessionSplit?: SessionSplitConfig;
+}
 
 export interface PlanScopeConfig {
   mode: ScopeMode;
@@ -193,9 +207,6 @@ export interface PlanScopeConfig {
   fromPage: number; // 1..604
   toPage: number; // 1..604
   pagesPerDay: number; // 1..30
-  linesPerDay?: number; // 1..225 (default 15 = 1 page)
-  ayahsPerDay?: number; // 1..100 (default 10)
-  topicsPerDay?: number; // 1..10 (default 1 thematic passage / ruku)
   distributionMode: DistributionMode;
   targetDays: number; // 1..365
 }
@@ -330,22 +341,20 @@ export function getSurahNamesInGlobalRange(startIdx: number, endIdx: number): st
   return names;
 }
 
-/**
- * Splits a contiguous global ayah index sequence (may wrap/concatenate ranges) into
- * `bucketCount` balanced contiguous slices strictly on complete ayah boundaries,
- * minimizing weight deviation by exact Quranic letter count.
- */
-function splitBalancedIndices(indices: number[], bucketCount: number): Array<[number, number]> {
+function splitBalancedWithPrefix(
+  indices: number[],
+  bucketCount: number,
+  globalPref: Float64Array
+): Array<[number, number]> {
   const n = indices.length;
   if (n === 0 || bucketCount <= 0) return [];
   const k = Math.min(bucketCount, n);
   if (k === 1) return [[0, n - 1]];
 
-  const ayahPref = getAyahPrefixWeights();
   const pref = new Float64Array(n + 1);
   for (let i = 0; i < n; i++) {
     const g = indices[i];
-    pref[i + 1] = pref[i] + (ayahPref[g + 1] - ayahPref[g]);
+    pref[i + 1] = pref[i] + (globalPref[g + 1] - globalPref[g]);
   }
   const total = pref[n];
 
@@ -419,6 +428,195 @@ function splitBalancedIndices(indices: number[], bucketCount: number): Array<[nu
     slices.push([cuts[b], cuts[b + 1] - 1]);
   }
   return slices;
+}
+
+/**
+ * Splits a contiguous global ayah index sequence (may wrap/concatenate ranges) into
+ * `bucketCount` balanced contiguous slices strictly on complete ayah boundaries,
+ * minimizing weight deviation by exact Quranic letter count.
+ */
+function splitBalancedIndices(indices: number[], bucketCount: number): Array<[number, number]> {
+  return splitBalancedWithPrefix(indices, bucketCount, getAyahPrefixWeights());
+}
+
+/**
+ * Splits contiguous grouped blocks (e.g. pages or thematic rukus) across `bucketCount`
+ * sessions without breaking any group.
+ */
+function splitGroupsEvenly(
+  groups: Array<[number, number]>,
+  bucketCount: number
+): Array<[number, number]> {
+  const gCount = groups.length;
+  const k = Math.min(bucketCount, gCount);
+  if (k <= 0) return [];
+  const out: Array<[number, number]> = [];
+  const base = Math.floor(gCount / k);
+  const rem = gCount % k;
+  let cursor = 0;
+  for (let b = 0; b < k; b++) {
+    const take = base + (b < rem ? 1 : 0);
+    const first = groups[cursor][0];
+    const last = groups[cursor + take - 1][1];
+    out.push([first, last]);
+    cursor += take;
+  }
+  return out;
+}
+
+/**
+ * Splits one day's exact ayahs across `sessionCount` sessions using the user's chosen
+ * unit mode (`balanced`, `pages`, `lines`, `ayahs`, `topics`). Every returned slice
+ * strictly starts and ends on complete ayahs and covers the day's entire span without gaps.
+ */
+function splitDayIndicesIntoSessions(
+  dayIndices: number[],
+  sessionCount: number,
+  splitConfig?: SessionSplitConfig
+): Array<[number, number]> {
+  const n = dayIndices.length;
+  const k = Math.max(1, sessionCount);
+  if (n === 0) return [];
+  if (k === 1) return [[0, n - 1]];
+
+  // If fewer ayahs than sessions, assign one ayah per session and repeat full/last cleanly
+  if (n < k) {
+    const out: Array<[number, number]> = [];
+    for (let s = 0; s < k; s++) {
+      if (s < n) {
+        out.push([s, s]);
+      } else if (s === k - 1) {
+        out.push([0, n - 1]);
+      } else {
+        out.push([n - 1, n - 1]);
+      }
+    }
+    return out;
+  }
+
+  const mode: SessionSplitMode = splitConfig?.mode ?? 'balanced';
+
+  if (mode === 'ayahs') {
+    const perSession = Math.max(0, Math.round(splitConfig?.ayahsPerSession ?? 0));
+    if (perSession > 0 && perSession * (k - 1) < n) {
+      const out: Array<[number, number]> = [];
+      let cursor = 0;
+      for (let s = 0; s < k - 1; s++) {
+        const end = Math.min(n - (k - s), cursor + perSession - 1);
+        out.push([cursor, end]);
+        cursor = end + 1;
+      }
+      out.push([cursor, n - 1]);
+      return out;
+    }
+    // Auto even ayah count
+    const base = Math.floor(n / k);
+    const rem = n % k;
+    const out: Array<[number, number]> = [];
+    let cursor = 0;
+    for (let s = 0; s < k; s++) {
+      const take = base + (s < rem ? 1 : 0);
+      out.push([cursor, cursor + take - 1]);
+      cursor += take;
+    }
+    return out;
+  }
+
+  if (mode === 'lines' || mode === 'pages') {
+    const linePref = getAyahLinePrefixSum();
+    const pref = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) {
+      const g = dayIndices[i];
+      pref[i + 1] = pref[i] + (linePref[g + 1] - linePref[g]);
+    }
+    const targetPer =
+      mode === 'lines'
+        ? Math.max(0, Number(splitConfig?.linesPerSession ?? 0))
+        : Math.max(0, Number(splitConfig?.pagesPerSession ?? 0)) * LINES_PER_MUSHAF_PAGE;
+
+    // For pages mode with auto amount (0), group strictly on Mushaf page boundaries if enough pages
+    if (mode === 'pages' && targetPer <= 0) {
+      const pageGroups: Array<[number, number]> = [];
+      let gStart = 0;
+      let curPage = getPageForGlobalAyah(dayIndices[0]);
+      for (let i = 1; i < n; i++) {
+        const p = getPageForGlobalAyah(dayIndices[i]);
+        if (p !== curPage) {
+          pageGroups.push([gStart, i - 1]);
+          gStart = i;
+          curPage = p;
+        }
+      }
+      pageGroups.push([gStart, n - 1]);
+      if (pageGroups.length >= k) {
+        return splitGroupsEvenly(pageGroups, k);
+      }
+      // Fewer whole pages than sessions (e.g. 1 page across 3 sessions): split evenly by estimated lines
+      return splitBalancedWithPrefix(dayIndices, k, linePref);
+    }
+
+    // Explicit target lines (or pages * 15 lines) per session
+    if (targetPer > 0 && targetPer * (k - 1) < pref[n]) {
+      const out: Array<[number, number]> = [];
+      let cursor = 0;
+      for (let s = 0; s < k - 1; s++) {
+        const minEnd = cursor;
+        const maxEnd = n - (k - s);
+        const goal = pref[cursor] + targetPer;
+        let bestEnd = minEnd;
+        let bestDiff = Math.abs(pref[minEnd + 1] - goal);
+        for (let i = minEnd + 1; i <= maxEnd; i++) {
+          const diff = Math.abs(pref[i + 1] - goal);
+          if (diff < bestDiff) {
+            bestEnd = i;
+            bestDiff = diff;
+          } else if (pref[i + 1] > goal && diff > bestDiff) {
+            break;
+          }
+        }
+        out.push([cursor, bestEnd]);
+        cursor = bestEnd + 1;
+      }
+      out.push([cursor, n - 1]);
+      return out;
+    }
+
+    // Default for lines/pages when target exceeds day total or is auto: balance by estimated Mushaf lines
+    return splitBalancedWithPrefix(dayIndices, k, linePref);
+  }
+
+  if (mode === 'topics') {
+    const dayStartGlobal = dayIndices[0];
+    const dayEndGlobal = dayIndices[n - 1];
+    const rawTopics = getTopicRangesInSpan(dayStartGlobal, dayEndGlobal);
+    // Map global topic ranges to local indices inside dayIndices (contiguous slice)
+    const topicGroups: Array<[number, number]> = rawTopics
+      .map(([gLo, gHi]): [number, number] => [gLo - dayStartGlobal, gHi - dayStartGlobal])
+      .filter(([lo, hi]) => lo >= 0 && hi < n && lo <= hi);
+
+    const perSession = Math.max(0, Math.round(splitConfig?.topicsPerSession ?? 0));
+    if (topicGroups.length >= k) {
+      if (perSession > 0 && perSession * (k - 1) < topicGroups.length) {
+        const out: Array<[number, number]> = [];
+        let cursor = 0;
+        for (let s = 0; s < k - 1; s++) {
+          const endGroup = Math.min(topicGroups.length - (k - s), cursor + perSession - 1);
+          out.push([topicGroups[cursor][0], topicGroups[endGroup][1]]);
+          cursor = endGroup + 1;
+        }
+        out.push([topicGroups[cursor][0], topicGroups[topicGroups.length - 1][1]]);
+        return out;
+      }
+      return splitGroupsEvenly(topicGroups, k);
+    }
+
+    // Fewer complete topics than sessions (e.g., 1 ruku split across 3 sessions):
+    // balance smoothly by letter count strictly on complete ayahs
+    return splitBalancedIndices(dayIndices, k);
+  }
+
+  // 'balanced': equal Quranic letter count strictly on complete ayahs
+  return splitBalancedIndices(dayIndices, k);
 }
 
 function buildContiguousRange(lo: number, hi: number): number[] {
@@ -542,33 +740,16 @@ function computeEstimatedDays(
   scope: PlanScopeConfig,
   totalPages: number,
   totalAyahs: number,
-  totalTopics: number
+  _totalTopics: number
 ): number {
   const safeAyahs = Math.max(1, totalAyahs);
   const clampDays = (d: number) => Math.max(1, Math.min(safeAyahs, Math.min(365, Math.round(d))));
 
-  switch (scope.distributionMode) {
-    case 'totalDays':
-      return clampDays(scope.targetDays || 1);
-    case 'linesPerDay': {
-      const perDay = Math.max(1, Math.min(225, Math.round(scope.linesPerDay ?? 15)));
-      const totalLines = Math.max(1, Math.round(totalPages * LINES_PER_MUSHAF_PAGE));
-      return clampDays(Math.ceil(totalLines / perDay));
-    }
-    case 'ayahsPerDay': {
-      const perDay = Math.max(1, Math.min(100, Math.round(scope.ayahsPerDay ?? 10)));
-      return clampDays(Math.ceil(safeAyahs / perDay));
-    }
-    case 'topics': {
-      const perDay = Math.max(1, Math.min(10, Math.round(scope.topicsPerDay ?? 1)));
-      return Math.max(1, Math.min(safeAyahs, Math.ceil(Math.max(1, totalTopics) / perDay)));
-    }
-    case 'pagesPerDay':
-    default: {
-      const perDay = Math.max(1, Math.min(30, Math.round(scope.pagesPerDay || 1)));
-      return clampDays(Math.ceil(totalPages / perDay));
-    }
+  if (scope.distributionMode === 'totalDays') {
+    return clampDays(scope.targetDays || 1);
   }
+  const perDay = Math.max(1, Math.min(30, Math.round(scope.pagesPerDay || 1)));
+  return clampDays(Math.ceil(totalPages / perDay));
 }
 
 export function resolveScopeSummary(scope: PlanScopeConfig): {
@@ -709,16 +890,22 @@ function buildBalancedDaysFromIndices(
   newIndices: number[],
   farIndices: number[],
   daysCount: number,
-  explicitDaySlices?: Array<[number, number]>
+  options?: BuildPlanOptions
 ): DayPlan[] {
-  const daySlices =
-    explicitDaySlices && explicitDaySlices.length > 0
-      ? explicitDaySlices
-      : splitBalancedIndices(newIndices, Math.max(1, Math.min(newIndices.length, daysCount)));
+  const daySlices = splitBalancedIndices(
+    newIndices,
+    Math.max(1, Math.min(newIndices.length, daysCount))
+  );
   const safeDays = daySlices.length;
   const farSlices = splitBalancedIndices(farIndices, safeDays);
   const scopeStartRef = fromGlobalAyahIndex(newIndices[0]);
   const startPointLabel = `${scopeStartRef.surahName} (${scopeStartRef.ayah})`;
+
+  const activeKeys =
+    options?.sessionKeys && options.sessionKeys.length > 0
+      ? options.sessionKeys
+      : ['fajr', 'dhuhr', 'isha'];
+  const splitConfig = options?.sessionSplit;
 
   const result: DayPlan[] = [];
   let prevDayLabel = 'لا يوجد';
@@ -729,29 +916,10 @@ function buildBalancedDaysFromIndices(
     const dayGlobalEnd = newIndices[dEndIdx];
     const pStart = getPageForGlobalAyah(dayGlobalStart);
     const pEnd = getPageForGlobalAyah(dayGlobalEnd);
-    const dayCountAyahs = dEndIdx - dStartIdx + 1;
 
-    // Split each day's exact ayahs into 3 balanced sessions strictly on complete ayahs
+    // Split each day's exact ayahs across all active sessions using the configured split mode
     const dayIndices = newIndices.slice(dStartIdx, dEndIdx + 1);
-    let fajrText: string;
-    let dhuhrText: string;
-    let ishaText: string;
-
-    if (dayCountAyahs >= 3) {
-      const sSlices = splitBalancedIndices(dayIndices, 3);
-      fajrText = formatSliceIndices(dayIndices, sSlices[0][0], sSlices[0][1]).text;
-      dhuhrText = formatSliceIndices(dayIndices, sSlices[1][0], sSlices[1][1]).text;
-      ishaText = formatSliceIndices(dayIndices, sSlices[2][0], sSlices[2][1]).text;
-    } else if (dayCountAyahs === 2) {
-      fajrText = formatGlobalAyahRange(dayIndices[0], dayIndices[0]);
-      dhuhrText = formatGlobalAyahRange(dayIndices[1], dayIndices[1]);
-      ishaText = formatGlobalAyahRange(dayIndices[0], dayIndices[1]);
-    } else {
-      const single = formatGlobalAyahRange(dayIndices[0], dayIndices[0]);
-      fajrText = single;
-      dhuhrText = single;
-      ishaText = single;
-    }
+    const sessionSlices = splitDayIndicesIntoSessions(dayIndices, activeKeys.length, splitConfig);
 
     const farSlice = farSlices[d];
     const farInfo = farSlice
@@ -768,31 +936,45 @@ function buildBalancedDaysFromIndices(
     const todayInfo = formatSliceIndices(newIndices, dStartIdx, dEndIdx);
     const tagSet = new Set<string>([...todayInfo.surahNames, ...farInfo.surahNames]);
 
+    const sessionsMap: DayPlan['sessions'] = {};
+    for (let s = 0; s < activeKeys.length; s++) {
+      const key = activeKeys[s];
+      const [sLo, sHi] = sessionSlices[s] ?? [0, dayIndices.length - 1];
+      const newText = formatSliceIndices(dayIndices, sLo, sHi).text;
+      sessionsMap[key] = { newText };
+    }
+
+    // Preserve special review metadata on standard session slots when present
+    if (sessionsMap.fajr) {
+      sessionsMap.fajr.yesterdayText = prevDayLabel;
+    } else if (activeKeys[0] && sessionsMap[activeKeys[0]]) {
+      sessionsMap[activeKeys[0]].yesterdayText = prevDayLabel;
+    }
+    if (sessionsMap.dhuhr) {
+      sessionsMap.dhuhr.farText = farInfo.text;
+      sessionsMap.dhuhr.farPages =
+        farInfo.startPage === farInfo.endPage
+          ? `${farInfo.startPage}`
+          : `${farInfo.startPage} - ${farInfo.endPage}`;
+    }
+    if (sessionsMap.isha) {
+      sessionsMap.isha.nearLinkText = `${startPointLabel} ← ${endPointLabel}`;
+      sessionsMap.isha.isFinalPlan = d === daySlices.length - 1;
+    } else {
+      const lastKey = activeKeys[activeKeys.length - 1];
+      if (lastKey && sessionsMap[lastKey]) {
+        sessionsMap[lastKey].nearLinkText = `${startPointLabel} ← ${endPointLabel}`;
+        sessionsMap[lastKey].isFinalPlan = d === daySlices.length - 1;
+      }
+    }
+
     result.push({
       day: d + 1,
       pageRange: pStart === pEnd ? `${pStart}` : `${pStart} - ${pEnd}`,
       startPage: pStart,
       endPage: pEnd,
       surahTags: Array.from(tagSet),
-      sessions: {
-        fajr: {
-          yesterdayText: prevDayLabel,
-          newText: fajrText,
-        },
-        dhuhr: {
-          newText: dhuhrText,
-          farText: farInfo.text,
-          farPages:
-            farInfo.startPage === farInfo.endPage
-              ? `${farInfo.startPage}`
-              : `${farInfo.startPage} - ${farInfo.endPage}`,
-        },
-        isha: {
-          newText: ishaText,
-          nearLinkText: `${startPointLabel} ← ${endPointLabel}`,
-          isFinalPlan: d === daySlices.length - 1,
-        },
-      },
+      sessions: sessionsMap,
     });
 
     prevDayLabel = todayInfo.text;
@@ -803,25 +985,28 @@ function buildBalancedDaysFromIndices(
 
 /**
  * Builds the balanced default 23-day plan (Ghafir 40:1 -> An-Nas 114:6).
- * Every day and every session starts and ends on a complete ayah with near-equal
- * Quranic letter volume. Far review starts from Al-Hujurat -> An-Nas then Ghafir -> Al-Fath.
+ * Every day and every session starts and ends on a complete ayah.
+ * Far review starts from Al-Hujurat -> An-Nas then Ghafir -> Al-Fath.
  */
-export function buildDefaultBalancedPlanDays(): DayPlan[] {
+export function buildDefaultBalancedPlanDays(options?: BuildPlanOptions): DayPlan[] {
   const newIndices = buildContiguousRange(toGlobalAyahIndex(40, 1), toGlobalAyahIndex(114, 6));
   const farIndices = [
     ...buildContiguousRange(toGlobalAyahIndex(49, 1), toGlobalAyahIndex(114, 6)),
     ...buildContiguousRange(toGlobalAyahIndex(40, 1), toGlobalAyahIndex(48, 29)),
   ];
-  return buildBalancedDaysFromIndices(newIndices, farIndices, 23);
+  return buildBalancedDaysFromIndices(newIndices, farIndices, 23, options);
 }
 
 /**
- * Builds any custom plan with balanced complete-ayah daily & session portions.
- * Works uniformly across surahs, juz, pages, and single/multi-surah ayah scopes.
+ * Builds any custom plan with balanced complete-ayah daily portions and
+ * configurable session splitting (balanced, pages, lines, ayahs, topics).
  */
-export function buildCustomPlanDays(scope: PlanScopeConfig): DayPlan[] {
+export function buildCustomPlanDays(
+  scope: PlanScopeConfig,
+  options?: BuildPlanOptions
+): DayPlan[] {
   if (scope.mode === 'default') {
-    return buildDefaultBalancedPlanDays();
+    return buildDefaultBalancedPlanDays(options);
   }
   const { startIdx, endIdx } = resolveScopeGlobalRange(scope);
   const summary = resolveScopeSummary(scope);
@@ -836,22 +1021,5 @@ export function buildCustomPlanDays(scope: PlanScopeConfig): DayPlan[] {
       ? [...newIndices.slice(rotateOffset), ...newIndices.slice(0, rotateOffset)]
       : newIndices;
 
-  // For thematic division ('topics'), group exact Quranic ruku passages strictly on complete boundaries
-  let explicitTopicSlices: Array<[number, number]> | undefined;
-  if (scope.distributionMode === 'topics') {
-    const topicRanges = getTopicRangesInSpan(startIdx, endIdx);
-    const perDay = Math.max(1, Math.min(10, Math.round(scope.topicsPerDay ?? 1)));
-    if (topicRanges.length > 0) {
-      const grouped: Array<[number, number]> = [];
-      for (let i = 0; i < topicRanges.length; i += perDay) {
-        const endTopicIdx = Math.min(topicRanges.length - 1, i + perDay - 1);
-        const gLo = topicRanges[i][0];
-        const gHi = topicRanges[endTopicIdx][1];
-        grouped.push([gLo - startIdx, gHi - startIdx]);
-      }
-      explicitTopicSlices = grouped;
-    }
-  }
-
-  return buildBalancedDaysFromIndices(newIndices, farIndices, daysCount, explicitTopicSlices);
+  return buildBalancedDaysFromIndices(newIndices, farIndices, daysCount, options);
 }

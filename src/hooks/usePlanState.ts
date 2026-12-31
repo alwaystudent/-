@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KHATMAH_DAYS, MUTASHABIHAT_DATA, PLAN_DAYS, SESSION_LABELS } from '../data/planData';
 import {
   PlanScopeConfig,
+  SessionSplitConfig,
   buildCustomPlanDays,
+  buildDefaultBalancedPlanDays,
   resolveScopeSummary,
 } from '../data/quranIndex';
 import {
@@ -45,6 +47,14 @@ export const DEFAULT_TARGETS: RepetitionTargets = {
   nearLink: 1,
 };
 
+export const DEFAULT_SESSION_SPLIT: SessionSplitConfig = {
+  mode: 'balanced',
+  pagesPerSession: 0,
+  linesPerSession: 0,
+  ayahsPerSession: 0,
+  topicsPerSession: 0,
+};
+
 export const DEFAULT_SCOPE: PlanScopeConfig = {
   mode: 'surahs',
   fromSurah: 1,
@@ -56,9 +66,6 @@ export const DEFAULT_SCOPE: PlanScopeConfig = {
   fromPage: 1,
   toPage: 604,
   pagesPerDay: 6,
-  linesPerDay: 15,
-  ayahsPerDay: 10,
-  topicsPerDay: 1,
   distributionMode: 'pagesPerDay',
   targetDays: 101,
 };
@@ -68,6 +75,7 @@ export const DEFAULT_SETTINGS: PlanSettings = {
   customPlanTitle: '',
   scope: { ...DEFAULT_SCOPE },
   targets: { ...DEFAULT_TARGETS },
+  sessionSplit: { ...DEFAULT_SESSION_SPLIT },
   sessions: {
     fajr: {
       title: SESSION_LABELS.fajr.title,
@@ -198,18 +206,34 @@ function mergeScope(incScope: Partial<PlanScopeConfig> | undefined): PlanScopeCo
     fromPage: sanitizePositiveInt(incScope?.fromPage, DEFAULT_SCOPE.fromPage, 1, 604),
     toPage: sanitizePositiveInt(incScope?.toPage, DEFAULT_SCOPE.toPage, 1, 604),
     pagesPerDay: sanitizePositiveInt(incScope?.pagesPerDay, DEFAULT_SCOPE.pagesPerDay, 1, 30),
-    linesPerDay: sanitizePositiveInt(incScope?.linesPerDay, DEFAULT_SCOPE.linesPerDay ?? 15, 1, 225),
-    ayahsPerDay: sanitizePositiveInt(incScope?.ayahsPerDay, DEFAULT_SCOPE.ayahsPerDay ?? 10, 1, 100),
-    topicsPerDay: sanitizePositiveInt(incScope?.topicsPerDay, DEFAULT_SCOPE.topicsPerDay ?? 1, 1, 10),
     distributionMode:
-      incScope?.distributionMode === 'totalDays' ||
-      incScope?.distributionMode === 'linesPerDay' ||
-      incScope?.distributionMode === 'ayahsPerDay' ||
-      incScope?.distributionMode === 'topics' ||
-      incScope?.distributionMode === 'pagesPerDay'
-        ? incScope.distributionMode
-        : 'pagesPerDay',
+      incScope?.distributionMode === 'totalDays' ? 'totalDays' : 'pagesPerDay',
     targetDays: sanitizePositiveInt(incScope?.targetDays, DEFAULT_SCOPE.targetDays, 1, 365),
+  };
+}
+
+function mergeSessionSplit(
+  inc: Partial<SessionSplitConfig> | undefined
+): SessionSplitConfig {
+  const mode =
+    inc?.mode === 'pages' ||
+    inc?.mode === 'lines' ||
+    inc?.mode === 'ayahs' ||
+    inc?.mode === 'topics' ||
+    inc?.mode === 'balanced'
+      ? inc.mode
+      : 'balanced';
+  const rawPages = Number(inc?.pagesPerSession ?? 0);
+  const pagesPerSession =
+    Number.isFinite(rawPages) && rawPages > 0
+      ? Math.max(0.5, Math.min(30, Math.round(rawPages * 2) / 2))
+      : 0;
+  return {
+    mode,
+    pagesPerSession,
+    linesPerSession: sanitizePositiveInt(inc?.linesPerSession, 0, 0, 150),
+    ayahsPerSession: sanitizePositiveInt(inc?.ayahsPerSession, 0, 0, 100),
+    topicsPerSession: sanitizePositiveInt(inc?.topicsPerSession, 0, 0, 10),
   };
 }
 
@@ -284,6 +308,7 @@ function mergeSettings(
     scope: mergeScope(incoming?.scope),
     targets,
     sessions,
+    sessionSplit: mergeSessionSplit(incoming?.sessionSplit),
     storageMode: mode,
     reminderSoundEnabled:
       typeof incoming?.reminderSoundEnabled === 'boolean'
@@ -306,6 +331,7 @@ function createSavedPlan(
     storageMode?: StorageMode;
     targets?: RepetitionTargets;
     sessions?: Record<SessionKey, SessionConfig>;
+    sessionSplit?: SessionSplitConfig;
   }
 ): SavedPlan {
   const scope = mergeScope(params?.scope);
@@ -322,6 +348,7 @@ function createSavedPlan(
       customPlanTitle: params?.customPlanTitle ?? '',
       scope,
       targets,
+      sessionSplit: mergeSessionSplit(params?.sessionSplit),
       sessions: (() => {
         const src = params?.sessions ?? DEFAULT_SETTINGS.sessions;
         const cloned: Record<SessionKey, SessionConfig> = {};
@@ -740,6 +767,7 @@ export function usePlanState() {
       inheritSettings?: boolean;
       targets?: RepetitionTargets;
       sessions?: Record<SessionKey, SessionConfig>;
+      sessionSplit?: SessionSplitConfig;
     }): string => {
       const newId = generatePlanId();
       const label = payload.customPlanTitle.trim()
@@ -760,6 +788,9 @@ export function usePlanState() {
           sessions:
             payload.sessions ??
             (payload.inheritSettings ? current.settings.sessions : DEFAULT_SETTINGS.sessions),
+          sessionSplit:
+            payload.sessionSplit ??
+            (payload.inheritSettings ? current.settings.sessionSplit : DEFAULT_SESSION_SPLIT),
         });
         return {
           ...prev,
@@ -817,6 +848,7 @@ export function usePlanState() {
         scope: PlanScopeConfig;
         resetProgress?: boolean;
         sessions?: Record<SessionKey, SessionConfig>;
+        sessionSplit?: SessionSplitConfig;
       }
     ) => {
       commitStore((prev) => ({
@@ -866,6 +898,9 @@ export function usePlanState() {
               ownerName: payload.ownerName.trim(),
               scope: mergeScope(payload.scope),
               sessions: nextSessions,
+              sessionSplit: payload.sessionSplit
+                ? mergeSessionSplit(payload.sessionSplit)
+                : p.settings.sessionSplit,
             },
             dayOverrides: scopeChanged ? {} : p.dayOverrides,
             days: nextDays,
@@ -1051,6 +1086,19 @@ export function usePlanState() {
           settings: { ...p.settings, sessions: nextSessions },
         };
       }, 'حذف موعد');
+    },
+    [updateActivePlan]
+  );
+
+  const updateSessionSplit = useCallback(
+    (next: SessionSplitConfig) => {
+      updateActivePlan((p) => ({
+        ...p,
+        settings: {
+          ...p.settings,
+          sessionSplit: mergeSessionSplit(next),
+        },
+      }));
     },
     [updateActivePlan]
   );
@@ -1465,11 +1513,28 @@ export function usePlanState() {
     [activePlan.settings.scope]
   );
 
+  const activeSessionKeys = useMemo(
+    () => computeActiveSessionKeys(activePlan.settings),
+    [activePlan.settings]
+  );
+
   const effectivePlanDays: DayPlan[] = useMemo(() => {
-    const baseList =
-      activePlan.settings.scope.mode === 'default'
-        ? PLAN_DAYS
-        : buildCustomPlanDays(activePlan.settings.scope);
+    const splitOpts = {
+      sessionKeys: activeSessionKeys,
+      sessionSplit: activePlan.settings.sessionSplit,
+    };
+    const isDefaultThreeSessions =
+      activePlan.settings.scope.mode === 'default' &&
+      (!activePlan.settings.sessionSplit || activePlan.settings.sessionSplit.mode === 'balanced') &&
+      activeSessionKeys.length === 3 &&
+      activeSessionKeys[0] === 'fajr' &&
+      activeSessionKeys[1] === 'dhuhr' &&
+      activeSessionKeys[2] === 'isha';
+    const baseList = isDefaultThreeSessions
+      ? PLAN_DAYS
+      : activePlan.settings.scope.mode === 'default'
+        ? buildDefaultBalancedPlanDays(splitOpts)
+        : buildCustomPlanDays(activePlan.settings.scope, splitOpts);
     return baseList.map((baseDay) => {
       const ov = activePlan.dayOverrides[baseDay.day];
       if (!ov) return baseDay;
@@ -1491,12 +1556,12 @@ export function usePlanState() {
         sessions: mergedSessions,
       };
     });
-  }, [activePlan.settings.scope, activePlan.dayOverrides]);
-
-  const activeSessionKeys = useMemo(
-    () => computeActiveSessionKeys(activePlan.settings),
-    [activePlan.settings]
-  );
+  }, [
+    activePlan.settings.scope,
+    activePlan.settings.sessionSplit,
+    activeSessionKeys,
+    activePlan.dayOverrides,
+  ]);
 
   const allMutashabihat = useMemo(
     () => [...activePlan.customMutashabihat, ...MUTASHABIHAT_DATA],
@@ -1612,6 +1677,7 @@ export function usePlanState() {
     updateTargets,
     resetTargetsToDefault,
     updateSessionConfig,
+    updateSessionSplit,
     addSession,
     removeSession,
     updateReminderSettings,
