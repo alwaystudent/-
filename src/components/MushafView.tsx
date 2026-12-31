@@ -1206,7 +1206,7 @@ export function MushafView({
           >
             {ALL_SURAHS.map((s) => (
               <option key={s.number} value={s.number}>
-                {translateSurahName(lang, s.number, s.name)}
+                {s.number}. {translateSurahName(lang, s.number)}
               </option>
             ))}
           </select>
