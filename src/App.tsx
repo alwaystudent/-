@@ -159,7 +159,7 @@ export default function App() {
   const [openCreatorOnSettings, setOpenCreatorOnSettings] = useState(false);
   const [editPlanIdOnSettings, setEditPlanIdOnSettings] = useState<string | null>(null);
   const [isExportingActivePdf, setIsExportingActivePdf] = useState(false);
-  const [appToast, setAppToast] = useState<{ text: string; undoId?: number } | null>(null);
+  const [appToast, setAppToast] = useState<{ text: string } | null>(null);
   const [navHistory, setNavHistory] = useState<{ tab: ActiveTab; day: number }[]>([]);
   const toastTimerRef = useRef<number | null>(null);
   const isPoppingRef = useRef(false);
@@ -180,15 +180,15 @@ export default function App() {
     selectedDayRef.current = selectedDay;
   }, [selectedDay]);
 
-  const showToast = useCallback((msg: string, opts?: { undoId?: number; duration?: number }) => {
+  const showToast = useCallback((msg: string, opts?: { duration?: number }) => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
-    setAppToast({ text: msg, undoId: opts?.undoId });
+    setAppToast({ text: msg });
     toastTimerRef.current = window.setTimeout(() => {
       setAppToast(null);
       toastTimerRef.current = null;
-    }, opts?.duration ?? (opts?.undoId ? 7000 : 4000));
+    }, opts?.duration ?? 4000);
   }, []);
 
   useEffect(() => {
@@ -199,35 +199,12 @@ export default function App() {
     };
   }, []);
 
-  // Automatically surface an Undo/Cancel toast whenever any reversible button action runs
-  const lastSeenUndoIdRef = useRef<number>(0);
-  const suppressNextUndoToastRef = useRef<boolean>(false);
-  useEffect(() => {
-    if (!lastUndoAction) {
-      suppressNextUndoToastRef.current = false;
-      return;
-    }
-    if (lastUndoAction.id === lastSeenUndoIdRef.current) return;
-    lastSeenUndoIdRef.current = lastUndoAction.id;
-    if (suppressNextUndoToastRef.current) {
-      suppressNextUndoToastRef.current = false;
-      return;
-    }
-    showToast(t('common.done', { label: translateUndoLabel(lang, lastUndoAction.label) }), {
-      undoId: lastUndoAction.id,
-      duration: 7000,
-    });
-  }, [lastUndoAction, showToast, t, lang]);
-
   const handleUndo = useCallback(() => {
-    suppressNextUndoToastRef.current = true;
     const undone = undoLastAction();
     if (undone) {
       showToast(t('common.undone', { label: translateUndoLabel(lang, undone) }), {
         duration: 3500,
       });
-    } else {
-      suppressNextUndoToastRef.current = false;
     }
   }, [undoLastAction, showToast, t, lang]);
 
@@ -950,16 +927,6 @@ export default function App() {
           className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[94vw] sm:max-w-lg px-3.5 py-2.5 rounded-xl bg-[#2f3a2b] text-[#faf8f1] text-xs sm:text-sm font-semibold shadow-xl border-2 border-[#cbb589] flex items-center gap-2.5"
         >
           <span className="truncate flex-1">{appToast.text}</span>
-          {appToast.undoId !== undefined && canUndo && (
-            <button
-              type="button"
-              onClick={handleUndo}
-              className="min-h-[36px] px-3 rounded-lg bg-[#fffdf8] text-[#8f3228] hover:bg-[#fcf2f0] border border-[#d9b2ad] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-            >
-              <Undo2 className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('common.cancel')}</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setAppToast(null)}
