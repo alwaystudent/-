@@ -25,6 +25,7 @@ import {
 } from './utils/notifications';
 import { MUTASHABIHAT_DATA, PLAN_DAYS } from './data/planData';
 import { buildCustomPlanDays, resolveScopeSummary } from './data/quranIndex';
+import type { RiwayahId } from './data/riwayat';
 import { ActiveTab, DayPlan, SavedPlan } from './types/plan';
 
 // Lazy-load secondary views and modals so initial mobile startup stays small and fast
@@ -119,6 +120,7 @@ export default function App() {
     manualSaveNow,
     setStorageMode,
     updateOwnerInfo,
+    updatePlanRiwayah,
     applyPlanScope,
     updateTargets,
     resetTargetsToDefault,
@@ -171,6 +173,7 @@ export default function App() {
   const selectedDayRef = useRef<number>(selectedDay);
   const [mushafJump, setMushafJump] = useState<{
     page: number;
+    riwayah?: RiwayahId;
     source?: 'kfgqpc' | 'text';
     showTafsir?: boolean;
     token: number;
@@ -421,6 +424,7 @@ export default function App() {
   ) => {
     setMushafJump({
       page: Math.max(1, Math.min(604, page)),
+      riwayah: state.settings.riwayah ?? 'hafs',
       source: options?.source,
       showTafsir: options?.showTafsir,
       token: Date.now(),
@@ -581,6 +585,8 @@ export default function App() {
             <MushafView
               todayStartPage={currentDayPlan.startPage}
               todayDayNumber={currentDayPlan.day}
+              activePlanRiwayah={state.settings.riwayah ?? 'hafs'}
+              onChangePlanRiwayah={updatePlanRiwayah}
               jumpRequest={mushafJump}
             />
           </Suspense>
@@ -598,6 +604,7 @@ export default function App() {
               isExportingPdf={false}
               stageSummary={{
                 scopeLabel: stats.scopeLabel,
+                riwayah: state.settings.riwayah ?? 'hafs',
                 totalPages: stats.totalPages,
                 totalDays: stats.totalDays,
                 completedDays: stats.completedDays,
@@ -718,6 +725,7 @@ export default function App() {
               onDuplicatePlan={duplicatePlan}
               onDeletePlan={deletePlan}
               onUpdateOwnerInfo={updateOwnerInfo}
+              onUpdatePlanRiwayah={updatePlanRiwayah}
               onApplyScope={(scope, reset) => {
                 applyPlanScope(scope, reset);
                 setSelectedDay(1);

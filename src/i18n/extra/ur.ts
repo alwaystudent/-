@@ -833,4 +833,7 @@ export const extraUr: ExtraTranslationDict = {
   'riwayah.surahModeHint': 'اس روایت کی تلاوت مکمل سورت کے طور پر چلائی جاتی ہے۔ آیت بہ آیت تکرار حفص اور ورش میں دستیاب ہے۔',
   'riwayah.kfgqpcBadge': 'KFGQPC · {name}',
   'riwayah.hafsImagesBtn': 'حفص صفحات',
+  'riwayah.planFieldLabel': 'منصوبے کی منظور شدہ روایت',
+  'riwayah.planHint': 'اس منصوبے کو منتخب کرنے پر مصحف اور تلاوت خودبخود اسی روایت پر کھلیں گے۔',
+  'riwayah.linkedToast': 'منصوبہ {name} روایت سے منسلک ہو گیا',
 };

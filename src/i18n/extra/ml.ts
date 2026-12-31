@@ -833,4 +833,7 @@ export const extraMl: ExtraTranslationDict = {
   'riwayah.surahModeHint': 'ഈ രിവായത്ത് മുഴുവൻ സൂറത്തായി പ്ലേ ചെയ്യുന്നു. ഹഫ്സ്, വർഷ് എന്നിവയിൽ ആയത്ത് ആവർത്തനം ലഭ്യമാണ്.',
   'riwayah.kfgqpcBadge': 'KFGQPC · {name}',
   'riwayah.hafsImagesBtn': 'ഹഫ്സ് പേജുകൾ',
+  'riwayah.planFieldLabel': 'പദ്ധതിയുടെ രിവായത്ത്',
+  'riwayah.planHint': 'ഈ പദ്ധതി തിരഞ്ഞെടുക്കുമ്പോൾ മുസ്ഹഫും പാരായണവും ഈ രിവായത്തിലേക്ക് മാറും.',
+  'riwayah.linkedToast': 'പദ്ധതി {name} രിവായത്തുമായി ബന്ധിപ്പിച്ചു',
 };

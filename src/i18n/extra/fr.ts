@@ -833,4 +833,7 @@ export const extraFr: ExtraTranslationDict = {
   'riwayah.surahModeHint': 'Cette narration est lue par sourate complète. La répétition verset par verset est disponible pour Hafs et Warsh.',
   'riwayah.kfgqpcBadge': 'KFGQPC · {name}',
   'riwayah.hafsImagesBtn': 'Pages Hafs',
+  'riwayah.planFieldLabel': 'Narration du plan (Riwayah)',
+  'riwayah.planHint': 'Le Mushaf et l’audio basculent automatiquement sur cette narration.',
+  'riwayah.linkedToast': 'Plan lié à {name}',
 };

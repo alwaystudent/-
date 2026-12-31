@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
 import {
   ALL_JUZ,
   ALL_SURAHS,
@@ -9,6 +9,12 @@ import {
   getSurahByNumber,
   resolveScopeSummary,
 } from '../data/quranIndex';
+import {
+  RIWAYAT_LIST,
+  getRiwayahDef,
+  isValidRiwayahId,
+  type RiwayahId,
+} from '../data/riwayat';
 import {
   translateJuzLabel,
   translatePlanOrScopeTitle,
@@ -35,6 +41,7 @@ export interface PlanSummaryItem {
   id: string;
   title: string;
   ownerName: string;
+  riwayah?: RiwayahId;
   scopeLabel: string;
   totalPages: number;
   totalDays: number;
@@ -54,6 +61,7 @@ interface PlansManagerSectionProps {
   onAddPlan: (payload: {
     customPlanTitle: string;
     ownerName: string;
+    riwayah?: RiwayahId;
     scope: PlanScopeConfig;
     startDate?: string;
     inheritSettings?: boolean;
@@ -65,6 +73,7 @@ interface PlansManagerSectionProps {
     payload: {
       customPlanTitle: string;
       ownerName: string;
+      riwayah?: RiwayahId;
       startDate: string;
       scope: PlanScopeConfig;
       resetProgress?: boolean;
@@ -188,6 +197,7 @@ export function PlansManagerSection({
   onOpenSharePlan,
 }: PlansManagerSectionProps) {
   const { t, lang, isRTL } = useI18n();
+  const isArabicUI = lang === 'ar' || lang === 'ur';
   const initialEditPlan = initialEditPlanId
     ? savedPlans.find((sp) => sp.id === initialEditPlanId) ?? null
     : null;
@@ -205,6 +215,11 @@ export function PlansManagerSection({
   );
   const [newOwner, setNewOwner] = useState(
     initialEditPlan ? initialEditPlan.settings.ownerName : ''
+  );
+  const [newRiwayah, setNewRiwayah] = useState<RiwayahId>(() =>
+    isValidRiwayahId(initialEditPlan?.settings.riwayah)
+      ? initialEditPlan.settings.riwayah
+      : 'hafs'
   );
   const [newStartDate, setNewStartDate] = useState(
     initialEditPlan ? initialEditPlan.startDate : ''
@@ -249,6 +264,7 @@ export function PlansManagerSection({
     setEditingPlanId(null);
     setNewTitle('');
     setNewOwner('');
+    setNewRiwayah('hafs');
     setNewStartDate('');
     setResetOnEdit(false);
     setDraft({ ...INITIAL_DRAFT_SCOPE });
@@ -263,6 +279,9 @@ export function PlansManagerSection({
     setEditingPlanId(target.id);
     setNewTitle(target.settings.customPlanTitle);
     setNewOwner(target.settings.ownerName);
+    setNewRiwayah(
+      isValidRiwayahId(target.settings.riwayah) ? target.settings.riwayah : 'hafs'
+    );
     setNewStartDate(target.startDate);
     setResetOnEdit(false);
     setDraft(toEditableScope(target.settings.scope));
@@ -329,6 +348,7 @@ export function PlansManagerSection({
       onUpdatePlan(editingPlanId, {
         customPlanTitle: finalTitle,
         ownerName: newOwner.trim(),
+        riwayah: newRiwayah,
         startDate: newStartDate,
         scope: draft,
         resetProgress: resetOnEdit,
@@ -349,6 +369,7 @@ export function PlansManagerSection({
     onAddPlan({
       customPlanTitle: finalTitle,
       ownerName: newOwner.trim(),
+      riwayah: newRiwayah,
       scope: draft,
       startDate: newStartDate,
       inheritSettings: false,
@@ -364,6 +385,7 @@ export function PlansManagerSection({
     );
     setNewTitle('');
     setNewOwner('');
+    setNewRiwayah('hafs');
     setNewStartDate('');
     closeForm();
   };
@@ -465,6 +487,33 @@ export function PlansManagerSection({
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* Linked Riwayah */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <label className="block space-y-1 sm:w-80">
+              <span className="text-xs font-semibold text-[#3f4238] inline-flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-[#5b6b54]" />
+                <span>{t('riwayah.planFieldLabel')}</span>
+              </span>
+              <select
+                value={newRiwayah}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (isValidRiwayahId(val)) setNewRiwayah(val);
+                }}
+                className="w-full h-10 rounded-lg border border-[#b7ab8f] bg-[#fffdf8] px-3 text-sm font-semibold text-[#2c3828] focus:border-[#5b6b54] focus:outline-none cursor-pointer"
+              >
+                {RIWAYAT_LIST.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {isArabicUI ? r.nameAr : r.nameEn}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-xs text-[#5c5b4f] sm:pt-5 leading-relaxed">
+              {t('riwayah.planHint')}
+            </p>
           </div>
 
           {/* Scope Mode Tabs */}
@@ -839,6 +888,14 @@ export function PlansManagerSection({
                     <p className="text-xs text-[#5c5b4f] truncate">
                       {p.ownerName ? `${p.ownerName} · ` : ''}
                       {dispScope}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#4a5b43] inline-flex items-center gap-1 mt-1">
+                      <BookOpen className="w-3 h-3 shrink-0" />
+                      <span className="truncate">
+                        {isArabicUI
+                          ? getRiwayahDef(p.riwayah ?? 'hafs').nameAr
+                          : getRiwayahDef(p.riwayah ?? 'hafs').nameEn}
+                      </span>
                     </p>
                   </div>
                   {isActive && (

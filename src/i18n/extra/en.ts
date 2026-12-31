@@ -833,4 +833,7 @@ export const extraEn: ExtraTranslationDict = {
   'riwayah.surahModeHint': 'This narration plays as full-surah audio. Ayah-by-ayah repetition is available for Hafs and Warsh.',
   'riwayah.kfgqpcBadge': 'KFGQPC · {name}',
   'riwayah.hafsImagesBtn': 'Hafs pages',
+  'riwayah.planFieldLabel': 'Plan Narration (Riwayah)',
+  'riwayah.planHint': 'The Mushaf reader and audio switch to this narration automatically.',
+  'riwayah.linkedToast': 'Plan linked to {name}',
 };

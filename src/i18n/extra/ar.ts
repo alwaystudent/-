@@ -831,6 +831,9 @@ export const extraAr = {
   'riwayah.surahModeHint': 'تُشغَّل التلاوة لهذه الرواية بصيغة السورة الكاملة المطابقة، بينما يتاح التكرار آيةً بآية في روايتي حفص وورش.',
   'riwayah.kfgqpcBadge': 'مجمع الملك فهد · {name}',
   'riwayah.hafsImagesBtn': 'صور حفص',
+  'riwayah.planFieldLabel': 'الرواية المعتمدة للخطة',
+  'riwayah.planHint': 'يُفتح المصحف وتلاواته تلقائياً على هذه الرواية عند اختيار الخطة.',
+  'riwayah.linkedToast': 'تم ربط الخطة برواية {name}',
 } as const;
 
 export type ExtraTranslationKey = keyof typeof extraAr;

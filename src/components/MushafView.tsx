@@ -72,8 +72,11 @@ interface MushafPrefs {
 interface MushafViewProps {
   todayStartPage: number;
   todayDayNumber: number;
+  activePlanRiwayah?: RiwayahId;
+  onChangePlanRiwayah?: (riwayah: RiwayahId) => void;
   jumpRequest?: {
     page: number;
+    riwayah?: RiwayahId;
     source?: MushafSource;
     showTafsir?: boolean;
     token: number;
@@ -290,18 +293,39 @@ function RepeatCountRow({
   );
 }
 
-export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: MushafViewProps) {
+export function MushafView({
+  todayStartPage,
+  todayDayNumber,
+  activePlanRiwayah,
+  onChangePlanRiwayah,
+  jumpRequest,
+}: MushafViewProps) {
   const { t, lang, isRTL } = useI18n();
   const [prefs, setPrefs] = useState<MushafPrefs>(() => {
     const base = loadPrefs(todayStartPage);
-    if (!jumpRequest) return base;
+    const targetRiwayah: RiwayahId =
+      jumpRequest?.riwayah && isValidRiwayahId(jumpRequest.riwayah)
+        ? jumpRequest.riwayah
+        : activePlanRiwayah && isValidRiwayahId(activePlanRiwayah)
+          ? activePlanRiwayah
+          : base.riwayah;
+    const rDef = getRiwayahDef(targetRiwayah);
+    const validReciter = rDef.reciters.some((r) => r.id === base.reciter)
+      ? base.reciter
+      : rDef.reciters[0].id;
     return {
       ...base,
-      page: Math.max(1, Math.min(604, jumpRequest.page)),
-      source: jumpRequest.source ?? base.source,
-      showTafsir: jumpRequest.showTafsir ?? base.showTafsir,
+      page: jumpRequest ? Math.max(1, Math.min(604, jumpRequest.page)) : base.page,
+      riwayah: targetRiwayah,
+      reciter: validReciter,
+      source: jumpRequest?.source ?? base.source,
+      showTafsir:
+        targetRiwayah === 'hafs'
+          ? (jumpRequest?.showTafsir ?? base.showTafsir)
+          : false,
     };
   });
+  const lastSyncedPlanRiwayahRef = useRef<RiwayahId | undefined>(activePlanRiwayah);
   const [pageInput, setPageInput] = useState<string>(() =>
     String(jumpRequest ? Math.max(1, Math.min(604, jumpRequest.page)) : loadPrefs(todayStartPage).page)
   );
@@ -401,12 +425,32 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
   useEffect(() => {
     if (!jumpRequest) return;
     const targetPage = Math.max(1, Math.min(604, jumpRequest.page));
-    setPrefs((prev) => ({
-      ...prev,
-      page: targetPage,
-      source: jumpRequest.source ?? prev.source,
-      showTafsir: jumpRequest.showTafsir ?? prev.showTafsir,
-    }));
+    const targetRiwayah =
+      jumpRequest.riwayah && isValidRiwayahId(jumpRequest.riwayah)
+        ? jumpRequest.riwayah
+        : undefined;
+    if (targetRiwayah) {
+      ensureRiwayahFontLoaded(targetRiwayah);
+      lastSyncedPlanRiwayahRef.current = targetRiwayah;
+    }
+    setPrefs((prev) => {
+      const nextRiwayah = targetRiwayah ?? prev.riwayah;
+      const rDef = getRiwayahDef(nextRiwayah);
+      const validReciter = rDef.reciters.some((r) => r.id === prev.reciter)
+        ? prev.reciter
+        : rDef.reciters[0].id;
+      return {
+        ...prev,
+        page: targetPage,
+        riwayah: nextRiwayah,
+        reciter: validReciter,
+        source: jumpRequest.source ?? prev.source,
+        showTafsir:
+          nextRiwayah === 'hafs'
+            ? (jumpRequest.showTafsir ?? prev.showTafsir)
+            : false,
+      };
+    });
     setPageInput(String(targetPage));
   }, [jumpRequest?.token]);
 
@@ -744,13 +788,44 @@ export function MushafView({ todayStartPage, todayDayNumber, jumpRequest }: Mush
     resetCounters(0);
     setAudioError(null);
     setPageDataError(null);
+    lastSyncedPlanRiwayahRef.current = nextRiwayah;
     setPrefs((p) => ({
       ...p,
       riwayah: nextRiwayah,
       reciter: nextDef.reciters[0].id,
       showTafsir: nextRiwayah === 'hafs' ? p.showTafsir : false,
     }));
+    onChangePlanRiwayah?.(nextRiwayah);
   };
+
+  // Keep Mushaf reader synced when the active plan's linked Riwayah changes externally
+  useEffect(() => {
+    if (!activePlanRiwayah || !isValidRiwayahId(activePlanRiwayah)) return;
+    if (lastSyncedPlanRiwayahRef.current === activePlanRiwayah) return;
+    lastSyncedPlanRiwayahRef.current = activePlanRiwayah;
+    if (activePlanRiwayah === prefs.riwayah) return;
+    stopAudio();
+    if (audioRef.current) {
+      audioRef.current.src = '';
+    }
+    const nextDef = getRiwayahDef(activePlanRiwayah);
+    if (nextDef.reciters[0].mode === 'surah') {
+      setRepeatPanelOpen(false);
+    }
+    ensureRiwayahFontLoaded(activePlanRiwayah);
+    setActiveAyahIdx(0);
+    resetCounters(0);
+    setAudioError(null);
+    setPageDataError(null);
+    setPrefs((p) => ({
+      ...p,
+      riwayah: activePlanRiwayah,
+      reciter: nextDef.reciters.some((r) => r.id === p.reciter)
+        ? p.reciter
+        : nextDef.reciters[0].id,
+      showTafsir: activePlanRiwayah === 'hafs' ? p.showTafsir : false,
+    }));
+  }, [activePlanRiwayah, prefs.riwayah, stopAudio, resetCounters]);
 
   const handleJumpPage = useCallback(
     (next: number, keepPlaying = false) => {

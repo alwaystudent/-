@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BookOpen,
   ChevronDown,
   Layers,
   Loader2,
@@ -7,12 +8,14 @@ import {
   Plus,
   Share2,
 } from 'lucide-react';
+import { getRiwayahDef, type RiwayahId } from '../data/riwayat';
 import { translatePlanOrScopeTitle, translateQuranRefText, useI18n } from '../i18n';
 import { PlanSummaryItem } from './PlansManagerSection';
 import { RepetitionTargets } from '../types/plan';
 
 export interface PlanStageSummaryData {
   scopeLabel: string;
+  riwayah?: RiwayahId;
   totalPages: number;
   totalDays: number;
   completedDays: number;
@@ -69,7 +72,9 @@ export function PlanSwitcherBar({
   stageSummary,
 }: PlanSwitcherBarProps) {
   const { t, lang } = useI18n();
+  const isArabicUI = lang === 'ar' || lang === 'ur';
   const shortScope = stageSummary ? shortenPlanTitle(stageSummary.scopeLabel, lang) : '';
+  const activeRiwayahDef = stageSummary ? getRiwayahDef(stageSummary.riwayah ?? 'hafs') : null;
   const isDone = stageSummary
     ? stageSummary.totalDays > 0 && stageSummary.completedDays >= stageSummary.totalDays
     : false;
@@ -144,20 +149,28 @@ export function PlanSwitcherBar({
         </div>
 
         {stageSummary && (
-          <p className="text-sm font-medium text-[#2f352a] tabular-nums leading-relaxed">
-            {shortScope} · {t('common.pagesCount', { n: stageSummary.totalPages })} ·{' '}
-            {isDone
-              ? t('switcher.completedAll', {
-                  done: stageSummary.completedDays,
-                  total: stageSummary.totalDays,
-                })
-              : t('switcher.progressSummary', {
-                  day: stageSummary.currentDay,
-                  done: stageSummary.completedDays,
-                  total: stageSummary.totalDays,
-                  percent: stageSummary.planPercent,
-                })}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm font-medium text-[#2f352a] tabular-nums leading-relaxed">
+            {activeRiwayahDef && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8eee3] border border-[#c2d1b8] text-[#2f4528] text-xs font-bold whitespace-nowrap">
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>{isArabicUI ? activeRiwayahDef.nameAr : activeRiwayahDef.nameEn}</span>
+              </span>
+            )}
+            <span>
+              {shortScope} · {t('common.pagesCount', { n: stageSummary.totalPages })} ·{' '}
+              {isDone
+                ? t('switcher.completedAll', {
+                    done: stageSummary.completedDays,
+                    total: stageSummary.totalDays,
+                  })
+                : t('switcher.progressSummary', {
+                    day: stageSummary.currentDay,
+                    done: stageSummary.completedDays,
+                    total: stageSummary.totalDays,
+                    percent: stageSummary.planPercent,
+                  })}
+            </span>
+          </div>
         )}
       </div>
     </div>
