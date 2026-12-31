@@ -3,7 +3,6 @@ import {
   BookOpenCheck,
   CalendarCheck,
   Info,
-  MessageSquareLock,
   Mic,
   Settings,
   X,
@@ -19,7 +18,6 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSelectTab: (tab: ActiveTab) => void;
-  onOpenFeedback?: () => void;
   ownerName: string;
   planPercent: number;
   completedDays: number;
@@ -40,7 +38,6 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   onSelectTab,
-  onOpenFeedback,
   ownerName,
   planPercent,
   completedDays,
@@ -171,20 +168,6 @@ export function Sidebar({
             <Info className="w-5 h-5 shrink-0" />
             <span className="truncate">{t('nav.about')}</span>
           </button>
-
-          {onOpenFeedback && (
-            <button
-              type="button"
-              onClick={() => {
-                onOpenFeedback();
-                onCloseMobile();
-              }}
-              className="w-full min-h-[46px] px-3.5 rounded-xl flex items-center gap-3 text-[15px] transition-colors cursor-pointer text-[#f2efe5] hover:bg-white/12 font-semibold"
-            >
-              <MessageSquareLock className="w-5 h-5 shrink-0 text-[#f0dfbd]" />
-              <span className="truncate">{t('feedback.navBtn')}</span>
-            </button>
-          )}
         </div>
       </nav>
 
