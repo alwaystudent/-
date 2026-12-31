@@ -18,6 +18,7 @@ import {
 import { DEFAULT_SETTINGS, DEFAULT_TARGETS } from '../hooks/usePlanState';
 import { RepetitionTargets, SessionConfig, SessionKey } from '../types/plan';
 import { getTodayISO } from '../utils/dateUtils';
+import { DistributionControls } from './DistributionControls';
 import {
   ALL_DAYS,
   DEFAULT_SESSION_SCHEDULE,
@@ -59,6 +60,9 @@ const FULL_QURAN_SCOPE: PlanScopeConfig = {
   fromPage: 1,
   toPage: 604,
   pagesPerDay: 6,
+  linesPerDay: 15,
+  ayahsPerDay: 10,
+  topicsPerDay: 1,
   distributionMode: 'pagesPerDay',
   targetDays: 101,
 };
@@ -79,26 +83,30 @@ const TARGET_FIELDS: {
 ];
 
 function cloneDefaultSessions(): Record<SessionKey, SessionConfig> {
+  const todayISO = getTodayISO();
   return {
     fajr: {
       ...DEFAULT_SETTINGS.sessions.fajr,
       time: DEFAULT_SESSION_SCHEDULE.fajr.time,
       days: [...ALL_DAYS],
-      repeatWeekly: true,
+      repeatWeekly: false,
+      onceDate: todayISO,
       reminderEnabled: true,
     },
     dhuhr: {
       ...DEFAULT_SETTINGS.sessions.dhuhr,
       time: DEFAULT_SESSION_SCHEDULE.dhuhr.time,
       days: [...ALL_DAYS],
-      repeatWeekly: true,
+      repeatWeekly: false,
+      onceDate: todayISO,
       reminderEnabled: true,
     },
     isha: {
       ...DEFAULT_SETTINGS.sessions.isha,
       time: DEFAULT_SESSION_SCHEDULE.isha.time,
       days: [...ALL_DAYS],
-      repeatWeekly: true,
+      repeatWeekly: false,
+      onceDate: todayISO,
       reminderEnabled: true,
     },
   };
@@ -169,8 +177,8 @@ export function PlanCreatorModal({
           khatmahPages: 0,
           time: normalizeSessionTime(meta.time),
           days: normalizeSessionDays(),
-          repeatWeekly: true,
-          onceDate: '',
+          repeatWeekly: false,
+          onceDate: getTodayISO(),
           reminderEnabled: true,
         },
       };
@@ -542,85 +550,12 @@ export function PlanCreatorModal({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-              <div className="sm:col-span-5 space-y-1">
-                <span className="text-xs font-medium text-[#3f4238] block">{t('scope.distMode')}</span>
-                <div className="grid grid-cols-2 p-1 bg-[#e5e2d6] rounded-lg gap-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDraft((prev) => ({ ...prev, distributionMode: 'pagesPerDay' }))
-                    }
-                    className={`h-7 rounded-md text-[11px] font-semibold cursor-pointer ${
-                      draft.distributionMode === 'pagesPerDay'
-                        ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs font-bold'
-                        : 'text-[#505246]'
-                    }`}
-                  >
-                    {t('scope.pagesPerDay')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDraft((prev) => ({ ...prev, distributionMode: 'totalDays' }))
-                    }
-                    className={`h-7 rounded-md text-[11px] font-semibold cursor-pointer ${
-                      draft.distributionMode === 'totalDays'
-                        ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs font-bold'
-                        : 'text-[#505246]'
-                    }`}
-                  >
-                    {t('scope.totalDaysShort')}
-                  </button>
-                </div>
-              </div>
-
-              <div className="sm:col-span-3">
-                {draft.distributionMode === 'pagesPerDay' ? (
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[#3f4238]">{t('scope.dailyShort')}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={30}
-                      value={draft.pagesPerDay}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          pagesPerDay: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
-                        }))
-                      }
-                      className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs tabular-nums focus:border-[#5b6b54] focus:outline-none"
-                    />
-                  </label>
-                ) : (
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[#3f4238]">{t('scope.allDaysShort')}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={draft.targetDays}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          targetDays: Math.max(1, Math.min(365, Number(e.target.value) || 1)),
-                        }))
-                      }
-                      className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs tabular-nums focus:border-[#5b6b54] focus:outline-none"
-                    />
-                  </label>
-                )}
-              </div>
-
-              <div className="sm:col-span-4 h-9 rounded-lg bg-[#f1efe8] border border-[#d2cdbd] px-3 flex items-center justify-between text-xs tabular-nums">
-                <span className="text-[#505246]">
-                  <strong>{t('common.pagesCount', { n: preview.totalPages })}</strong>
-                </span>
-                <span className="text-[#b5b0a0]">·</span>
-                <span className="font-bold text-[#5b6b54]">{t('common.daysCount', { n: preview.estimatedDays })}</span>
-              </div>
-            </div>
+            <DistributionControls
+              draft={draft}
+              preview={preview}
+              onChange={(updater) => setDraft(updater)}
+              compact
+            />
           </section>
 
           {/* 3. Daily Repetition & Preparation Targets */}

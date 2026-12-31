@@ -79,7 +79,7 @@ export function SessionScheduleEditor({
           const dotColor = ACCENT_DOTS[idx % ACCENT_DOTS.length];
           const timeValue = normalizeSessionTime(cfg.time, key);
           const daysList = normalizeSessionDays(cfg.days);
-          const repeatWeekly = cfg.repeatWeekly !== false;
+          const repeatWeekly = cfg.repeatWeekly === true;
           const reminderOn = cfg.reminderEnabled !== false;
           const timeLabel = formatTime12hLocalized(lang, timeValue);
           const summary = `${timeLabel} · ${formatDaysSummaryLocalized(
@@ -193,19 +193,6 @@ export function SessionScheduleEditor({
                     <button
                       type="button"
                       onClick={() =>
-                        onUpdateSession(key, { repeatWeekly: true })
-                      }
-                      className={`h-7 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
-                        repeatWeekly
-                          ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs font-bold'
-                          : 'text-[#505246]'
-                      }`}
-                    >
-                      {t('sessEd.repeatWeekly')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
                         onUpdateSession(key, {
                           repeatWeekly: false,
                           onceDate: cfg.onceDate || getTodayISO(),
@@ -218,6 +205,19 @@ export function SessionScheduleEditor({
                       }`}
                     >
                       {t('sessEd.repeatOnce')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSession(key, { repeatWeekly: true })
+                      }
+                      className={`h-7 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                        repeatWeekly
+                          ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs font-bold'
+                          : 'text-[#505246]'
+                      }`}
+                    >
+                      {t('sessEd.repeatWeekly')}
                     </button>
                   </div>
                 </div>

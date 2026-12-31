@@ -82,7 +82,7 @@ export function formatTime12hAr(hhmm?: string): string {
 
 export function formatDaysSummaryAr(
   days?: WeekdayIndex[],
-  repeatWeekly = true,
+  repeatWeekly = false,
   onceDate?: string
 ): string {
   if (!repeatWeekly) {
@@ -120,7 +120,7 @@ export function formatDaysSummaryAr(
 
 export function formatSessionScheduleSummary(cfg: SessionConfig, key?: SessionKey): string {
   const timeStr = formatTime12hAr(normalizeSessionTime(cfg.time, key));
-  const repeatWeekly = cfg.repeatWeekly !== false;
+  const repeatWeekly = cfg.repeatWeekly === true;
   const daysStr = formatDaysSummaryAr(cfg.days, repeatWeekly, cfg.onceDate);
   return `${timeStr} · ${daysStr}`;
 }
@@ -160,7 +160,7 @@ export function getNextReminderOccurrence(
 
     const time = normalizeSessionTime(cfg.time, key);
     const [hh, mm] = time.split(':').map((n) => Number(n) || 0);
-    const repeatWeekly = cfg.repeatWeekly !== false;
+    const repeatWeekly = cfg.repeatWeekly === true;
 
     if (!repeatWeekly && cfg.onceDate && /^\d{4}-\d{2}-\d{2}$/.test(cfg.onceDate)) {
       const candidate = new Date(`${cfg.onceDate}T${time}:00`);

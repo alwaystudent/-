@@ -563,7 +563,7 @@ export function TodayView({
           const daysStr = formatDaysSummaryLocalized(
             lang,
             meta.days,
-            meta.repeatWeekly !== false,
+            meta.repeatWeekly === true,
             meta.onceDate
           );
           const scheduleText = `${timeStr} · ${daysStr}`;

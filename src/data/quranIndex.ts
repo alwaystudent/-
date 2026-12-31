@@ -3,7 +3,9 @@ import {
   getAyahPrefixWeights,
   getPageForGlobalAyah,
   getPageStartAyahIndices,
+  getTopicRangesInSpan,
   JUZ_START_AYAH_INDEX,
+  LINES_PER_MUSHAF_PAGE,
   TOTAL_QURAN_AYAHS,
 } from './quranAyahMetrics';
 
@@ -173,6 +175,12 @@ export const ALL_JUZ: JuzMeta[] = [
 ];
 
 export type ScopeMode = 'default' | 'surahs' | 'juz' | 'pages' | 'ayahs';
+export type DistributionMode =
+  | 'pagesPerDay'
+  | 'linesPerDay'
+  | 'ayahsPerDay'
+  | 'topics'
+  | 'totalDays';
 
 export interface PlanScopeConfig {
   mode: ScopeMode;
@@ -185,7 +193,10 @@ export interface PlanScopeConfig {
   fromPage: number; // 1..604
   toPage: number; // 1..604
   pagesPerDay: number; // 1..30
-  distributionMode: 'pagesPerDay' | 'totalDays';
+  linesPerDay?: number; // 1..225 (default 15 = 1 page)
+  ayahsPerDay?: number; // 1..100 (default 10)
+  topicsPerDay?: number; // 1..10 (default 1 thematic passage / ruku)
+  distributionMode: DistributionMode;
   targetDays: number; // 1..365
 }
 
@@ -527,13 +538,53 @@ export function describePageRange(startPage: number, endPage: number): string {
   return formatGlobalAyahRange(gStart, gEnd);
 }
 
+function computeEstimatedDays(
+  scope: PlanScopeConfig,
+  totalPages: number,
+  totalAyahs: number,
+  totalTopics: number
+): number {
+  const safeAyahs = Math.max(1, totalAyahs);
+  const clampDays = (d: number) => Math.max(1, Math.min(safeAyahs, Math.min(365, Math.round(d))));
+
+  switch (scope.distributionMode) {
+    case 'totalDays':
+      return clampDays(scope.targetDays || 1);
+    case 'linesPerDay': {
+      const perDay = Math.max(1, Math.min(225, Math.round(scope.linesPerDay ?? 15)));
+      const totalLines = Math.max(1, Math.round(totalPages * LINES_PER_MUSHAF_PAGE));
+      return clampDays(Math.ceil(totalLines / perDay));
+    }
+    case 'ayahsPerDay': {
+      const perDay = Math.max(1, Math.min(100, Math.round(scope.ayahsPerDay ?? 10)));
+      return clampDays(Math.ceil(safeAyahs / perDay));
+    }
+    case 'topics': {
+      const perDay = Math.max(1, Math.min(10, Math.round(scope.topicsPerDay ?? 1)));
+      return Math.max(1, Math.min(safeAyahs, Math.ceil(Math.max(1, totalTopics) / perDay)));
+    }
+    case 'pagesPerDay':
+    default: {
+      const perDay = Math.max(1, Math.min(30, Math.round(scope.pagesPerDay || 1)));
+      return clampDays(Math.ceil(totalPages / perDay));
+    }
+  }
+}
+
 export function resolveScopeSummary(scope: PlanScopeConfig): {
   label: string;
   startPage: number;
   endPage: number;
   totalPages: number;
+  totalAyahs: number;
+  totalLines: number;
+  totalTopics: number;
   estimatedDays: number;
 } {
+  const { startIdx, endIdx } = resolveScopeGlobalRange(scope);
+  const totalAyahs = Math.max(1, endIdx - startIdx + 1);
+  const totalTopics = Math.max(1, getTopicRangesInSpan(startIdx, endIdx).length);
+
   if (scope.mode === 'surahs') {
     const lo = Math.min(scope.fromSurah, scope.toSurah);
     const hi = Math.max(scope.fromSurah, scope.toSurah);
@@ -542,10 +593,8 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
     const startPage = sFrom.startPage;
     const endPage = getSurahEndPage(hi);
     const totalPages = Math.max(1, endPage - startPage + 1);
-    const estimatedDays =
-      scope.distributionMode === 'totalDays'
-        ? Math.max(1, Math.min(365, scope.targetDays))
-        : Math.max(1, Math.ceil(totalPages / Math.max(1, scope.pagesPerDay)));
+    const totalLines = totalPages * LINES_PER_MUSHAF_PAGE;
+    const estimatedDays = computeEstimatedDays(scope, totalPages, totalAyahs, totalTopics);
     return {
       label:
         lo === 1 && hi === 114
@@ -556,6 +605,9 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
       startPage,
       endPage,
       totalPages,
+      totalAyahs,
+      totalLines,
+      totalTopics,
       estimatedDays,
     };
   }
@@ -568,10 +620,8 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
     const startPage = jFrom.startPage;
     const endPage = jTo.endPage;
     const totalPages = Math.max(1, endPage - startPage + 1);
-    const estimatedDays =
-      scope.distributionMode === 'totalDays'
-        ? Math.max(1, Math.min(365, scope.targetDays))
-        : Math.max(1, Math.ceil(totalPages / Math.max(1, scope.pagesPerDay)));
+    const totalLines = totalPages * LINES_PER_MUSHAF_PAGE;
+    const estimatedDays = computeEstimatedDays(scope, totalPages, totalAyahs, totalTopics);
     return {
       label:
         lo === 1 && hi === 30
@@ -582,6 +632,9 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
       startPage,
       endPage,
       totalPages,
+      totalAyahs,
+      totalLines,
+      totalTopics,
       estimatedDays,
     };
   }
@@ -590,10 +643,8 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
     const startPage = Math.max(1, Math.min(scope.fromPage, scope.toPage));
     const endPage = Math.min(604, Math.max(scope.fromPage, scope.toPage));
     const totalPages = Math.max(1, endPage - startPage + 1);
-    const estimatedDays =
-      scope.distributionMode === 'totalDays'
-        ? Math.max(1, Math.min(365, scope.targetDays))
-        : Math.max(1, Math.ceil(totalPages / Math.max(1, scope.pagesPerDay)));
+    const totalLines = totalPages * LINES_PER_MUSHAF_PAGE;
+    const estimatedDays = computeEstimatedDays(scope, totalPages, totalAyahs, totalTopics);
     return {
       label:
         startPage === 1 && endPage === 604
@@ -602,6 +653,9 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
       startPage,
       endPage,
       totalPages,
+      totalAyahs,
+      totalLines,
+      totalTopics,
       estimatedDays,
     };
   }
@@ -618,17 +672,11 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
       Math.min(endS.ayahs, orderedSameOrForward ? scope.toAyah : scope.fromAyah)
     );
 
-    const gStart = toGlobalAyahIndex(startS.number, aFrom);
-    const gEnd = toGlobalAyahIndex(endS.number, aTo);
-    const startPage = getPageForGlobalAyah(gStart);
-    const endPage = Math.max(startPage, getPageForGlobalAyah(gEnd));
+    const startPage = getPageForGlobalAyah(startIdx);
+    const endPage = Math.max(startPage, getPageForGlobalAyah(endIdx));
     const totalPages = Math.max(1, endPage - startPage + 1);
-    const totalAyahs = gEnd - gStart + 1;
-    const rawDays =
-      scope.distributionMode === 'totalDays'
-        ? Math.max(1, Math.min(365, scope.targetDays))
-        : Math.max(1, Math.ceil(totalPages / Math.max(1, scope.pagesPerDay)));
-    const estimatedDays = Math.max(1, Math.min(totalAyahs, rawDays));
+    const totalLines = totalPages * LINES_PER_MUSHAF_PAGE;
+    const estimatedDays = computeEstimatedDays(scope, totalPages, totalAyahs, totalTopics);
 
     return {
       label:
@@ -638,6 +686,9 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
       startPage,
       endPage,
       totalPages,
+      totalAyahs,
+      totalLines,
+      totalTopics,
       estimatedDays,
     };
   }
@@ -647,6 +698,9 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
     startPage: 467,
     endPage: 604,
     totalPages: 138,
+    totalAyahs,
+    totalLines: 138 * LINES_PER_MUSHAF_PAGE,
+    totalTopics,
     estimatedDays: 23,
   };
 }
@@ -654,10 +708,14 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
 function buildBalancedDaysFromIndices(
   newIndices: number[],
   farIndices: number[],
-  daysCount: number
+  daysCount: number,
+  explicitDaySlices?: Array<[number, number]>
 ): DayPlan[] {
-  const safeDays = Math.max(1, Math.min(newIndices.length, daysCount));
-  const daySlices = splitBalancedIndices(newIndices, safeDays);
+  const daySlices =
+    explicitDaySlices && explicitDaySlices.length > 0
+      ? explicitDaySlices
+      : splitBalancedIndices(newIndices, Math.max(1, Math.min(newIndices.length, daysCount)));
+  const safeDays = daySlices.length;
   const farSlices = splitBalancedIndices(farIndices, safeDays);
   const scopeStartRef = fromGlobalAyahIndex(newIndices[0]);
   const startPointLabel = `${scopeStartRef.surahName} (${scopeStartRef.ayah})`;
@@ -778,5 +836,22 @@ export function buildCustomPlanDays(scope: PlanScopeConfig): DayPlan[] {
       ? [...newIndices.slice(rotateOffset), ...newIndices.slice(0, rotateOffset)]
       : newIndices;
 
-  return buildBalancedDaysFromIndices(newIndices, farIndices, daysCount);
+  // For thematic division ('topics'), group exact Quranic ruku passages strictly on complete boundaries
+  let explicitTopicSlices: Array<[number, number]> | undefined;
+  if (scope.distributionMode === 'topics') {
+    const topicRanges = getTopicRangesInSpan(startIdx, endIdx);
+    const perDay = Math.max(1, Math.min(10, Math.round(scope.topicsPerDay ?? 1)));
+    if (topicRanges.length > 0) {
+      const grouped: Array<[number, number]> = [];
+      for (let i = 0; i < topicRanges.length; i += perDay) {
+        const endTopicIdx = Math.min(topicRanges.length - 1, i + perDay - 1);
+        const gLo = topicRanges[i][0];
+        const gHi = topicRanges[endTopicIdx][1];
+        grouped.push([gLo - startIdx, gHi - startIdx]);
+      }
+      explicitTopicSlices = grouped;
+    }
+  }
+
+  return buildBalancedDaysFromIndices(newIndices, farIndices, daysCount, explicitTopicSlices);
 }

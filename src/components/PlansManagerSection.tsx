@@ -18,6 +18,7 @@ import {
 } from '../i18n';
 import type { SavedPlan, SessionConfig, SessionKey } from '../types/plan';
 import { getTodayISO } from '../utils/dateUtils';
+import { DistributionControls } from './DistributionControls';
 import {
   ALL_DAYS,
   DEFAULT_SESSION_SCHEDULE,
@@ -92,6 +93,9 @@ const INITIAL_DRAFT_SCOPE: PlanScopeConfig = {
   fromPage: 582,
   toPage: 604,
   pagesPerDay: 2,
+  linesPerDay: 15,
+  ayahsPerDay: 10,
+  topicsPerDay: 1,
   distributionMode: 'pagesPerDay',
   targetDays: 12,
 };
@@ -111,6 +115,7 @@ function toEditableScope(scope: PlanScopeConfig): PlanScopeConfig {
 }
 
 function createDefaultSessionsDraft(): Record<SessionKey, SessionConfig> {
+  const todayISO = getTodayISO();
   return {
     fajr: {
       title: 'الموعد الأول',
@@ -120,7 +125,8 @@ function createDefaultSessionsDraft(): Record<SessionKey, SessionConfig> {
       khatmahPages: 16,
       time: DEFAULT_SESSION_SCHEDULE.fajr.time,
       days: [...ALL_DAYS],
-      repeatWeekly: true,
+      repeatWeekly: false,
+      onceDate: todayISO,
       reminderEnabled: true,
     },
     dhuhr: {
@@ -131,7 +137,8 @@ function createDefaultSessionsDraft(): Record<SessionKey, SessionConfig> {
       khatmahPages: 15,
       time: DEFAULT_SESSION_SCHEDULE.dhuhr.time,
       days: [...ALL_DAYS],
-      repeatWeekly: true,
+      repeatWeekly: false,
+      onceDate: todayISO,
       reminderEnabled: true,
     },
     isha: {
@@ -142,7 +149,8 @@ function createDefaultSessionsDraft(): Record<SessionKey, SessionConfig> {
       khatmahPages: 15,
       time: DEFAULT_SESSION_SCHEDULE.isha.time,
       days: [...ALL_DAYS],
-      repeatWeekly: true,
+      repeatWeekly: false,
+      onceDate: todayISO,
       reminderEnabled: true,
     },
   };
@@ -155,7 +163,7 @@ function cloneSessionsMap(src: Record<SessionKey, SessionConfig>): Record<Sessio
       ...v,
       time: normalizeSessionTime(v.time, k),
       days: normalizeSessionDays(v.days),
-      repeatWeekly: v.repeatWeekly !== false,
+      repeatWeekly: v.repeatWeekly === true,
       onceDate: v.onceDate ?? '',
       reminderEnabled: v.reminderEnabled !== false,
     };
@@ -280,8 +288,8 @@ export function PlansManagerSection({
           khatmahPages: 0,
           time: normalizeSessionTime(meta.time),
           days: normalizeSessionDays(),
-          repeatWeekly: true,
-          onceDate: '',
+          repeatWeekly: false,
+          onceDate: getTodayISO(),
           reminderEnabled: true,
         },
       };
@@ -712,103 +720,11 @@ export function PlansManagerSection({
           </div>
 
           {/* Distribution & Live Summary */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-            <div className="md:col-span-5 space-y-1">
-              <span className="text-xs font-semibold text-[#3f4238] block">{t('scope.distMode')}</span>
-              <div className="inline-flex w-full p-1 bg-[#d1ccbc] rounded-lg">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDraft((prev) => ({ ...prev, distributionMode: 'pagesPerDay' }))
-                  }
-                  className={`flex-1 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
-                    draft.distributionMode === 'pagesPerDay'
-                      ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
-                      : 'text-[#5a5a4e]'
-                  }`}
-                >
-                  {t('scope.pagesPerDay')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDraft((prev) => ({ ...prev, distributionMode: 'totalDays' }))
-                  }
-                  className={`flex-1 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
-                    draft.distributionMode === 'totalDays'
-                      ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
-                      : 'text-[#5a5a4e]'
-                  }`}
-                >
-                  {t('scope.totalDaysShort')}
-                </button>
-              </div>
-            </div>
-
-            <div className="md:col-span-3">
-              {draft.distributionMode === 'pagesPerDay' ? (
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.dailyShort')}</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={30}
-                    value={draft.pagesPerDay}
-                    onFocus={(e) => {
-                      const el = e.currentTarget;
-                      el.select();
-                      window.setTimeout(() => {
-                        if (document.activeElement === el) el.select();
-                      }, 0);
-                    }}
-                    onClick={(e) => e.currentTarget.select()}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        pagesPerDay: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
-                      }))
-                    }
-                    className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-3 text-sm tabular-nums focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
-                  />
-                </label>
-              ) : (
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[#3f4238]">{t('scope.allDaysShort')}</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={365}
-                    value={draft.targetDays}
-                    onFocus={(e) => {
-                      const el = e.currentTarget;
-                      el.select();
-                      window.setTimeout(() => {
-                        if (document.activeElement === el) el.select();
-                      }, 0);
-                    }}
-                    onClick={(e) => e.currentTarget.select()}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        targetDays: Math.max(1, Math.min(365, Number(e.target.value) || 1)),
-                      }))
-                    }
-                    className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#fffdf8] px-3 text-sm tabular-nums focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
-                  />
-                </label>
-              )}
-            </div>
-
-            <div className="md:col-span-4 bg-[#fffdf8] border border-[#d3bda0] rounded-lg px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
-              <span className="text-[#505246]">
-                <strong>{preview.totalPages}</strong> {t('common.page')}
-              </span>
-              <span className="text-[#bfb9a4]" aria-hidden="true">·</span>
-              <span className="text-[#5b6b54] font-bold">{preview.estimatedDays} {t('common.day')}</span>
-            </div>
-          </div>
+          <DistributionControls
+            draft={draft}
+            preview={preview}
+            onChange={(updater) => setDraft(updater)}
+          />
 
           {/* Sessions, Schedule & Reminders (always visible) */}
           <div className="space-y-3">

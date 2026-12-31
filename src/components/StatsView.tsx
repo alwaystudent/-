@@ -342,7 +342,7 @@ export function StatsView({
               const scheduleSummary = `${formatTime12hLocalized(lang, cfg.time)} · ${formatDaysSummaryLocalized(
                 lang,
                 cfg.days,
-                cfg.repeatWeekly ?? true,
+                cfg.repeatWeekly === true,
                 cfg.onceDate
               )}`;
 

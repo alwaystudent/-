@@ -16,6 +16,7 @@ import {
   useI18n,
   type TranslationKey,
 } from '../i18n';
+import { DistributionControls } from './DistributionControls';
 
 interface ScopeBuilderSectionProps {
   currentScope: PlanScopeConfig;
@@ -361,105 +362,12 @@ export function ScopeBuilderSection({
       )}
 
       {/* Distribution Controls */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-[#e5e2d6] items-end">
-        <div className="md:col-span-5 space-y-1.5">
-          <span className="text-xs font-semibold text-[#3f4238]">{t('scope.distMode')}</span>
-          <div className="inline-flex w-full p-1 bg-[#f0e4d4] rounded-lg">
-            <button
-              type="button"
-              onClick={() =>
-                setDraft((prev) => ({ ...prev, distributionMode: 'pagesPerDay' }))
-              }
-              className={`flex-1 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                draft.distributionMode === 'pagesPerDay'
-                  ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
-                  : 'text-[#5a5a4e]'
-              }`}
-            >
-              {t('scope.pagesPerDay')}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setDraft((prev) => ({ ...prev, distributionMode: 'totalDays' }))
-              }
-              className={`flex-1 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                draft.distributionMode === 'totalDays'
-                  ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
-                  : 'text-[#5a5a4e]'
-              }`}
-            >
-              {t('scope.totalDays')}
-            </button>
-          </div>
-        </div>
-
-        <div className="md:col-span-3">
-          {draft.distributionMode === 'pagesPerDay' ? (
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[#3f4238]">{t('scope.dailyAmount')}</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={30}
-                value={draft.pagesPerDay}
-                onFocus={(e) => {
-                  const el = e.currentTarget;
-                  el.select();
-                  window.setTimeout(() => {
-                    if (document.activeElement === el) el.select();
-                  }, 0);
-                }}
-                onClick={(e) => e.currentTarget.select()}
-                onChange={(e) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    pagesPerDay: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
-                  }))
-                }
-                className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
-              />
-            </label>
-          ) : (
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[#3f4238]">{t('scope.allDaysInput')}</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={365}
-                value={draft.targetDays}
-                onFocus={(e) => {
-                  const el = e.currentTarget;
-                  el.select();
-                  window.setTimeout(() => {
-                    if (document.activeElement === el) el.select();
-                  }, 0);
-                }}
-                onClick={(e) => e.currentTarget.select()}
-                onChange={(e) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    targetDays: Math.max(1, Math.min(365, Number(e.target.value) || 1)),
-                  }))
-                }
-                className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none focus:ring-2 focus:ring-[#5b6b54]/15"
-              />
-            </label>
-          )}
-        </div>
-
-        <div className="md:col-span-4 bg-[#ebe7dd] rounded-lg px-4 py-2.5 flex items-center justify-between text-xs tabular-nums">
-          <div>
-            <span className="text-[#5c5b4f]">{t('scope.preview')} </span>
-            <strong className="text-[#30332b]">{t('common.pagesCount', { n: previewSummary.totalPages })}</strong>
-          </div>
-          <span className="text-[#bfb9a4]" aria-hidden="true">·</span>
-          <div>
-            <strong className="text-[#5b6b54]">{t('common.daysCount', { n: previewSummary.estimatedDays })}</strong>
-          </div>
-        </div>
+      <div className="pt-3 border-t border-[#e5e2d6]">
+        <DistributionControls
+          draft={draft}
+          preview={previewSummary}
+          onChange={(updater) => setDraft(updater)}
+        />
       </div>
 
       {/* Apply Row */}

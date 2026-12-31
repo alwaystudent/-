@@ -686,6 +686,22 @@ export const extraAr = {
   'install.desktopStep1': 'انقر أيقونة التثبيت في شريط العنوان أعلى المتصفح (أو افتح القائمة).',
   'install.desktopStep2': 'اختر «تثبيت خطة الإتقان» ليظهر كبرنامج مستقل على سطح المكتب.',
   'install.cardDesc': 'ثبّت التطبيق على هاتفك أو جهازك اللوحي أو الحاسوب للعمل السريع دون إنترنت.',
+  'scope.distPages': 'صفحات',
+  'scope.distLines': 'أسطر',
+  'scope.distAyahs': 'آيات',
+  'scope.distTopics': 'مواضيع',
+  'scope.distDays': 'أيام',
+  'scope.linesPerDayInput': 'المقدار اليومي (سطر)',
+  'scope.ayahsPerDayInput': 'المقدار اليومي (آية)',
+  'scope.topicsPerDayInput': 'المقدار اليومي (مقطع موضوعي)',
+  'scope.linesHint': 'الصفحة القياسية = 15 سطراً (≈ {pages} صفحة/يوم)',
+  'scope.topicsHint': 'حسب المقاطع الموضوعية (الركوعات) ببداية ونهاية تامة',
+  'scope.ayahsHint': 'تقسيم متقارب مع الالتزام بآية تامة في البدء والختم',
+  'scope.unitLine': 'سطر',
+  'scope.unitTopic': 'موضوع',
+  'scope.topicsCount': '{n} مقطع',
+  'scope.ayahsCount': '{n} آية',
+  'scope.linesCount': '{n} سطر',
 } as const;
 
 export type ExtraTranslationKey = keyof typeof extraAr;

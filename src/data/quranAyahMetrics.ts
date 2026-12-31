@@ -81,3 +81,42 @@ export function getPageForGlobalAyah(globalIdx: number): number {
   }
   return 604;
 }
+
+export const LINES_PER_MUSHAF_PAGE = 15;
+
+// Base64-encoded Uint8Array of 556 thematic Quranic passage (ruku) ayah counts (sum = 6236)
+const RUKU_AYAH_COUNTS_B64 =
+  "BwcNCQoHDQIKCwQKBwkJCAwGBQsECQYGCA4GBQcDBAcGBQQDBgcIAgMJCwoLDQkICQsKCAsJDgUHEAkJCwoECAMICQgJCwYLBAUEBAgDCwgHCwoJBQUGCAcICQcGCgsJBwcIBwUKCgoLCQUFCgwIBAYKCwgLBAYECwoPBggIBgUGCAwJBgkSAwwGBAYFCQoHEgoJCQkHBAoGBQYGCggFCAURBwYICQoLCAQHCgoKCg0HCgwKCwYIEAsOCwgPDA4OBg4JBgcHCAsLDgsHBwsIBQYGBgYJBgcHCw8KExATFAkMBAkGCgoFBQYHBgsKCQkKDAgKDAgKBwcJBwsMBQUJDQUEBgsMEwkPGQoPERAYHhYNDwsNBwoTDAkZEhMKDAMIBQoJBwgGFgoSGw8aCgoGCAYKBwQDCQsOChARCRgTESMSEhMQECQOEQ0OCBALDQgHDggKDw0NCQgOBwwGCgkIDQ0HCwgPCwsICAwHBwYMBgoFCQwJBgkJBwcMCwgMFBIREBU1JxksDgwOGBgJDAoKCwsHBQkLBwoNCggKBwgKBwcMCgkKCg4KDwoKCgsLFh0NEQsKBQsKCgYJCwgJCgoHCQMKCA8OEBcXDhwVGQceFhIPGRQhJiQWCgkGBAYHCQoHBwYHCQUIAwgDCggHBQcFDhAhEyUPIwkUCBMJEwEfGR4KFgkoCh4KGhQqHRMkGRYRExoeFA8VCwgIEwUICAsLCAMJBQQHAwYDBQQFBg==";
+
+let cachedRukuStarts: Int32Array | null = null;
+
+export function getRukuStartAyahIndices(): Int32Array {
+  if (!cachedRukuStarts) {
+    const counts = decodeBase64Bytes(RUKU_AYAH_COUNTS_B64);
+    const starts = new Int32Array(counts.length + 1);
+    let acc = 0;
+    for (let i = 0; i < counts.length; i++) {
+      starts[i] = acc;
+      acc += counts[i];
+    }
+    starts[counts.length] = acc;
+    cachedRukuStarts = starts;
+  }
+  return cachedRukuStarts;
+}
+
+/** Returns exact thematic passage (ruku) ranges clipped strictly within [startIdx..endIdx]. */
+export function getTopicRangesInSpan(startIdx: number, endIdx: number): Array<[number, number]> {
+  const starts = getRukuStartAyahIndices();
+  const safeLo = Math.max(0, Math.min(TOTAL_QURAN_AYAHS - 1, startIdx));
+  const safeHi = Math.max(safeLo, Math.min(TOTAL_QURAN_AYAHS - 1, endIdx));
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i < starts.length - 1; i++) {
+    const rLo = starts[i];
+    const rHi = starts[i + 1] - 1;
+    if (rHi < safeLo) continue;
+    if (rLo > safeHi) break;
+    out.push([Math.max(rLo, safeLo), Math.min(rHi, safeHi)]);
+  }
+  return out;
+}

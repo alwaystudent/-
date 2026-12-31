@@ -29,6 +29,7 @@ import {
   normalizeSessionTime,
   suggestNewSessionMeta,
 } from '../utils/sessionSchedule';
+import { getTodayISO } from '../utils/dateUtils';
 
 const STORAGE_KEY_V2 = 'quran_tikrar_plans_v2';
 const LEGACY_STORAGE_KEY_V1 = 'quran_tikrar_plan_v1';
@@ -55,6 +56,9 @@ export const DEFAULT_SCOPE: PlanScopeConfig = {
   fromPage: 1,
   toPage: 604,
   pagesPerDay: 6,
+  linesPerDay: 15,
+  ayahsPerDay: 10,
+  topicsPerDay: 1,
   distributionMode: 'pagesPerDay',
   targetDays: 101,
 };
@@ -73,7 +77,7 @@ export const DEFAULT_SETTINGS: PlanSettings = {
       khatmahPages: SESSION_LABELS.fajr.khatmahPages,
       time: DEFAULT_SESSION_SCHEDULE.fajr.time,
       days: [...ALL_DAYS],
-      repeatWeekly: true,
+      repeatWeekly: false,
       reminderEnabled: true,
     },
     dhuhr: {
@@ -84,7 +88,7 @@ export const DEFAULT_SETTINGS: PlanSettings = {
       khatmahPages: SESSION_LABELS.dhuhr.khatmahPages,
       time: DEFAULT_SESSION_SCHEDULE.dhuhr.time,
       days: [...ALL_DAYS],
-      repeatWeekly: true,
+      repeatWeekly: false,
       reminderEnabled: true,
     },
     isha: {
@@ -95,7 +99,7 @@ export const DEFAULT_SETTINGS: PlanSettings = {
       khatmahPages: SESSION_LABELS.isha.khatmahPages,
       time: DEFAULT_SESSION_SCHEDULE.isha.time,
       days: [...ALL_DAYS],
-      repeatWeekly: true,
+      repeatWeekly: false,
       reminderEnabled: true,
     },
   },
@@ -194,8 +198,17 @@ function mergeScope(incScope: Partial<PlanScopeConfig> | undefined): PlanScopeCo
     fromPage: sanitizePositiveInt(incScope?.fromPage, DEFAULT_SCOPE.fromPage, 1, 604),
     toPage: sanitizePositiveInt(incScope?.toPage, DEFAULT_SCOPE.toPage, 1, 604),
     pagesPerDay: sanitizePositiveInt(incScope?.pagesPerDay, DEFAULT_SCOPE.pagesPerDay, 1, 30),
+    linesPerDay: sanitizePositiveInt(incScope?.linesPerDay, DEFAULT_SCOPE.linesPerDay ?? 15, 1, 225),
+    ayahsPerDay: sanitizePositiveInt(incScope?.ayahsPerDay, DEFAULT_SCOPE.ayahsPerDay ?? 10, 1, 100),
+    topicsPerDay: sanitizePositiveInt(incScope?.topicsPerDay, DEFAULT_SCOPE.topicsPerDay ?? 1, 1, 10),
     distributionMode:
-      incScope?.distributionMode === 'totalDays' ? 'totalDays' : 'pagesPerDay',
+      incScope?.distributionMode === 'totalDays' ||
+      incScope?.distributionMode === 'linesPerDay' ||
+      incScope?.distributionMode === 'ayahsPerDay' ||
+      incScope?.distributionMode === 'topics' ||
+      incScope?.distributionMode === 'pagesPerDay'
+        ? incScope.distributionMode
+        : 'pagesPerDay',
     targetDays: sanitizePositiveInt(incScope?.targetDays, DEFAULT_SCOPE.targetDays, 1, 365),
   };
 }
@@ -239,7 +252,7 @@ function mergeSettings(
       khatmahPages: sanitizePositiveInt(inc?.khatmahPages, def?.khatmahPages ?? 0, 0, 604),
       time: normalizeSessionTime(inc?.time, key),
       days: normalizeSessionDays(inc?.days),
-      repeatWeekly: typeof inc?.repeatWeekly === 'boolean' ? inc.repeatWeekly : true,
+      repeatWeekly: typeof inc?.repeatWeekly === 'boolean' ? inc.repeatWeekly : false,
       onceDate: typeof inc?.onceDate === 'string' ? inc.onceDate : '',
       reminderEnabled:
         typeof inc?.reminderEnabled === 'boolean' ? inc.reminderEnabled : true,
@@ -317,7 +330,7 @@ function createSavedPlan(
             ...v,
             time: normalizeSessionTime(v.time, k),
             days: normalizeSessionDays(v.days),
-            repeatWeekly: v.repeatWeekly !== false,
+            repeatWeekly: v.repeatWeekly === true,
             onceDate: v.onceDate ?? '',
             reminderEnabled: v.reminderEnabled !== false,
           };
@@ -823,7 +836,7 @@ export function usePlanState() {
                     ...v,
                     time: normalizeSessionTime(v.time, k),
                     days: normalizeSessionDays(v.days),
-                    repeatWeekly: v.repeatWeekly !== false,
+                    repeatWeekly: v.repeatWeekly === true,
                     onceDate: v.onceDate ?? '',
                     reminderEnabled: v.reminderEnabled !== false,
                   };
@@ -1001,8 +1014,8 @@ export function usePlanState() {
           khatmahPages: custom?.khatmahPages ?? 0,
           time: normalizeSessionTime(custom?.time ?? meta.time),
           days: normalizeSessionDays(custom?.days),
-          repeatWeekly: custom?.repeatWeekly !== false,
-          onceDate: custom?.onceDate ?? '',
+          repeatWeekly: custom?.repeatWeekly === true,
+          onceDate: custom?.onceDate ?? getTodayISO(),
           reminderEnabled: custom?.reminderEnabled !== false,
         };
         return {

@@ -297,10 +297,17 @@ function buildReportHtml(
   const pagesHtml: string[] = [];
 
   // Page 1: Cover Header + KPIs + Distribution + First chunk of schedule
+  const scopeCfg = plan.settings.scope;
   const distText =
-    plan.settings.scope.distributionMode === 'totalDays'
+    scopeCfg.distributionMode === 'totalDays'
       ? translate(lang, 'common.daysCount', { n: totalDays })
-      : `${plan.settings.scope.pagesPerDay} ${translate(lang, 'mushaf.mode.page')} / ${translate(lang, 'common.day')}`;
+      : scopeCfg.distributionMode === 'linesPerDay'
+        ? `${scopeCfg.linesPerDay ?? 15} ${translate(lang, 'scope.unitLine')} / ${translate(lang, 'common.day')}`
+        : scopeCfg.distributionMode === 'ayahsPerDay'
+          ? `${scopeCfg.ayahsPerDay ?? 10} ${translate(lang, 'common.ayah')} / ${translate(lang, 'common.day')}`
+          : scopeCfg.distributionMode === 'topics'
+            ? `${scopeCfg.topicsPerDay ?? 1} ${translate(lang, 'scope.unitTopic')} / ${translate(lang, 'common.day')}`
+            : `${scopeCfg.pagesPerDay} ${translate(lang, 'mushaf.mode.page')} / ${translate(lang, 'common.day')}`;
 
   const activeSessionNames = activeKeys
     .map((k) => translateSessionTitle(lang, k, plan.settings.sessions[k].title))

@@ -177,9 +177,9 @@ function computeMissedSummary(
       if (!cfg || !cfg.enabled || cfg.reminderEnabled === false) continue;
       if (todayProgress?.completed?.[key]) continue;
 
-      const repeatWeekly = cfg.repeatWeekly !== false;
+      const repeatWeekly = cfg.repeatWeekly === true;
       if (!repeatWeekly) {
-        if (cfg.onceDate !== todayISO) continue;
+        if (cfg.onceDate && cfg.onceDate !== todayISO) continue;
       } else {
         const days = normalizeSessionDays(cfg.days);
         if (!days.includes(weekday as 0 | 1 | 2 | 3 | 4 | 5 | 6)) continue;
@@ -538,9 +538,9 @@ export function useSessionReminders({
         const scheduledTime = normalizeSessionTime(cfg.time, key);
         if (scheduledTime !== hhmm) continue;
 
-        const repeatWeekly = cfg.repeatWeekly !== false;
+        const repeatWeekly = cfg.repeatWeekly === true;
         if (!repeatWeekly) {
-          if (cfg.onceDate !== dateISO) continue;
+          if (cfg.onceDate && cfg.onceDate !== dateISO) continue;
         } else {
           const days = normalizeSessionDays(cfg.days);
           if (!days.includes(weekday as 0 | 1 | 2 | 3 | 4 | 5 | 6)) continue;

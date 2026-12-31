@@ -202,7 +202,7 @@ export function formatDateLocalized(
 export function formatDaysSummaryLocalized(
   lang: LanguageCode,
   days?: number[],
-  repeatWeekly = true,
+  repeatWeekly = false,
   onceDate?: string
 ): string {
   const intlLocale = LANGUAGE_MAP[lang]?.intlLocale ?? 'ar-SA-u-nu-latn';
