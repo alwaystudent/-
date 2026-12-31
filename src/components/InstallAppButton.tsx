@@ -405,12 +405,8 @@ export function InstallAppButton({
         title={displayLabel}
         className={`rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dccaa5] ${buttonClasses} ${className}`}
       >
-        {busy ? (
-          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-        ) : (
-          <Download className="w-4 h-4 shrink-0" />
-        )}
-        <span className={showLabelAlways ? '' : 'hidden sm:inline'}>{displayLabel}</span>
+        {busy && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+        <span>{displayLabel}</span>
       </button>
 
       {modalNode}
