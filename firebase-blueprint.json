@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "Rating": {
+      "title": "Rating",
+      "description": "A single authenticated user's star rating (1-5) and optional review comment for the application. Keyed by the user's UID with no email stored.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the rating author.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stars": {
+          "type": "integer",
+          "description": "Star rating between 1 and 5 inclusive."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Optional short review text.",
+          "maxLength": 500
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "Application version string at submission time.",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[0-9a-zA-Z.\\-]+$"
+        },
+        "lang": {
+          "type": "string",
+          "description": "UI language code used by the author.",
+          "enum": ["ar", "en", "fr", "ml", "ur"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the rating was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the rating was last updated."
+        }
+      },
+      "required": ["userId", "stars", "comment", "appVersion", "lang", "createdAt", "updatedAt"]
+    },
+    "RatingsSummary": {
+      "title": "RatingsSummary",
+      "description": "Public aggregate summary of application ratings with zero PII.",
+      "type": "object",
+      "properties": {
+        "totalCount": {
+          "type": "integer",
+          "description": "Total number of ratings submitted."
+        },
+        "sumStars": {
+          "type": "integer",
+          "description": "Sum of all star ratings submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last aggregate update."
+        }
+      },
+      "required": ["totalCount", "sumStars", "updatedAt"]
+    },
+    "FeedbackMessage": {
+      "title": "FeedbackMessage",
+      "description": "Confidential private message or bug report sent from a verified user to the developer. Readable only by the sender and the developer admin.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the message sender.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "description": "Feedback category.",
+          "enum": ["suggestion", "bug", "praise", "other"]
+        },
+        "subject": {
+          "type": "string",
+          "description": "Short message subject.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "description": "Private feedback body.",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "App version string.",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[0-9a-zA-Z.\\-]+$"
+        },
+        "lang": {
+          "type": "string",
+          "description": "UI language code.",
+          "enum": ["ar", "en", "fr", "ml", "ur"]
+        },
+        "replyEmail": {
+          "type": "string",
+          "description": "Optional verified sender email if user requests a reply, otherwise empty string.",
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "description": "Workflow status managed exclusively by developer admin.",
+          "enum": ["new", "read", "replied", "archived"]
+        },
+        "developerReply": {
+          "type": "string",
+          "description": "Private reply written exclusively by developer admin.",
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of message creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "userId",
+        "category",
+        "subject",
+        "message",
+        "appVersion",
+        "lang",
+        "replyEmail",
+        "status",
+        "developerReply",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Optional read-only marker document identifying extra developer admins.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/ratings/{userId}": {
+      "schema": { "$ref": "#/entities/Rating" },
+      "description": "Individual user ratings; owner can read/create/update/delete own doc; developer admin can read/list all."
+    },
+    "/publicStats/{statsId}": {
+      "schema": { "$ref": "#/entities/RatingsSummary" },
+      "description": "Public aggregate ratings summary doc (statsId == 'ratings') synchronized atomically with /ratings/{userId}."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackMessage" },
+      "description": "Confidential private feedback messages between verified users and the developer admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Protected admin role marker collection (no client writes)."
+    }
+  }
+}

@@ -379,7 +379,7 @@ export function TodayView({
 
         {/* Guided Wird Action Card ("مرشد الشروع في الورد") */}
         <div className="relative pt-5">
-          <span className="animate-attention-pulse absolute top-0 left-1/2 z-10 items-center gap-1.5 px-5 py-1.5 rounded-full bg-[#e3cfa6] border-2 border-[#4f5e48] text-[#1f241c] text-base sm:text-lg font-bold shadow-sm whitespace-nowrap">
+          <span className="inline-flex -translate-x-1/2 absolute top-0 left-1/2 z-10 items-center gap-1.5 px-5 py-1.5 rounded-full bg-[#e3cfa6] border-2 border-[#4f5e48] text-[#1f241c] text-base sm:text-lg font-bold shadow-sm whitespace-nowrap">
             <Compass className="w-5 h-5 shrink-0" />
             <span>{t('today.requiredOfYou')}</span>
           </span>

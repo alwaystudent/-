@@ -1,0 +1,247 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'ajromya@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidLang(lang) {
+      return lang is string && lang in ['ar', 'en', 'fr', 'ml', 'ur'];
+    }
+
+    function isValidVersion(ver) {
+      return ver is string
+        && ver.size() >= 1
+        && ver.size() <= 24
+        && ver.matches('^[0-9a-zA-Z.\\-]+$');
+    }
+
+    // 3. Entity Validation Blueprints (called on both create and update)
+    function isValidRating(data, ownerUid) {
+      return data.keys().hasAll(['userId', 'stars', 'comment', 'appVersion', 'lang', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'stars', 'comment', 'appVersion', 'lang', 'createdAt', 'updatedAt'])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId == ownerUid
+        && data.stars is int
+        && data.stars >= 1
+        && data.stars <= 5
+        && data.comment is string
+        && data.comment.size() <= 500
+        && isValidVersion(data.appVersion)
+        && isValidLang(data.lang)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRatingsSummary(data) {
+      return data.keys().hasAll(['totalCount', 'sumStars', 'updatedAt'])
+        && data.keys().hasOnly(['totalCount', 'sumStars', 'updatedAt'])
+        && data.totalCount is int
+        && data.totalCount >= 0
+        && data.totalCount <= 10000000
+        && data.sumStars is int
+        && data.sumStars >= 0
+        && data.sumStars <= data.totalCount * 5
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll([
+          'userId',
+          'category',
+          'subject',
+          'message',
+          'appVersion',
+          'lang',
+          'replyEmail',
+          'status',
+          'developerReply',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'category',
+          'subject',
+          'message',
+          'appVersion',
+          'lang',
+          'replyEmail',
+          'status',
+          'developerReply',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.category is string
+        && data.category in ['suggestion', 'bug', 'praise', 'other']
+        && data.subject is string
+        && data.subject.size() >= 2
+        && data.subject.size() <= 120
+        && data.message is string
+        && data.message.size() >= 5
+        && data.message.size() <= 2000
+        && isValidVersion(data.appVersion)
+        && isValidLang(data.lang)
+        && data.replyEmail is string
+        && data.replyEmail.size() <= 160
+        && data.status is string
+        && data.status in ['new', 'read', 'replied', 'archived']
+        && data.developerReply is string
+        && data.developerReply.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Connectivity Health Probe (non-sensitive sentinel)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // 5. Admin Markers (client read own only; no client writes)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && adminId == request.auth.uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // 6. Individual App Ratings (no PII; owner or admin only)
+    match /ratings/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidRating(incoming(), request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidRating(incoming(), request.auth.uid)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stars', 'comment', 'appVersion', 'lang', 'updatedAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // 7. Public Ratings Aggregate Summary (zero PII; atomic sync with /ratings/{uid})
+    match /publicStats/{statsId} {
+      allow get: if statsId == 'ratings';
+      allow list, delete: if false;
+
+      allow create: if isVerified()
+        && statsId == 'ratings'
+        && isValidRatingsSummary(incoming())
+        && incoming().totalCount == 1
+        && incoming().sumStars >= 1
+        && incoming().sumStars <= 5
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/ratings/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/ratings/$(request.auth.uid)).data.stars == incoming().sumStars;
+
+      allow update: if isVerified()
+        && statsId == 'ratings'
+        && isValidRatingsSummary(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['totalCount', 'sumStars', 'updatedAt'])
+        && existsAfter(/databases/$(database)/documents/ratings/$(request.auth.uid))
+        && (
+          (
+            !exists(/databases/$(database)/documents/ratings/$(request.auth.uid))
+            && incoming().totalCount == existing().totalCount + 1
+            && incoming().sumStars == existing().sumStars + getAfter(/databases/$(database)/documents/ratings/$(request.auth.uid)).data.stars
+          )
+          ||
+          (
+            exists(/databases/$(database)/documents/ratings/$(request.auth.uid))
+            && incoming().totalCount == existing().totalCount
+            && incoming().sumStars == existing().sumStars
+              - get(/databases/$(database)/documents/ratings/$(request.auth.uid)).data.stars
+              + getAfter(/databases/$(database)/documents/ratings/$(request.auth.uid)).data.stars
+          )
+        );
+    }
+
+    // 8. Confidential Private Developer Feedback (strictly sender & admin only)
+    match /feedback/{feedbackId} {
+      allow get: if isSignedIn()
+        && isValidId(feedbackId)
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      // Secure list: enforces resource.data.userId == request.auth.uid or verified admin
+      allow list: if isSignedIn()
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(feedbackId)
+        && isValidFeedback(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'new'
+        && incoming().developerReply == ''
+        && (incoming().replyEmail == '' || incoming().replyEmail == request.auth.token.email)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(feedbackId)
+        && isValidFeedback(incoming())
+        && incoming().userId == existing().userId
+        && incoming().category == existing().category
+        && incoming().subject == existing().subject
+        && incoming().message == existing().message
+        && incoming().appVersion == existing().appVersion
+        && incoming().lang == existing().lang
+        && incoming().replyEmail == existing().replyEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'developerReply', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+  }
+}

@@ -15,6 +15,8 @@ import { useI18n, type TranslationKey } from '../i18n';
 import { ActiveTab } from '../types/plan';
 import { InstallAppButton } from './InstallAppButton';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { ShareAppButton } from './ShareAppButton';
+import { RatingFeedbackSection } from './RatingFeedbackSection';
 
 interface AboutViewProps {
   totalPlans: number;
@@ -108,12 +110,13 @@ export function AboutView({
             <p className="text-sm text-[#e0ddd1] leading-relaxed max-w-2xl">
               {t('about.heroDesc')}
             </p>
-            <div className="pt-1">
+            <div className="pt-1 flex flex-wrap items-center gap-2.5">
               <InstallAppButton
                 variant="header"
                 showLabelAlways
                 className="px-4 text-sm"
               />
+              <ShareAppButton variant="hero" />
             </div>
           </div>
         </div>
@@ -203,6 +206,9 @@ export function AboutView({
           </button>
         </section>
       </div>
+
+      {/* App Rating & Confidential Developer Messaging */}
+      <RatingFeedbackSection />
     </div>
   );
 }

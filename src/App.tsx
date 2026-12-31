@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { ArrowLeft, ArrowRight, Menu, Undo2, X } from 'lucide-react';
 import { FontSizeControl } from './components/FontSizeControl';
 import { InstallAppButton } from './components/InstallAppButton';
+import { ShareAppButton } from './components/ShareAppButton';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -473,6 +474,13 @@ export default function App() {
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onSelectTab={handleNavClick}
+        onOpenFeedback={() => {
+          handleNavClick('about');
+          window.setTimeout(() => {
+            const el = document.getElementById('rating-feedback');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 180);
+        }}
         ownerName={state.settings.ownerName}
         planPercent={stats.planPercent}
         completedDays={stats.completedDays}
@@ -579,6 +587,7 @@ export default function App() {
               onOpenSettings={() => handleNavClick('settings')}
             />
             <FontSizeControl />
+            <ShareAppButton variant="header" />
             <InstallAppButton variant="header" label={t('common.install')} autoPromptOnUrl />
             <LanguageSwitcher />
           </div>
