@@ -834,6 +834,6 @@ export const extraEn: ExtraTranslationDict = {
   'riwayah.kfgqpcBadge': 'KFGQPC · {name}',
   'riwayah.hafsImagesBtn': 'Hafs pages',
   'riwayah.planFieldLabel': 'Plan Narration (Riwayah)',
-  'riwayah.planHint': 'The Mushaf reader and audio switch to this narration automatically.',
+  'riwayah.planHint': 'Audio recitation and reciters switch to this narration automatically.',
   'riwayah.linkedToast': 'Plan linked to {name}',
 };

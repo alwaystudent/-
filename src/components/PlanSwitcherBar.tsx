@@ -8,7 +8,7 @@ import {
   Plus,
   Share2,
 } from 'lucide-react';
-import { getRiwayahDef, type RiwayahId } from '../data/riwayat';
+import { RIWAYAT_LIST, isValidRiwayahId, type RiwayahId } from '../data/riwayat';
 import { translatePlanOrScopeTitle, translateQuranRefText, useI18n } from '../i18n';
 import { PlanSummaryItem } from './PlansManagerSection';
 import { RepetitionTargets } from '../types/plan';
@@ -32,6 +32,7 @@ interface PlanSwitcherBarProps {
   onOpenNewPlan: () => void;
   onEditActivePlan: () => void;
   onExportActivePdf: () => void;
+  onChangeRiwayah?: (riwayah: RiwayahId) => void;
   isExportingPdf?: boolean;
   stageSummary?: PlanStageSummaryData;
 }
@@ -68,13 +69,16 @@ export function PlanSwitcherBar({
   onOpenNewPlan,
   onEditActivePlan,
   onExportActivePdf,
+  onChangeRiwayah,
   isExportingPdf = false,
   stageSummary,
 }: PlanSwitcherBarProps) {
   const { t, lang } = useI18n();
   const isArabicUI = lang === 'ar' || lang === 'ur';
   const shortScope = stageSummary ? shortenPlanTitle(stageSummary.scopeLabel, lang) : '';
-  const activeRiwayahDef = stageSummary ? getRiwayahDef(stageSummary.riwayah ?? 'hafs') : null;
+  const activeRiwayah: RiwayahId = isValidRiwayahId(stageSummary?.riwayah)
+    ? stageSummary.riwayah
+    : 'hafs';
   const isDone = stageSummary
     ? stageSummary.totalDays > 0 && stageSummary.completedDays >= stageSummary.totalDays
     : false;
@@ -149,13 +153,34 @@ export function PlanSwitcherBar({
         </div>
 
         {stageSummary && (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm font-medium text-[#2f352a] tabular-nums leading-relaxed">
-            {activeRiwayahDef && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8eee3] border border-[#c2d1b8] text-[#2f4528] text-xs font-bold whitespace-nowrap">
-                <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>{isArabicUI ? activeRiwayahDef.nameAr : activeRiwayahDef.nameEn}</span>
-              </span>
-            )}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 text-sm font-medium text-[#2f352a] tabular-nums leading-relaxed">
+            {onChangeRiwayah ? (
+              <div className="relative inline-flex items-center max-w-full">
+                <BookOpen
+                  className="w-3.5 h-3.5 text-[#3f5236] pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <select
+                  aria-label={t('riwayah.planFieldLabel')}
+                  value={activeRiwayah}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (isValidRiwayahId(val)) onChangeRiwayah(val);
+                  }}
+                  className="h-8 ps-7 pe-7 rounded-lg bg-[#e8eee3] border border-[#b5c7aa] hover:bg-[#dce6d5] text-[#263820] text-xs font-bold appearance-none cursor-pointer focus:border-[#4f5e48] focus:outline-none transition-colors"
+                >
+                  {RIWAYAT_LIST.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {isArabicUI ? r.nameAr : r.nameEn}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="w-3.5 h-3.5 text-[#3f5236] pointer-events-none absolute end-2 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+              </div>
+            ) : null}
             <span>
               {shortScope} · {t('common.pagesCount', { n: stageSummary.totalPages })} ·{' '}
               {isDone

@@ -106,6 +106,10 @@ const SURAH_NAMES_UR: Record<number, string> = {
   111: 'المسد', 112: 'الاخلاص', 113: 'الفلق', 114: 'الناس',
 };
 
+const SURAH_NUM_TO_AR: Record<number, string> = Object.fromEntries(
+  Object.entries(SURAH_AR_TO_NUM).map(([name, num]) => [num, name])
+);
+
 function stripDiacriticsAndPrefix(raw: string): string {
   return raw
     .replace(/[\u064B-\u065F\u0670]/g, '')
@@ -122,7 +126,7 @@ export function translateSurahName(
   if (lang === 'ar') {
     return typeof surahNumberOrName === 'string'
       ? surahNumberOrName
-      : fallbackArabic ?? `سورة ${surahNumberOrName}`;
+      : fallbackArabic ?? SURAH_NUM_TO_AR[surahNumberOrName] ?? `سورة ${surahNumberOrName}`;
   }
   let num: number | undefined;
   if (typeof surahNumberOrName === 'number') {

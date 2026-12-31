@@ -834,6 +834,6 @@ export const extraMl: ExtraTranslationDict = {
   'riwayah.kfgqpcBadge': 'KFGQPC · {name}',
   'riwayah.hafsImagesBtn': 'ഹഫ്സ് പേജുകൾ',
   'riwayah.planFieldLabel': 'പദ്ധതിയുടെ രിവായത്ത്',
-  'riwayah.planHint': 'ഈ പദ്ധതി തിരഞ്ഞെടുക്കുമ്പോൾ മുസ്ഹഫും പാരായണവും ഈ രിവായത്തിലേക്ക് മാറും.',
+  'riwayah.planHint': 'ഈ പദ്ധതി തിരഞ്ഞെടുക്കുമ്പോൾ ഓഡിയോ പാരായണവും പാരായണക്കാരും ഈ രിവായത്തിലേക്ക് മാറും.',
   'riwayah.linkedToast': 'പദ്ധതി {name} രിവായത്തുമായി ബന്ധിപ്പിച്ചു',
 };
