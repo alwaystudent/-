@@ -23,6 +23,7 @@ import {
 import { PLAN_DAYS } from '../data/planData';
 import type { PlanScopeConfig } from '../data/quranIndex';
 import { getLocaleForLang, translateSessionTitle, useI18n, type TranslationKey } from '../i18n';
+import { getNotificationPermissionSafe, isNotificationApiSupported } from '../utils/notifications';
 import {
   AppState,
   DayPlan,
@@ -723,29 +724,32 @@ export function ControlPanelView({
                     </span>
                   </button>
 
-                  {typeof window !== 'undefined' && 'Notification' in window && (
-                    <button
-                      type="button"
-                      onClick={onToggleBrowserNotifications}
-                      className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                        browserNotifOn && Notification.permission === 'granted'
-                          ? 'bg-[#e8eee3] text-[#4a5844] border border-[#c5d0be]'
-                          : 'bg-[#fffdf8] text-[#6a685b] border border-[#d2cdbd]'
-                      }`}
-                    >
-                      <BellRing className="w-3.5 h-3.5" />
-                      <span>
-                        {t('ctrl.notifState', {
-                          state:
-                            Notification.permission === 'denied'
-                              ? t('mushaf.off')
-                              : browserNotifOn && Notification.permission === 'granted'
-                                ? t('mushaf.on')
-                                : t('mushaf.off'),
-                        })}
-                      </span>
-                    </button>
-                  )}
+                  {isNotificationApiSupported() && (() => {
+                    const notifPerm = getNotificationPermissionSafe();
+                    return (
+                      <button
+                        type="button"
+                        onClick={onToggleBrowserNotifications}
+                        className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                          browserNotifOn && notifPerm === 'granted'
+                            ? 'bg-[#e8eee3] text-[#4a5844] border border-[#c5d0be]'
+                            : 'bg-[#fffdf8] text-[#6a685b] border border-[#d2cdbd]'
+                        }`}
+                      >
+                        <BellRing className="w-3.5 h-3.5" />
+                        <span>
+                          {t('ctrl.notifState', {
+                            state:
+                              notifPerm === 'denied'
+                                ? t('mushaf.off')
+                                : browserNotifOn && notifPerm === 'granted'
+                                  ? t('mushaf.on')
+                                  : t('mushaf.off'),
+                          })}
+                        </span>
+                      </button>
+                    );
+                  })()}
 
                   <button
                     type="button"

@@ -140,18 +140,18 @@
   }
 
   .app-frame-done .done-dim-content button:not([data-done-toggle]) {
-    filter: saturate(0.45);
-    transition: filter 0.2s ease;
+    opacity: 0.72;
+    transition: opacity 0.2s ease;
   }
 
   .app-frame-done:hover .done-dim-content button:not([data-done-toggle]),
   .app-frame-done .done-dim-content button:not([data-done-toggle]):hover {
-    filter: saturate(0.85);
+    opacity: 0.95;
   }
 
   .app-frame-done [role="progressbar"],
   .app-frame-done .done-dim-bar {
-    filter: saturate(0.4);
+    opacity: 0.65;
   }
 
   .app-frame-hero {
@@ -190,11 +190,33 @@
 @keyframes reminderSlideIn {
   0% {
     opacity: 0;
-    transform: translate(-50%, -14px);
+    transform: translate(-50%, -22px) scale(0.96);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, 3px) scale(1.01);
   }
   100% {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes reminderGlowScheduled {
+  0%, 100% {
+    box-shadow: 0 12px 28px -6px rgba(47, 56, 43, 0.34), 0 0 0 0 rgba(168, 140, 98, 0.48);
+  }
+  50% {
+    box-shadow: 0 16px 34px -6px rgba(47, 56, 43, 0.42), 0 0 0 7px rgba(168, 140, 98, 0);
+  }
+}
+
+@keyframes reminderGlowMissed {
+  0%, 100% {
+    box-shadow: 0 12px 30px -6px rgba(127, 50, 41, 0.38), 0 0 0 0 rgba(190, 74, 58, 0.5);
+  }
+  50% {
+    box-shadow: 0 16px 36px -6px rgba(127, 50, 41, 0.46), 0 0 0 8px rgba(190, 74, 58, 0);
   }
 }
 
@@ -202,27 +224,47 @@
   0%, 100% {
     transform: rotate(0deg);
   }
-  12% {
-    transform: rotate(-12deg);
+  8% {
+    transform: rotate(-18deg);
+  }
+  16% {
+    transform: rotate(16deg);
   }
   24% {
+    transform: rotate(-13deg);
+  }
+  32% {
     transform: rotate(10deg);
   }
-  36% {
-    transform: rotate(-7deg);
+  40% {
+    transform: rotate(-6deg);
   }
   48% {
     transform: rotate(0deg);
   }
 }
 
+@keyframes alertBadgePulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.9;
+  }
+}
+
 .animate-reminder-in {
-  box-shadow: 0 10px 24px -8px rgba(47, 56, 43, 0.24);
-  animation: reminderSlideIn 0.28s ease-out forwards;
+  animation: reminderSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards, reminderGlowScheduled 2.2s ease-in-out 0.36s infinite;
+}
+
+.animate-reminder-missed {
+  animation: reminderSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards, reminderGlowMissed 1.85s ease-in-out 0.36s infinite;
 }
 
 .animate-gentle-bell {
-  animation: gentleBellRing 2.6s ease-in-out infinite;
+  animation: gentleBellRing 1.9s ease-in-out infinite;
   transform-origin: 50% 10%;
 }
 
@@ -244,7 +286,7 @@
 }
 
 .animate-alert-dot {
-  opacity: 1;
+  animation: alertBadgePulse 1.7s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

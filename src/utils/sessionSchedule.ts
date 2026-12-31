@@ -228,9 +228,21 @@ export function formatCountdownAr(diffMinutes: number): string {
 }
 
 /**
- * Calm, harmonic double chime rendered entirely via Web Audio API (offline-safe, no files).
+ * Distinct, clearly audible offline Web Audio API chimes + optional subtle mobile vibration.
+ * - 'scheduled': warm resonant golden chord played twice (impossible to miss, still serene)
+ * - 'missed': urgent yet respectful amber two-pulse motif for catch-up reminders
  */
-export function playGentleReminderChime(): void {
+export function playGentleReminderChime(variant: 'scheduled' | 'missed' = 'scheduled'): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(
+        variant === 'missed' ? [220, 100, 220, 100, 300] : [180, 90, 220]
+      );
+    }
+  } catch {
+    // ignore unsupported vibration API
+  }
+
   try {
     const AudioCtx =
       window.AudioContext ||
@@ -243,31 +255,48 @@ export function playGentleReminderChime(): void {
     }
 
     const now = ctx.currentTime;
-    const notes = [
-      { freq: 523.25, start: 0, dur: 0.9, gain: 0.085 }, // C5
-      { freq: 659.25, start: 0.22, dur: 1.05, gain: 0.075 }, // E5
-      { freq: 783.99, start: 0.46, dur: 1.35, gain: 0.065 }, // G5
-    ];
+    const notes =
+      variant === 'missed'
+        ? [
+            // First rising catch-up motif (E5 -> G5 -> B5)
+            { freq: 659.25, start: 0, dur: 0.42, gain: 0.16, type: 'triangle' as OscillatorType },
+            { freq: 783.99, start: 0.18, dur: 0.46, gain: 0.16, type: 'triangle' as OscillatorType },
+            { freq: 987.77, start: 0.36, dur: 0.72, gain: 0.15, type: 'sine' as OscillatorType },
+            // Second echoing motif (A5 -> C6)
+            { freq: 880.0, start: 0.95, dur: 0.48, gain: 0.17, type: 'triangle' as OscillatorType },
+            { freq: 1046.5, start: 1.15, dur: 0.95, gain: 0.16, type: 'sine' as OscillatorType },
+          ]
+        : [
+            // First warm harmonic phrase (C5 -> E5 -> G5 -> C6)
+            { freq: 523.25, start: 0, dur: 0.72, gain: 0.16, type: 'triangle' as OscillatorType },
+            { freq: 659.25, start: 0.16, dur: 0.78, gain: 0.15, type: 'sine' as OscillatorType },
+            { freq: 783.99, start: 0.32, dur: 0.92, gain: 0.15, type: 'sine' as OscillatorType },
+            { freq: 1046.5, start: 0.5, dur: 1.05, gain: 0.13, type: 'sine' as OscillatorType },
+            // Soft resonant repeat so the user hears it even across the room
+            { freq: 659.25, start: 1.2, dur: 0.65, gain: 0.13, type: 'sine' as OscillatorType },
+            { freq: 783.99, start: 1.38, dur: 0.85, gain: 0.14, type: 'sine' as OscillatorType },
+            { freq: 1046.5, start: 1.56, dur: 1.2, gain: 0.14, type: 'triangle' as OscillatorType },
+          ];
 
     for (const n of notes) {
       const osc = ctx.createOscillator();
       const gainNode = ctx.createGain();
-      osc.type = 'sine';
+      osc.type = n.type;
       osc.frequency.setValueAtTime(n.freq, now + n.start);
 
       gainNode.gain.setValueAtTime(0.0001, now + n.start);
-      gainNode.gain.exponentialRampToValueAtTime(n.gain, now + n.start + 0.045);
+      gainNode.gain.exponentialRampToValueAtTime(n.gain, now + n.start + 0.035);
       gainNode.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
 
       osc.connect(gainNode);
       gainNode.connect(ctx.destination);
       osc.start(now + n.start);
-      osc.stop(now + n.start + n.dur + 0.05);
+      osc.stop(now + n.start + n.dur + 0.06);
     }
 
     window.setTimeout(() => {
       void ctx.close().catch(() => undefined);
-    }, 2400);
+    }, 3200);
   } catch {
     // Gracefully ignore autoplay/audio restrictions
   }

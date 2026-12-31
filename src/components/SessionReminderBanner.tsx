@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Bell,
   BellOff,
   BellRing,
+  CheckCircle2,
   Clock,
   Play,
   SlidersHorizontal,
@@ -10,19 +12,22 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { ActiveReminderAlert } from '../hooks/useSessionReminders';
+import type { ActiveReminderAlert, MissedSummary } from '../hooks/useSessionReminders';
 import {
   formatCountdownLocalized,
   formatTime12hLocalized,
+  translatePlanOrScopeTitle,
   translateSessionTitle,
   useI18n,
 } from '../i18n';
 import type { UpcomingReminder } from '../utils/sessionSchedule';
+import { getNotificationPermissionSafe, isNotificationApiSupported } from '../utils/notifications';
 
 interface SessionReminderBannerProps {
   alert: ActiveReminderAlert | null;
-  onStartSession: (sessionKey: string) => void;
+  onStartSession: (sessionKey: string, dayNumber?: number) => void;
   onSnooze: (minutes: number) => void;
+  onReplaySound: () => void;
   onDismiss: () => void;
 }
 
@@ -30,66 +35,151 @@ export function SessionReminderBanner({
   alert,
   onStartSession,
   onSnooze,
+  onReplaySound,
   onDismiss,
 }: SessionReminderBannerProps) {
   const { t, lang } = useI18n();
   if (!alert) return null;
 
+  const isMissed = alert.kind === 'missed';
   const localizedTitle = translateSessionTitle(lang, alert.key, alert.title);
+  const localizedPlan = alert.planTitle
+    ? translatePlanOrScopeTitle(lang, alert.planTitle)
+    : '';
 
   return (
     <div
       role="alert"
       aria-live="assertive"
-      className="fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100vw-20px)] max-w-md animate-reminder-in"
+      className={`fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100vw-20px)] max-w-md rounded-2xl ${
+        isMissed ? 'animate-reminder-missed' : 'animate-reminder-in'
+      }`}
     >
-      <div className="rounded-2xl bg-gradient-to-l from-[#fffdf8] via-[#f7f4ec] to-[#fffdf8] border border-[#a88c62]/55 border-t-[3px] border-t-[#5b6b54] p-3.5 sm:p-4 text-[#30332b]">
+      <div
+        className={`rounded-2xl p-3.5 sm:p-4 border-2 border-t-[4px] ${
+          isMissed
+            ? 'bg-gradient-to-l from-[#fff7f5] via-[#fdf0ec] to-[#fff7f5] border-[#c87d71] border-t-[#96362c] text-[#2e1e1b]'
+            : 'bg-gradient-to-l from-[#fffdf6] via-[#f4f1e4] to-[#fffdf6] border-[#b49663] border-t-[#4e6146] text-[#262b22]'
+        }`}
+      >
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#5b6b54] to-[#465340] text-[#e7d9ba] inline-flex items-center justify-center shrink-0 shadow-sm">
-            <BellRing className="w-5 h-5 animate-gentle-bell" />
+          <div
+            className={`w-11 h-11 rounded-xl inline-flex items-center justify-center shrink-0 shadow-md ${
+              isMissed
+                ? 'bg-gradient-to-br from-[#a33b30] to-[#7c2a21] text-[#fce7d9]'
+                : 'bg-gradient-to-br from-[#4f6147] to-[#3c4a35] text-[#f0e0bd]'
+            }`}
+          >
+            {isMissed ? (
+              <AlertTriangle className="w-5 h-5 animate-gentle-bell" />
+            ) : (
+              <BellRing className="w-5 h-5 animate-gentle-bell" />
+            )}
           </div>
 
           <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-[#7a6544]">
-                {alert.isTest ? t('reminder.preview') : t('reminder.title')} · {alert.timeLabel}
-              </p>
-              <button
-                type="button"
-                onClick={onDismiss}
-                aria-label={t('reminder.closeAria')}
-                className="w-6 h-6 rounded-md text-[#6a685b] hover:bg-[#eae6dc] inline-flex items-center justify-center cursor-pointer shrink-0"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+                <span
+                  className={`text-[11px] font-bold uppercase tracking-wide ${
+                    isMissed ? 'text-[#96362c]' : 'text-[#755e3b]'
+                  }`}
+                >
+                  {alert.isTest
+                    ? t('reminder.preview')
+                    : isMissed
+                      ? t('reminder.missedBannerTitle')
+                      : t('reminder.title')}
+                </span>
+                <span
+                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${
+                    isMissed
+                      ? 'bg-[#f4dcd8] text-[#842e25]'
+                      : 'bg-[#e7e2cf] text-[#4a5844]'
+                  }`}
+                >
+                  {t('reminder.dayShort', { day: alert.dayNumber })} · {alert.timeLabel}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={onReplaySound}
+                  title={t('reminder.replaySound')}
+                  aria-label={t('reminder.replaySound')}
+                  className={`w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
+                    isMissed
+                      ? 'text-[#842e25] hover:bg-[#f2d8d3]'
+                      : 'text-[#5b6b54] hover:bg-[#e5e0cf]'
+                  }`}
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onDismiss}
+                  aria-label={t('reminder.closeAria')}
+                  className="w-7 h-7 rounded-lg text-[#6a685b] hover:bg-black/8 inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
-            <h3 className="text-sm font-bold text-[#30332b] leading-snug truncate">
-              {t('reminder.timeFor', { title: localizedTitle })}
+
+            {localizedPlan && (
+              <p className="text-[11px] font-semibold text-[#5f5d50] truncate">
+                {t('reminder.activePlanLabel', { plan: localizedPlan })}
+              </p>
+            )}
+
+            <h3 className="text-sm sm:text-[15px] font-bold leading-snug">
+              {isMissed
+                ? t('reminder.missedHeadline', {
+                    count: Math.max(1, alert.missedSessionsCount ?? 1),
+                  })
+                : t('reminder.timeFor', { title: localizedTitle })}
             </h3>
+
             {alert.portionText && (
-              <p className="text-xs text-[#545348] line-clamp-2 leading-relaxed">
+              <p
+                className={`text-xs line-clamp-2 leading-relaxed ${
+                  isMissed ? 'text-[#5a322d]' : 'text-[#4f4e43]'
+                }`}
+              >
                 {alert.portionText}
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-[#e5e2d6]">
+        <div className="flex items-center flex-wrap gap-2 mt-3 pt-2.5 border-t border-black/10">
           <button
             type="button"
-            onClick={() => onStartSession(alert.key)}
-            className="flex-1 h-8 px-3 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-[#faf8f1] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            onClick={() => onStartSession(alert.key, alert.dayNumber)}
+            className={`flex-1 min-w-[130px] h-9 px-3 rounded-lg text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-sm ${
+              isMissed
+                ? 'bg-[#96362c] hover:bg-[#7d2b22]'
+                : 'bg-[#4e6146] hover:bg-[#3f4f38]'
+            }`}
           >
-            <Play className="w-3 h-3 fill-current" />
-            <span>{t('reminder.startSession')}</span>
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>{isMissed ? t('reminder.catchUpNow') : t('reminder.startSession')}</span>
           </button>
           <button
             type="button"
             onClick={() => onSnooze(10)}
-            className="h-8 px-3 rounded-lg bg-[#ede8db] hover:bg-[#e1dac9] border border-[#d2cdbd] text-[#5f4e35] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+            className="h-9 px-2.5 rounded-lg bg-white/85 hover:bg-white border border-black/15 text-[#4a372a] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
           >
             <Clock className="w-3 h-3" />
             <span>{t('reminder.snooze10')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSnooze(30)}
+            className="h-9 px-2.5 rounded-lg bg-white/75 hover:bg-white border border-black/12 text-[#5c5347] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+          >
+            <span>{t('reminder.snooze30')}</span>
           </button>
         </div>
       </div>
@@ -98,24 +188,30 @@ export function SessionReminderBanner({
 }
 
 interface ReminderBellControlProps {
+  activePlanTitle: string;
   activeRemindersCount: number;
   nextReminder: UpcomingReminder | null;
+  missedSummary: MissedSummary;
   soundEnabled: boolean;
   browserNotificationsEnabled: boolean;
   onToggleSound: () => void;
   onToggleBrowserNotifications: () => void;
-  onTestReminder: () => void;
+  onTestReminder: (kind?: 'scheduled' | 'missed') => void;
+  onCatchUp: (sessionKey?: string, dayNumber?: number) => void;
   onOpenSettings: () => void;
 }
 
 export function ReminderBellControl({
+  activePlanTitle,
   activeRemindersCount,
   nextReminder,
+  missedSummary,
   soundEnabled,
   browserNotificationsEnabled,
   onToggleSound,
   onToggleBrowserNotifications,
   onTestReminder,
+  onCatchUp,
   onOpenSettings,
 }: ReminderBellControlProps) {
   const { t, lang } = useI18n();
@@ -156,11 +252,11 @@ export function ReminderBellControl({
     return () => document.removeEventListener('mousedown', onOutside);
   }, [open]);
 
-  const showAlertDot = activeRemindersCount > 0 && seenSignature !== reminderSignature;
-
-  const notificationsSupported =
-    typeof window !== 'undefined' && 'Notification' in window;
-  const permissionState = notificationsSupported ? Notification.permission : 'denied';
+  const hasMissed = missedSummary.totalActionable > 0;
+  const showAlertDot = !hasMissed && activeRemindersCount > 0 && seenSignature !== reminderSignature;
+  const notificationsSupported = isNotificationApiSupported();
+  const permissionState = getNotificationPermissionSafe();
+  const localizedPlan = translatePlanOrScopeTitle(lang, activePlanTitle);
 
   return (
     <div ref={wrapRef} className="relative">
@@ -176,30 +272,107 @@ export function ReminderBellControl({
         className={`relative h-10 w-10 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer ${
           open
             ? 'bg-[#5b6b54] border-[#5b6b54] text-[#faf8f1]'
-            : 'bg-[#ece8de] border-[#d2cdbd] text-[#5b6b54] hover:bg-[#e1ddd0]'
+            : hasMissed
+              ? 'bg-[#fcf0ed] border-[#cf897e] text-[#96362c] hover:bg-[#f8dfd9]'
+              : 'bg-[#ece8de] border-[#d2cdbd] text-[#5b6b54] hover:bg-[#e1ddd0]'
         }`}
       >
-        {activeRemindersCount > 0 ? (
+        {hasMissed ? (
+          <BellRing className="w-4 h-4 animate-gentle-bell" />
+        ) : activeRemindersCount > 0 ? (
           <Bell className="w-4 h-4" />
         ) : (
           <BellOff className="w-4 h-4 opacity-65" />
         )}
+
+        {hasMissed && (
+          <span
+            aria-label={t('reminder.missedCountBadge', { count: missedSummary.totalActionable })}
+            className="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#9e3126] text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-[#fffdf8] tabular-nums animate-alert-dot"
+          >
+            {missedSummary.totalActionable > 99 ? '99+' : missedSummary.totalActionable}
+          </span>
+        )}
+
         {showAlertDot && (
           <span
             aria-hidden="true"
-            className="absolute top-1.5 end-1.5 w-2 h-2 rounded-full bg-[#a63d33] ring-1 ring-[#fffdf8] animate-alert-dot"
+            className="absolute top-1.5 end-1.5 w-2.5 h-2.5 rounded-full bg-[#a63d33] ring-2 ring-[#fffdf8] animate-alert-dot"
           />
         )}
       </button>
 
       {open && (
-        <div className="absolute end-0 top-12 z-40 w-72 max-w-[calc(100vw-24px)] rounded-xl bg-[#fffdf8] border border-[#d2cdbd] shadow-xl p-3.5 space-y-3 text-start">
-          <div className="flex items-center justify-between pb-2 border-b border-[#e5e2d6]">
-            <span className="text-xs font-bold text-[#30332b]">{t('reminder.systemTitle')}</span>
-            <span className="text-[11px] font-semibold text-[#5b6b54] tabular-nums">
-              {t('reminder.activeCount', { count: activeRemindersCount })}
-            </span>
+        <div className="absolute end-0 top-12 z-40 w-80 max-w-[calc(100vw-24px)] rounded-xl bg-[#fffdf8] border border-[#d2cdbd] shadow-2xl p-3.5 space-y-3 text-start">
+          <div className="space-y-0.5 pb-2 border-b border-[#e5e2d6]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#30332b]">{t('reminder.systemTitle')}</span>
+              <span className="text-[11px] font-semibold text-[#5b6b54] tabular-nums">
+                {t('reminder.activeCount', { count: activeRemindersCount })}
+              </span>
+            </div>
+            {localizedPlan && (
+              <p className="text-[11px] text-[#6b685a] truncate">
+                {t('reminder.activePlanLabel', { plan: localizedPlan })}
+              </p>
+            )}
           </div>
+
+          {/* Catch-Up / Missed Section */}
+          {hasMissed ? (
+            <div className="rounded-lg bg-[#fdf1ee] border border-[#dcaba2] p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#96362c]">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('reminder.missedSectionTitle')}</span>
+                </span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#96362c] text-white tabular-nums">
+                  {t('reminder.missedCountBadge', { count: missedSummary.totalActionable })}
+                </span>
+              </div>
+
+              <div className="space-y-1 text-[11px] text-[#5e2f29] leading-relaxed">
+                {missedSummary.missedDaysCount > 0 && missedSummary.firstMissedDay !== null && (
+                  <p>
+                    {t('reminder.missedDaysDetail', {
+                      days: missedSummary.missedDaysCount,
+                      day: missedSummary.firstMissedDay,
+                    })}
+                  </p>
+                )}
+                {missedSummary.overdueTodaySessions.slice(0, 2).map((item) => (
+                  <p key={item.key} className="truncate">
+                    •{' '}
+                    {t('reminder.overdueTodayDetail', {
+                      title: item.title,
+                      time: item.timeLabel,
+                    })}
+                  </p>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  const firstOverdue = missedSummary.overdueTodaySessions[0];
+                  onCatchUp(
+                    firstOverdue?.key,
+                    missedSummary.firstMissedDay ?? firstOverdue?.day
+                  );
+                }}
+                className="w-full h-8 rounded-lg bg-[#96362c] hover:bg-[#7d2b22] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Play className="w-3 h-3 fill-current" />
+                <span>{t('reminder.catchUpNow')}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-lg bg-[#eef3ea] border border-[#cad5c4] px-2.5 py-2 flex items-center gap-2 text-[11px] font-semibold text-[#42543b]">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('reminder.allCaughtUp')}</span>
+            </div>
+          )}
 
           {nextReminder ? (
             <div className="rounded-lg bg-[#f5f3ec] border border-[#e0ddd1] p-2.5 space-y-0.5">
@@ -279,7 +452,7 @@ export function ReminderBellControl({
               type="button"
               onClick={() => {
                 setOpen(false);
-                onTestReminder();
+                onTestReminder('scheduled');
               }}
               className="h-9 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
             >
@@ -290,14 +463,25 @@ export function ReminderBellControl({
               type="button"
               onClick={() => {
                 setOpen(false);
-                onOpenSettings();
+                onTestReminder('missed');
               }}
-              className="h-9 rounded-lg bg-[#ece8de] hover:bg-[#e1ddd0] text-[#383b31] text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+              className="h-9 rounded-lg bg-[#96362c] hover:bg-[#7d2b22] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
             >
-              <SlidersHorizontal className="w-3 h-3" />
-              <span>{t('reminder.appointmentsBtn')}</span>
+              <AlertTriangle className="w-3 h-3" />
+              <span>{t('reminder.testMissedBtn')}</span>
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onOpenSettings();
+            }}
+            className="w-full h-8 rounded-lg bg-[#ece8de] hover:bg-[#e1ddd0] text-[#383b31] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3 h-3" />
+            <span>{t('reminder.appointmentsBtn')}</span>
+          </button>
         </div>
       )}
     </div>

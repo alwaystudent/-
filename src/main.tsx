@@ -7,13 +7,26 @@ import './index.css';
 
 // Defer offline service worker registration until after initial render settles
 const scheduleSW = () => {
+  if (
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    window.isSecureContext === false
+  ) {
+    return;
+  }
   window.setTimeout(() => {
     try {
-      registerSW({ immediate: true });
+      registerSW({
+        immediate: true,
+        onRegisterError() {
+          // Ignore registration errors on older Android WebView / Chrome builds
+        },
+      });
     } catch {
       // Older browsers without full service worker support continue normally
     }
-  }, 1500);
+  }, 2500);
 };
 
 if (document.readyState === 'complete') {
@@ -22,10 +35,13 @@ if (document.readyState === 'complete') {
   window.addEventListener('load', scheduleSW, { once: true });
 }
 
-createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary>
-    <I18nProvider>
-      <App />
-    </I18nProvider>
-  </ErrorBoundary>
-);
+const rootEl = document.getElementById('root');
+if (rootEl) {
+  createRoot(rootEl).render(
+    <ErrorBoundary>
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    </ErrorBoundary>
+  );
+}

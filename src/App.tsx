@@ -18,6 +18,11 @@ import { translatePlanOrScopeTitle, translateUndoLabel, useI18n } from './i18n';
 import { usePlanState } from './hooks/usePlanState';
 import { useSessionReminders } from './hooks/useSessionReminders';
 import { useWakeLock } from './hooks/useWakeLock';
+import {
+  getNotificationPermissionSafe,
+  isNotificationApiSupported,
+  requestNotificationPermissionSafe,
+} from './utils/notifications';
 import { MUTASHABIHAT_DATA, PLAN_DAYS } from './data/planData';
 import { buildCustomPlanDays, resolveScopeSummary } from './data/quranIndex';
 import { ActiveTab, DayPlan, SavedPlan } from './types/plan';
@@ -322,40 +327,51 @@ export default function App() {
   const currentDayPlan =
     effectivePlanDays.find((d) => d.day === selectedDay) ?? effectivePlanDays[0];
 
+  const activePlanTitle =
+    state.settings.customPlanTitle.trim() || stats.scopeLabel;
+
   const {
     activeReminder,
     nextReminder,
     activeRemindersCount,
+    missedSummary,
     dismissReminder,
     snoozeReminder,
+    replayAlertSound,
     triggerTestReminder,
-  } = useSessionReminders(
-    state.settings,
+  } = useSessionReminders({
+    activePlanId,
+    activePlanTitle,
+    startDate: state.startDate,
+    planDays: effectivePlanDays,
+    daysProgress: state.days,
+    activeSessionKeys,
+    settings: state.settings,
     currentDayPlan,
-    state.days[currentDayPlan?.day ?? 1]?.completed
-  );
+  });
 
   const handleToggleBrowserNotifications = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
+    if (!isNotificationApiSupported()) {
       showToast(t('reminder.notifUnsupported'));
       return;
     }
-    if (state.settings.browserNotificationsEnabled && Notification.permission === 'granted') {
+    const perm = getNotificationPermissionSafe();
+    if (state.settings.browserNotificationsEnabled && perm === 'granted') {
       updateReminderSettings({ browserNotificationsEnabled: false });
       showToast(t('reminder.notifDisabled'));
       return;
     }
-    if (Notification.permission === 'granted') {
+    if (perm === 'granted') {
       updateReminderSettings({ browserNotificationsEnabled: true });
       showToast(t('reminder.notifEnabled'));
       return;
     }
-    if (Notification.permission === 'denied') {
+    if (perm === 'denied') {
       showToast(t('reminder.notifDenied'));
       return;
     }
     try {
-      const result = await Notification.requestPermission();
+      const result = await requestNotificationPermissionSafe();
       if (result === 'granted') {
         updateReminderSettings({ browserNotificationsEnabled: true });
         showToast(t('reminder.notifGranted'));
@@ -368,17 +384,21 @@ export default function App() {
     }
   };
 
-  const handleStartFromReminder = (sessionKey: string) => {
+  const handleStartFromReminder = (sessionKey: string, dayNumber?: number) => {
     dismissReminder();
-    navigateTo('today');
+    if (typeof dayNumber === 'number' && dayNumber >= 1) {
+      navigateTo('today', { day: dayNumber });
+    } else {
+      navigateTo('today');
+    }
     setHighlightedSessionKey(sessionKey);
     window.setTimeout(() => {
       const el = document.getElementById(`session-card-${sessionKey}`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 120);
+    }, 180);
     window.setTimeout(() => {
       setHighlightedSessionKey((curr) => (curr === sessionKey ? null : curr));
-    }, 4500);
+    }, 5000);
   };
 
   const handleJumpToDay = (day: number) => {
@@ -532,8 +552,10 @@ export default function App() {
               </button>
             )}
             <ReminderBellControl
+              activePlanTitle={activePlanTitle}
               activeRemindersCount={activeRemindersCount}
               nextReminder={nextReminder}
+              missedSummary={missedSummary}
               soundEnabled={state.settings.reminderSoundEnabled !== false}
               browserNotificationsEnabled={Boolean(state.settings.browserNotificationsEnabled)}
               onToggleSound={() =>
@@ -542,7 +564,14 @@ export default function App() {
                 })
               }
               onToggleBrowserNotifications={handleToggleBrowserNotifications}
-              onTestReminder={triggerTestReminder}
+              onTestReminder={(kind) => triggerTestReminder(kind)}
+              onCatchUp={(sessionKey, dayNumber) => {
+                if (sessionKey) {
+                  handleStartFromReminder(sessionKey, dayNumber);
+                } else {
+                  navigateTo('today', dayNumber ? { day: dayNumber } : undefined);
+                }
+              }}
               onOpenSettings={() => handleNavClick('settings')}
             />
             <FontSizeControl />
@@ -896,6 +925,7 @@ export default function App() {
           snoozeReminder(mins);
           showToast(t('reminder.snoozedToast', { mins }));
         }}
+        onReplaySound={replayAlertSound}
         onDismiss={dismissReminder}
       />
 

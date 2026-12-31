@@ -22,9 +22,15 @@ export function usePWAInstall() {
   const [installRequestedFromUrl, setInstallRequestedFromUrl] = useState(false);
 
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    let isStandalone = false;
+    try {
+      isStandalone =
+        (typeof window.matchMedia === 'function' &&
+          window.matchMedia('(display-mode: standalone)').matches) ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    } catch {
+      isStandalone = false;
+    }
     setIsInstalled(isStandalone);
 
     const ua = window.navigator.userAgent.toLowerCase();

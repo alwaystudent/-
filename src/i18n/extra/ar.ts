@@ -665,6 +665,19 @@ export const extraAr = {
   'common.ayah': 'آية',
   'common.review': 'مراجعة',
   'mushaf.stop': 'إيقاف',
+  'reminder.missedBannerTitle': 'تنبيه تدارك الفائت',
+  'reminder.missedHeadline': 'لديك {count} ورد فائت يحتاج للتدارك',
+  'reminder.missedDaysDetail': '{days} أيام متأخرة في الخطة · ابدأ من اليوم {day}',
+  'reminder.overdueTodayDetail': 'فات موعد «{title}» اليوم ({time}) ولم يُنجز بعد',
+  'reminder.catchUpNow': 'تدارك الآن',
+  'reminder.snooze30': 'غفوة 30 د',
+  'reminder.missedSectionTitle': 'أوراد فائتة للتدارك',
+  'reminder.missedCountBadge': '{count} فائت',
+  'reminder.replaySound': 'إعادة صوت التنبيه',
+  'reminder.activePlanLabel': 'الخطة: {plan}',
+  'reminder.allCaughtUp': 'أحسنت! لا توجد أوراد فائتة في خطتك.',
+  'reminder.dayShort': 'اليوم {day}',
+  'reminder.testMissedBtn': 'تجربة الفائت',
 } as const;
 
 export type ExtraTranslationKey = keyof typeof extraAr;

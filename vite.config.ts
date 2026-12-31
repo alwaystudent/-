@@ -7,12 +7,17 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    build: {
+      target: ['es2018', 'chrome64', 'safari12'],
+      cssTarget: 'chrome61',
+      chunkSizeWarningLimit: 1200,
+    },
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'logo.png', 'apple-touch-icon.png'],
+        includeAssets: [],
         manifest: {
           id: '/',
           name: 'خطة تثبيت وإتقان القرآن الكريم',
@@ -24,7 +29,6 @@ export default defineConfig(() => {
           theme_color: '#586752',
           background_color: '#f5f3ee',
           display: 'standalone',
-          orientation: 'any',
           start_url: '/',
           scope: '/',
           icons: [
@@ -49,18 +53,86 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-          // Precache only the core shell so first load stays light on Vercel and older devices
-          globPatterns: ['index.html', '**/*.css', 'icon.svg', 'pwa-192x192.png', 'pwa-512x512.png', 'apple-touch-icon.png', 'logo.png'],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//],
+          // Precache core shell once (manifest icons are added automatically by vite-plugin-pwa)
+          globPatterns: [
+            'index.html',
+            'assets/index-*.js',
+            'assets/*.css',
+            'icon.svg',
+            'apple-touch-icon.png',
+          ],
+          globIgnores: [
+            '**/node_modules/**/*',
+            'sw.js',
+            'workbox-*.js',
+            '**/html2canvas*.js',
+            '**/jspdf*.js',
+            '**/purify*.js',
+            '**/index.es*.js',
+          ],
           runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/www\.mp3quran\.net\/api\/v3\/tafsir.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'tafsir-catalog-cache',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  purgeOnQuotaError: true,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/api\//i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /\/assets\/.*\.js$/i,
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'app-chunks-cache',
                 expiration: {
-                  maxEntries: 40,
+                  maxEntries: 35,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
+                  purgeOnQuotaError: true,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/api\.alquran\.cloud\/v1\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'quran-text-cache',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                  purgeOnQuotaError: true,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/(files\.quran\.app|quran\.ksu\.edu\.sa)\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'mushaf-pages-cache',
+                expiration: {
+                  maxEntries: 35,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  purgeOnQuotaError: true,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -73,8 +145,9 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'google-fonts-cache',
                 expiration: {
-                  maxEntries: 10,
+                  maxEntries: 15,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
+                  purgeOnQuotaError: true,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -87,8 +160,9 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'gstatic-fonts-cache',
                 expiration: {
-                  maxEntries: 10,
+                  maxEntries: 15,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
+                  purgeOnQuotaError: true,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
