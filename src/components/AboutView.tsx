@@ -16,6 +16,7 @@ import { ActiveTab } from '../types/plan';
 import { InstallAppButton } from './InstallAppButton';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ShareAppButton } from './ShareAppButton';
+import { RatingFeedbackSection } from './RatingFeedbackSection';
 
 interface AboutViewProps {
   totalPlans: number;
@@ -205,6 +206,9 @@ export function AboutView({
           </button>
         </section>
       </div>
+
+      {/* Zero-Database App Rating & Feedback */}
+      <RatingFeedbackSection />
     </div>
   );
 }

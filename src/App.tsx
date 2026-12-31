@@ -34,6 +34,9 @@ const AboutView = lazy(() =>
 const ControlPanelView = lazy(() =>
   import('./components/ControlPanelView').then((m) => ({ default: m.ControlPanelView }))
 );
+const FeedbackModal = lazy(() =>
+  import('./components/FeedbackModal').then((m) => ({ default: m.FeedbackModal }))
+);
 const MushafView = lazy(() =>
   import('./components/MushafView').then((m) => ({ default: m.MushafView }))
 );
@@ -154,6 +157,7 @@ export default function App() {
   const [selectedDay, setSelectedDay] = useState<number>(() => stats.firstIncompleteDay);
   const [sharePlanId, setSharePlanId] = useState<string | null>(null);
   const [createPlanModalOpen, setCreatePlanModalOpen] = useState(false);
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [highlightedSessionKey, setHighlightedSessionKey] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openCreatorOnSettings, setOpenCreatorOnSettings] = useState(false);
@@ -450,6 +454,9 @@ export default function App() {
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onSelectTab={handleNavClick}
+        onOpenFeedback={() => {
+          setFeedbackModalOpen(true);
+        }}
         ownerName={state.settings.ownerName}
         planPercent={stats.planPercent}
         completedDays={stats.completedDays}
@@ -786,6 +793,8 @@ export default function App() {
         <MobileBottomNav
           activeTab={activeTab}
           onSelectTab={handleNavClick}
+          onOpenFeedback={() => setFeedbackModalOpen(true)}
+          feedbackOpen={feedbackModalOpen}
         />
       )}
 
@@ -905,6 +914,15 @@ export default function App() {
               setActiveTab('today');
               showToast(t('toast.planCreated', { title: payload.customPlanTitle }));
             }}
+          />
+        </Suspense>
+      )}
+
+      {feedbackModalOpen && (
+        <Suspense fallback={null}>
+          <FeedbackModal
+            open={feedbackModalOpen}
+            onClose={() => setFeedbackModalOpen(false)}
           />
         </Suspense>
       )}
