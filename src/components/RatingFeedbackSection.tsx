@@ -141,25 +141,48 @@ interface SubmitApiResult {
   code?: string;
 }
 
-async function fetchFeedbackChallenge(): Promise<{ token: string; question: string } | null> {
-  try {
-    const response = await fetch('/api/feedback/challenge', {
-      method: 'GET',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: {
-        'X-Requested-With': 'fetch-feedback',
-      },
-    });
-    if (!response.ok) return null;
-    const data = (await response.json()) as { ok?: boolean; token?: string; question?: string };
-    if (!data.ok || typeof data.token !== 'string' || typeof data.question !== 'string') {
+async function fetchFeedbackChallenge(
+  retries = 1
+): Promise<{ token: string; question: string } | null> {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await fetch('/api/feedback/challenge', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {
+          'X-Requested-With': 'fetch-feedback',
+        },
+      });
+      if (!response.ok) {
+        if (attempt < retries) {
+          await new Promise((r) => window.setTimeout(r, 800));
+          continue;
+        }
+        return null;
+      }
+      const data = (await response.json()) as {
+        ok?: boolean;
+        token?: string;
+        question?: string;
+      };
+      if (!data.ok || typeof data.token !== 'string' || typeof data.question !== 'string') {
+        if (attempt < retries) {
+          await new Promise((r) => window.setTimeout(r, 800));
+          continue;
+        }
+        return null;
+      }
+      return { token: data.token, question: data.question };
+    } catch {
+      if (attempt < retries) {
+        await new Promise((r) => window.setTimeout(r, 800));
+        continue;
+      }
       return null;
     }
-    return { token: data.token, question: data.question };
-  } catch {
-    return null;
   }
+  return null;
 }
 
 async function postFeedbackToServer(payload: {
@@ -380,6 +403,13 @@ export function RatingFeedbackSection({
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       persistOutcome('local');
       setNotice({ type: 'warn', text: t('feedback.offlineSavedLocal') });
+      return;
+    }
+
+    if (!challenge.token && challenge.failed) {
+      persistOutcome('local');
+      setNotice({ type: 'warn', text: t('feedback.mailNotConfigured') });
+      void loadChallenge();
       return;
     }
 
@@ -703,9 +733,13 @@ export function RatingFeedbackSection({
                   {t('feedback.captchaLoading')}
                 </span>
               ) : challenge.failed || !challenge.token ? (
-                <span className="text-xs text-[#8d2a2a] px-2 py-2">
+                <button
+                  type="button"
+                  onClick={() => void loadChallenge()}
+                  className="text-xs font-semibold text-[#8d2a2a] underline underline-offset-2 px-2 py-2 cursor-pointer hover:text-[#6f1f1f]"
+                >
                   {t('feedback.captchaLoadFailed')}
-                </span>
+                </button>
               ) : (
                 <span className="inline-flex items-center px-3 h-10 rounded-lg bg-[#fffdf8] border border-[#d2cbb6] text-sm font-bold text-[#2c3828] tabular-nums">
                   {t('feedback.captchaQuestion', { q: challenge.question })}

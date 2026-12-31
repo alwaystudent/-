@@ -409,8 +409,21 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
 const VERSION_REGEX = /^[0-9a-zA-Z.\-]{1,24}$/;
 const URL_REGEX = /(?:https?:\/\/|www\.)\S+/gi;
 
-const FEEDBACK_SIGNING_SECRET =
-  process.env.FEEDBACK_SIGNING_SECRET || crypto.randomBytes(32).toString('hex');
+const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
+
+function getFeedbackSigningSecret(): string {
+  const explicit = (process.env.FEEDBACK_SIGNING_SECRET || '').trim();
+  if (explicit) return explicit;
+  const smtpPass = (process.env.SMTP_PASS || '').trim();
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  if (smtpPass || resendKey) {
+    return crypto
+      .createHmac('sha256', smtpPass || resendKey)
+      .update('quran-mastery-feedback-challenge-v1')
+      .digest('hex');
+  }
+  return EPHEMERAL_FALLBACK_SECRET;
+}
 
 const MAX_FEEDBACK_BODY_BYTES = 16 * 1024;
 const MAX_URLS_IN_MESSAGE = 2;
@@ -436,8 +449,18 @@ const usedChallengeNonces = new Map<string, number>();
 const recentFingerprints = new Map<string, number>();
 let globalSentTimestamps: number[] = [];
 
+function normalizeHost(host: string): string {
+  return host
+    .trim()
+    .toLowerCase()
+    .replace(/:(443|80)$/, '');
+}
+
 function getClientIp(req: express.Request): string {
-  const raw = (req.ip || req.socket.remoteAddress || 'unknown').trim();
+  const vercelIp = (req.headers['x-vercel-forwarded-for'] || '').toString().split(',')[0]?.trim();
+  const forwardedIp = (req.headers['x-forwarded-for'] || '').toString().split(',')[0]?.trim();
+  const realIp = (req.headers['x-real-ip'] || '').toString().trim();
+  const raw = (vercelIp || forwardedIp || realIp || req.ip || req.socket.remoteAddress || 'unknown').trim();
   return raw.replace(/^::ffff:/, '').slice(0, 64) || 'unknown';
 }
 
@@ -447,7 +470,7 @@ function hashShort(value: string): string {
 
 function signChallengePayload(payloadB64: string): string {
   return crypto
-    .createHmac('sha256', FEEDBACK_SIGNING_SECRET)
+    .createHmac('sha256', getFeedbackSigningSecret())
     .update(payloadB64)
     .digest('base64url');
 }
@@ -555,13 +578,16 @@ function markFeedbackFingerprint(fingerprint: string): void {
 }
 
 function isAllowedSameOrigin(req: express.Request): boolean {
-  const forwardedHost = (req.headers['x-forwarded-host'] || '').toString().split(',')[0].trim();
-  const hostHeader = (forwardedHost || req.headers.host || '').toString().trim().toLowerCase();
-  if (!hostHeader) return false;
+  const allowedHosts = new Set<string>();
+  const forwardedHost = (req.headers['x-forwarded-host'] || '').toString().split(',')[0]?.trim();
+  const hostHeader = (req.headers.host || '').toString().trim();
+  if (forwardedHost) allowedHosts.add(normalizeHost(forwardedHost));
+  if (hostHeader) allowedHosts.add(normalizeHost(hostHeader));
+  if (allowedHosts.size === 0) return false;
 
   const extractHostname = (rawUrl: string): string | null => {
     try {
-      return new URL(rawUrl).host.toLowerCase();
+      return normalizeHost(new URL(rawUrl).host);
     } catch {
       return null;
     }
@@ -570,16 +596,24 @@ function isAllowedSameOrigin(req: express.Request): boolean {
   const origin = (req.headers.origin || '').toString().trim();
   if (origin) {
     const originHost = extractHostname(origin);
-    return Boolean(originHost && originHost === hostHeader);
+    return Boolean(originHost && allowedHosts.has(originHost));
   }
 
   const referer = (req.headers.referer || '').toString().trim();
   if (referer) {
     const refererHost = extractHostname(referer);
-    return Boolean(refererHost && refererHost === hostHeader);
+    return Boolean(refererHost && allowedHosts.has(refererHost));
   }
 
-  // Disallow header-less cross-client script requests in production
+  const secFetchSite = (req.headers['sec-fetch-site'] || '').toString().trim().toLowerCase();
+  if (secFetchSite === 'cross-site') return false;
+  if (secFetchSite === 'same-origin') return true;
+
+  // Same-origin GET requests often omit Origin/Referer in browsers and PWAs
+  if (req.method.toUpperCase() === 'GET') {
+    return true;
+  }
+
   return !IS_PROD;
 }
 

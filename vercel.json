@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/feedback/challenge",
+      "destination": "/api/feedback?action=challenge"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
