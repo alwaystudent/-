@@ -1,4 +1,11 @@
 import { DayPlan } from '../types/plan';
+import {
+  getAyahPrefixWeights,
+  getPageForGlobalAyah,
+  getPageStartAyahIndices,
+  JUZ_START_AYAH_INDEX,
+  TOTAL_QURAN_AYAHS,
+} from './quranAyahMetrics';
 
 export interface FullSurahMeta {
   number: number;
@@ -207,35 +214,317 @@ export function getSurahsOnPageRange(startPage: number, endPage: number): FullSu
   });
 }
 
+export interface GlobalAyahRef {
+  globalIdx: number;
+  surahNumber: number;
+  surahName: string;
+  ayah: number;
+  totalSurahAyahs: number;
+  page: number;
+}
+
+const SURAH_START_GLOBAL: number[] = (() => {
+  const starts: number[] = [];
+  let acc = 0;
+  for (const s of ALL_SURAHS) {
+    starts.push(acc);
+    acc += s.ayahs;
+  }
+  return starts;
+})();
+
+export function toGlobalAyahIndex(surahNumber: number, ayahNumber: number): number {
+  const idx = Math.max(0, Math.min(ALL_SURAHS.length - 1, surahNumber - 1));
+  const surah = ALL_SURAHS[idx];
+  const safeAyah = Math.max(1, Math.min(surah.ayahs, Math.round(ayahNumber) || 1));
+  return SURAH_START_GLOBAL[idx] + safeAyah - 1;
+}
+
+export function fromGlobalAyahIndex(globalIdx: number): GlobalAyahRef {
+  const clamped = Math.max(0, Math.min(TOTAL_QURAN_AYAHS - 1, Math.round(globalIdx)));
+  let lo = 0;
+  let hi = ALL_SURAHS.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const start = SURAH_START_GLOBAL[mid];
+    const end = start + ALL_SURAHS[mid].ayahs;
+    if (clamped >= start && clamped < end) {
+      const s = ALL_SURAHS[mid];
+      return {
+        globalIdx: clamped,
+        surahNumber: s.number,
+        surahName: s.name,
+        ayah: clamped - start + 1,
+        totalSurahAyahs: s.ayahs,
+        page: getPageForGlobalAyah(clamped),
+      };
+    }
+    if (clamped < start) hi = mid - 1;
+    else lo = mid + 1;
+  }
+  const last = ALL_SURAHS[ALL_SURAHS.length - 1];
+  return {
+    globalIdx: TOTAL_QURAN_AYAHS - 1,
+    surahNumber: last.number,
+    surahName: last.name,
+    ayah: last.ayahs,
+    totalSurahAyahs: last.ayahs,
+    page: 604,
+  };
+}
+
+function formatAyahSpan(fromAyah: number, toAyah: number): string {
+  return fromAyah === toAyah ? `${fromAyah}` : `${fromAyah} - ${toAyah}`;
+}
+
+/**
+ * Formats an exact contiguous ayah range [startIdx..endIdx] (inclusive) strictly on
+ * complete ayah boundaries. Output is 100% compatible with parsePortionSegments()
+ * and translateQuranRefText().
+ */
+export function formatGlobalAyahRange(startIdx: number, endIdx: number): string {
+  const lo = Math.max(0, Math.min(TOTAL_QURAN_AYAHS - 1, startIdx));
+  const hi = Math.max(lo, Math.min(TOTAL_QURAN_AYAHS - 1, endIdx));
+  const first = fromGlobalAyahIndex(lo);
+  const last = fromGlobalAyahIndex(hi);
+
+  if (first.surahNumber === last.surahNumber) {
+    return `${first.surahName} (${formatAyahSpan(first.ayah, last.ayah)})`;
+  }
+
+  const surahCount = last.surahNumber - first.surahNumber + 1;
+  if (surahCount <= 4) {
+    const parts: string[] = [];
+    for (let sNum = first.surahNumber; sNum <= last.surahNumber; sNum++) {
+      const s = ALL_SURAHS[sNum - 1];
+      const aFrom = sNum === first.surahNumber ? first.ayah : 1;
+      const aTo = sNum === last.surahNumber ? last.ayah : s.ayahs;
+      parts.push(`${s.name} (${formatAyahSpan(aFrom, aTo)})`);
+    }
+    return parts.join(' + ');
+  }
+
+  return `${first.surahName} (${first.ayah}) ← ${last.surahName} (${last.ayah})`;
+}
+
+export function getSurahNamesInGlobalRange(startIdx: number, endIdx: number): string[] {
+  const lo = Math.max(0, Math.min(TOTAL_QURAN_AYAHS - 1, startIdx));
+  const hi = Math.max(lo, Math.min(TOTAL_QURAN_AYAHS - 1, endIdx));
+  const first = fromGlobalAyahIndex(lo);
+  const last = fromGlobalAyahIndex(hi);
+  const names: string[] = [];
+  for (let sNum = first.surahNumber; sNum <= last.surahNumber; sNum++) {
+    names.push(ALL_SURAHS[sNum - 1].name);
+  }
+  return names;
+}
+
+/**
+ * Splits a contiguous global ayah index sequence (may wrap/concatenate ranges) into
+ * `bucketCount` balanced contiguous slices strictly on complete ayah boundaries,
+ * minimizing weight deviation by exact Quranic letter count.
+ */
+function splitBalancedIndices(indices: number[], bucketCount: number): Array<[number, number]> {
+  const n = indices.length;
+  if (n === 0 || bucketCount <= 0) return [];
+  const k = Math.min(bucketCount, n);
+  if (k === 1) return [[0, n - 1]];
+
+  const ayahPref = getAyahPrefixWeights();
+  const pref = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    const g = indices[i];
+    pref[i + 1] = pref[i] + (ayahPref[g + 1] - ayahPref[g]);
+  }
+  const total = pref[n];
+
+  // Initial proportional cut selection
+  const cuts = new Int32Array(k + 1);
+  cuts[0] = 0;
+  cuts[k] = n;
+  for (let b = 1; b < k; b++) {
+    const target = (total * b) / k;
+    const minCut = cuts[b - 1] + 1;
+    const maxCut = n - (k - b);
+    let bestCut = minCut;
+    let bestDiff = Math.abs(pref[minCut] - target);
+    for (let i = minCut + 1; i <= maxCut; i++) {
+      const diff = Math.abs(pref[i] - target);
+      if (diff < bestDiff) {
+        bestCut = i;
+        bestDiff = diff;
+      } else if (pref[i] > target && diff > bestDiff) {
+        break;
+      }
+    }
+    cuts[b] = bestCut;
+  }
+
+  // Local refinement pass to smooth adjacent bucket weight differences
+  const ideal = total / k;
+  for (let iter = 0; iter < 5; iter++) {
+    let changed = false;
+    for (let b = 1; b < k; b++) {
+      const leftStart = cuts[b - 1];
+      const rightEnd = cuts[b + 1];
+      const cur = cuts[b];
+      const curCost =
+        Math.abs(pref[cur] - pref[leftStart] - ideal) +
+        Math.abs(pref[rightEnd] - pref[cur] - ideal);
+
+      let best = cur;
+      let bestCost = curCost;
+
+      if (cur - 1 > leftStart) {
+        const c = cur - 1;
+        const cost =
+          Math.abs(pref[c] - pref[leftStart] - ideal) +
+          Math.abs(pref[rightEnd] - pref[c] - ideal);
+        if (cost < bestCost - 1e-6) {
+          best = c;
+          bestCost = cost;
+        }
+      }
+      if (cur + 1 < rightEnd) {
+        const c = cur + 1;
+        const cost =
+          Math.abs(pref[c] - pref[leftStart] - ideal) +
+          Math.abs(pref[rightEnd] - pref[c] - ideal);
+        if (cost < bestCost - 1e-6) {
+          best = c;
+          bestCost = cost;
+        }
+      }
+      if (best !== cur) {
+        cuts[b] = best;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  const slices: Array<[number, number]> = [];
+  for (let b = 0; b < k; b++) {
+    slices.push([cuts[b], cuts[b + 1] - 1]);
+  }
+  return slices;
+}
+
+function buildContiguousRange(lo: number, hi: number): number[] {
+  const safeLo = Math.max(0, Math.min(TOTAL_QURAN_AYAHS - 1, lo));
+  const safeHi = Math.max(safeLo, Math.min(TOTAL_QURAN_AYAHS - 1, hi));
+  const out = new Array<number>(safeHi - safeLo + 1);
+  for (let i = safeLo; i <= safeHi; i++) out[i - safeLo] = i;
+  return out;
+}
+
+function formatSliceIndices(indices: number[], sliceStart: number, sliceEnd: number): {
+  text: string;
+  surahNames: string[];
+  startPage: number;
+  endPage: number;
+} {
+  // Group contiguous runs (handles wrapped far-review sequences cleanly too)
+  const runs: Array<[number, number]> = [];
+  let rStart = indices[sliceStart];
+  let rPrev = rStart;
+  for (let i = sliceStart + 1; i <= sliceEnd; i++) {
+    const val = indices[i];
+    if (val === rPrev + 1) {
+      rPrev = val;
+    } else {
+      runs.push([rStart, rPrev]);
+      rStart = val;
+      rPrev = val;
+    }
+  }
+  runs.push([rStart, rPrev]);
+
+  const text = runs.map(([a, b]) => formatGlobalAyahRange(a, b)).join(' + ');
+  const nameSet = new Set<string>();
+  let minPage = 604;
+  let maxPage = 1;
+  for (const [a, b] of runs) {
+    for (const name of getSurahNamesInGlobalRange(a, b)) nameSet.add(name);
+    const pA = getPageForGlobalAyah(a);
+    const pB = getPageForGlobalAyah(b);
+    if (pA < minPage) minPage = pA;
+    if (pB > maxPage) maxPage = pB;
+  }
+  return {
+    text,
+    surahNames: Array.from(nameSet),
+    startPage: minPage,
+    endPage: maxPage,
+  };
+}
+
+export function resolveScopeGlobalRange(scope: PlanScopeConfig): {
+  startIdx: number;
+  endIdx: number;
+} {
+  if (scope.mode === 'surahs') {
+    const lo = Math.max(1, Math.min(114, Math.min(scope.fromSurah, scope.toSurah)));
+    const hi = Math.max(lo, Math.min(114, Math.max(scope.fromSurah, scope.toSurah)));
+    const sTo = getSurahByNumber(hi);
+    return {
+      startIdx: toGlobalAyahIndex(lo, 1),
+      endIdx: toGlobalAyahIndex(hi, sTo.ayahs),
+    };
+  }
+
+  if (scope.mode === 'juz') {
+    const lo = Math.max(1, Math.min(30, Math.min(scope.fromJuz, scope.toJuz)));
+    const hi = Math.max(lo, Math.min(30, Math.max(scope.fromJuz, scope.toJuz)));
+    const startIdx = JUZ_START_AYAH_INDEX[lo - 1];
+    const endIdx = hi === 30 ? TOTAL_QURAN_AYAHS - 1 : JUZ_START_AYAH_INDEX[hi] - 1;
+    return { startIdx, endIdx };
+  }
+
+  if (scope.mode === 'pages') {
+    const pageStarts = getPageStartAyahIndices();
+    const lo = Math.max(1, Math.min(604, Math.min(scope.fromPage, scope.toPage)));
+    const hi = Math.max(lo, Math.min(604, Math.max(scope.fromPage, scope.toPage)));
+    return {
+      startIdx: pageStarts[lo - 1],
+      endIdx: Math.max(pageStarts[lo - 1], pageStarts[hi] - 1),
+    };
+  }
+
+  if (scope.mode === 'ayahs') {
+    const sFrom = getSurahByNumber(scope.fromSurah);
+    const sTo = getSurahByNumber(scope.toSurah);
+    const forward = sFrom.number <= sTo.number;
+    const startS = forward ? sFrom : sTo;
+    const endS = forward ? sTo : sFrom;
+    const aFrom = Math.max(
+      1,
+      Math.min(startS.ayahs, forward ? scope.fromAyah : scope.toAyah)
+    );
+    const aTo = Math.max(
+      startS.number === endS.number ? aFrom : 1,
+      Math.min(endS.ayahs, forward ? scope.toAyah : scope.fromAyah)
+    );
+    return {
+      startIdx: toGlobalAyahIndex(startS.number, aFrom),
+      endIdx: toGlobalAyahIndex(endS.number, aTo),
+    };
+  }
+
+  // Default: Ghafir (40:1) -> An-Nas (114:6)
+  return {
+    startIdx: toGlobalAyahIndex(40, 1),
+    endIdx: toGlobalAyahIndex(114, 6),
+  };
+}
+
 export function describePageRange(startPage: number, endPage: number): string {
-  const surahs = getSurahsOnPageRange(startPage, endPage);
-  if (surahs.length === 0) return `ص ${startPage} - ${endPage}`;
-  if (surahs.length === 1) {
-    const s = surahs[0];
-    const sStart = s.startPage;
-    const sEnd = getSurahEndPage(s.number);
-    const totalSpan = Math.max(1, sEnd - sStart + 1);
-    const aFrom = Math.max(1, Math.floor(((startPage - sStart) / totalSpan) * s.ayahs) + 1);
-    const aTo = Math.min(
-      s.ayahs,
-      Math.max(aFrom, Math.ceil(((endPage - sStart + 1) / totalSpan) * s.ayahs))
-    );
-    return `${s.name} (${aFrom} - ${aTo})`;
-  }
-  const first = surahs[0];
-  const last = surahs[surahs.length - 1];
-  if (surahs.length === 2) {
-    const fEnd = getSurahEndPage(first.number);
-    const fSpan = Math.max(1, fEnd - first.startPage + 1);
-    const fFrom = Math.max(1, Math.floor(((startPage - first.startPage) / fSpan) * first.ayahs) + 1);
-    const lSpan = Math.max(1, getSurahEndPage(last.number) - last.startPage + 1);
-    const lTo = Math.min(
-      last.ayahs,
-      Math.max(1, Math.ceil(((endPage - last.startPage + 1) / lSpan) * last.ayahs))
-    );
-    return `${first.name} (${fFrom} - ${first.ayahs}) + ${last.name} (1 - ${lTo})`;
-  }
-  return `${first.name} ← ${last.name} (${surahs.length} سور)`;
+  const pageStarts = getPageStartAyahIndices();
+  const lo = Math.max(1, Math.min(604, Math.min(startPage, endPage)));
+  const hi = Math.min(604, Math.max(lo, Math.max(startPage, endPage)));
+  const gStart = pageStarts[lo - 1];
+  const gEnd = Math.max(gStart, pageStarts[hi] - 1);
+  return formatGlobalAyahRange(gStart, gEnd);
 }
 
 export function resolveScopeSummary(scope: PlanScopeConfig): {
@@ -329,24 +618,17 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
       Math.min(endS.ayahs, orderedSameOrForward ? scope.toAyah : scope.fromAyah)
     );
 
-    const startSEnd = getSurahEndPage(startS.number);
-    const startSpan = Math.max(1, startSEnd - startS.startPage + 1);
-    const endSEnd = getSurahEndPage(endS.number);
-    const endSpan = Math.max(1, endSEnd - endS.startPage + 1);
-
-    const startPage = Math.min(
-      604,
-      startS.startPage + Math.floor(((aFrom - 1) / Math.max(1, startS.ayahs)) * startSpan)
-    );
-    const endPage = Math.max(
-      startPage,
-      Math.min(604, endS.startPage + Math.floor(((aTo - 1) / Math.max(1, endS.ayahs)) * endSpan))
-    );
+    const gStart = toGlobalAyahIndex(startS.number, aFrom);
+    const gEnd = toGlobalAyahIndex(endS.number, aTo);
+    const startPage = getPageForGlobalAyah(gStart);
+    const endPage = Math.max(startPage, getPageForGlobalAyah(gEnd));
     const totalPages = Math.max(1, endPage - startPage + 1);
-    const estimatedDays =
+    const totalAyahs = gEnd - gStart + 1;
+    const rawDays =
       scope.distributionMode === 'totalDays'
         ? Math.max(1, Math.min(365, scope.targetDays))
         : Math.max(1, Math.ceil(totalPages / Math.max(1, scope.pagesPerDay)));
+    const estimatedDays = Math.max(1, Math.min(totalAyahs, rawDays));
 
     return {
       label:
@@ -369,134 +651,132 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
   };
 }
 
-export function buildCustomPlanDays(scope: PlanScopeConfig): DayPlan[] {
-  // Handle single-surah or narrow ayah-by-ayah division cleanly!
-  if (scope.mode === 'ayahs') {
-    const sFrom = getSurahByNumber(scope.fromSurah);
-    const sTo = getSurahByNumber(scope.toSurah);
-    if (sFrom.number === sTo.number) {
-      const lo = Math.max(1, Math.min(sFrom.ayahs, Math.min(scope.fromAyah, scope.toAyah)));
-      const hi = Math.max(lo, Math.min(sFrom.ayahs, Math.max(scope.fromAyah, scope.toAyah)));
-      const totalAyahs = hi - lo + 1;
-      const daysCount =
-        scope.distributionMode === 'totalDays'
-          ? Math.max(1, Math.min(totalAyahs, Math.min(365, scope.targetDays)))
-          : Math.max(1, Math.min(365, Math.ceil((resolveScopeSummary(scope).totalPages) / Math.max(1, scope.pagesPerDay))));
-
-      const result: DayPlan[] = [];
-      let prevLabel = 'لا يوجد';
-      const baseSummary = resolveScopeSummary(scope);
-
-      for (let d = 0; d < daysCount; d++) {
-        const dayLo = lo + Math.floor((d * totalAyahs) / daysCount);
-        const dayHi =
-          d === daysCount - 1
-            ? hi
-            : Math.max(dayLo, lo + Math.floor(((d + 1) * totalAyahs) / daysCount) - 1);
-        const span = dayHi - dayLo + 1;
-
-        const split1 = dayLo + Math.floor(span / 3);
-        const split2 = dayLo + Math.floor((span * 2) / 3);
-        const fText = `${sFrom.name} (${dayLo} - ${Math.max(dayLo, Math.min(dayHi, split1))})`;
-        const dStart = Math.min(dayHi, Math.max(dayLo, split1 + (span > 1 ? 1 : 0)));
-        const dEnd = Math.min(dayHi, Math.max(dStart, split2));
-        const dText = span >= 2 ? `${sFrom.name} (${dStart} - ${dEnd})` : `${sFrom.name} (${dayLo} - ${dayHi})`;
-        const iStart = Math.min(dayHi, Math.max(dStart, dEnd + (span > 2 ? 1 : 0)));
-        const iText = span >= 3 ? `${sFrom.name} (${iStart} - ${dayHi})` : `${sFrom.name} (${dayLo} - ${dayHi})`;
-        const fullToday = `${sFrom.name} (${dayLo} - ${dayHi})`;
-
-        result.push({
-          day: d + 1,
-          pageRange:
-            baseSummary.startPage === baseSummary.endPage
-              ? `${baseSummary.startPage}`
-              : `${baseSummary.startPage} - ${baseSummary.endPage}`,
-          startPage: baseSummary.startPage,
-          endPage: baseSummary.endPage,
-          surahTags: [sFrom.name],
-          sessions: {
-            fajr: { yesterdayText: prevLabel, newText: fText },
-            dhuhr: {
-              newText: dText,
-              farText: `${sFrom.name} (${lo} - ${Math.max(lo, dayLo)})`,
-              farPages: `${baseSummary.startPage}`,
-            },
-            isha: {
-              newText: iText,
-              nearLinkText: `${sFrom.name} (${lo}) ← ${sFrom.name} (${dayHi})`,
-              isFinalPlan: d === daysCount - 1,
-            },
-          },
-        });
-        prevLabel = fullToday;
-      }
-      return result;
-    }
-  }
-
-  const summary = resolveScopeSummary(scope);
-  const { startPage, endPage, totalPages } = summary;
-  const daysCount = summary.estimatedDays;
+function buildBalancedDaysFromIndices(
+  newIndices: number[],
+  farIndices: number[],
+  daysCount: number
+): DayPlan[] {
+  const safeDays = Math.max(1, Math.min(newIndices.length, daysCount));
+  const daySlices = splitBalancedIndices(newIndices, safeDays);
+  const farSlices = splitBalancedIndices(farIndices, safeDays);
+  const scopeStartRef = fromGlobalAyahIndex(newIndices[0]);
+  const startPointLabel = `${scopeStartRef.surahName} (${scopeStartRef.ayah})`;
 
   const result: DayPlan[] = [];
   let prevDayLabel = 'لا يوجد';
-  const startSurah = getSurahsOnPageRange(startPage, startPage)[0];
 
-  for (let d = 0; d < daysCount; d++) {
-    const pStart = startPage + Math.floor((d * totalPages) / daysCount);
-    const pEnd =
-      d === daysCount - 1
-        ? endPage
-        : Math.max(pStart, startPage + Math.floor(((d + 1) * totalPages) / daysCount) - 1);
+  for (let d = 0; d < daySlices.length; d++) {
+    const [dStartIdx, dEndIdx] = daySlices[d];
+    const dayGlobalStart = newIndices[dStartIdx];
+    const dayGlobalEnd = newIndices[dEndIdx];
+    const pStart = getPageForGlobalAyah(dayGlobalStart);
+    const pEnd = getPageForGlobalAyah(dayGlobalEnd);
+    const dayCountAyahs = dEndIdx - dStartIdx + 1;
 
-    const daySpan = pEnd - pStart + 1;
-    const fStart = pStart;
-    const fEnd = Math.min(pEnd, pStart + Math.floor(daySpan / 3) - (daySpan >= 3 ? 1 : 0));
-    const dStart = daySpan >= 3 ? Math.min(pEnd, fEnd + 1) : pStart;
-    const dEnd =
-      daySpan >= 3
-        ? Math.min(pEnd, dStart + Math.floor((pEnd - dStart) / 2))
-        : pEnd;
-    const iStart = daySpan >= 3 ? Math.min(pEnd, dEnd + 1) : pStart;
-    const iEnd = pEnd;
+    // Split each day's exact ayahs into 3 balanced sessions strictly on complete ayahs
+    const dayIndices = newIndices.slice(dStartIdx, dEndIdx + 1);
+    let fajrText: string;
+    let dhuhrText: string;
+    let ishaText: string;
 
-    // Rotating far review inside the user's selected scope
-    const farSpan = Math.min(Math.max(1, daySpan), totalPages);
-    const farOffset = ((d + Math.max(1, Math.floor(daysCount / 2))) * farSpan) % totalPages;
-    const farStart = startPage + farOffset;
-    const farEnd = Math.min(endPage, farStart + farSpan - 1);
+    if (dayCountAyahs >= 3) {
+      const sSlices = splitBalancedIndices(dayIndices, 3);
+      fajrText = formatSliceIndices(dayIndices, sSlices[0][0], sSlices[0][1]).text;
+      dhuhrText = formatSliceIndices(dayIndices, sSlices[1][0], sSlices[1][1]).text;
+      ishaText = formatSliceIndices(dayIndices, sSlices[2][0], sSlices[2][1]).text;
+    } else if (dayCountAyahs === 2) {
+      fajrText = formatGlobalAyahRange(dayIndices[0], dayIndices[0]);
+      dhuhrText = formatGlobalAyahRange(dayIndices[1], dayIndices[1]);
+      ishaText = formatGlobalAyahRange(dayIndices[0], dayIndices[1]);
+    } else {
+      const single = formatGlobalAyahRange(dayIndices[0], dayIndices[0]);
+      fajrText = single;
+      dhuhrText = single;
+      ishaText = single;
+    }
 
-    const endSurahToday = getSurahsOnPageRange(pEnd, pEnd).slice(-1)[0];
-    const tags = getSurahsOnPageRange(pStart, pEnd).map((s) => s.name);
+    const farSlice = farSlices[d];
+    const farInfo = farSlice
+      ? formatSliceIndices(farIndices, farSlice[0], farSlice[1])
+      : {
+          text: formatGlobalAyahRange(dayGlobalStart, dayGlobalEnd),
+          surahNames: [],
+          startPage: pStart,
+          endPage: pEnd,
+        };
+
+    const endRef = fromGlobalAyahIndex(dayGlobalEnd);
+    const endPointLabel = `${endRef.surahName} (${endRef.ayah})`;
+    const todayInfo = formatSliceIndices(newIndices, dStartIdx, dEndIdx);
+    const tagSet = new Set<string>([...todayInfo.surahNames, ...farInfo.surahNames]);
 
     result.push({
       day: d + 1,
       pageRange: pStart === pEnd ? `${pStart}` : `${pStart} - ${pEnd}`,
       startPage: pStart,
       endPage: pEnd,
-      surahTags: tags,
+      surahTags: Array.from(tagSet),
       sessions: {
         fajr: {
           yesterdayText: prevDayLabel,
-          newText: describePageRange(fStart, Math.max(fStart, fEnd)),
+          newText: fajrText,
         },
         dhuhr: {
-          newText: describePageRange(dStart, Math.max(dStart, dEnd)),
-          farText: describePageRange(farStart, farEnd),
-          farPages: farStart === farEnd ? `${farStart}` : `${farStart} - ${farEnd}`,
+          newText: dhuhrText,
+          farText: farInfo.text,
+          farPages:
+            farInfo.startPage === farInfo.endPage
+              ? `${farInfo.startPage}`
+              : `${farInfo.startPage} - ${farInfo.endPage}`,
         },
         isha: {
-          newText: describePageRange(iStart, Math.max(iStart, iEnd)),
-          nearLinkText: `${startSurah?.name ?? `ص ${startPage}`} ← ${
-            endSurahToday?.name ?? `ص ${pEnd}`
-          }`,
-          isFinalPlan: d === daysCount - 1,
+          newText: ishaText,
+          nearLinkText: `${startPointLabel} ← ${endPointLabel}`,
+          isFinalPlan: d === daySlices.length - 1,
         },
       },
     });
 
-    prevDayLabel = describePageRange(pStart, pEnd);
+    prevDayLabel = todayInfo.text;
   }
 
   return result;
+}
+
+/**
+ * Builds the balanced default 23-day plan (Ghafir 40:1 -> An-Nas 114:6).
+ * Every day and every session starts and ends on a complete ayah with near-equal
+ * Quranic letter volume. Far review starts from Al-Hujurat -> An-Nas then Ghafir -> Al-Fath.
+ */
+export function buildDefaultBalancedPlanDays(): DayPlan[] {
+  const newIndices = buildContiguousRange(toGlobalAyahIndex(40, 1), toGlobalAyahIndex(114, 6));
+  const farIndices = [
+    ...buildContiguousRange(toGlobalAyahIndex(49, 1), toGlobalAyahIndex(114, 6)),
+    ...buildContiguousRange(toGlobalAyahIndex(40, 1), toGlobalAyahIndex(48, 29)),
+  ];
+  return buildBalancedDaysFromIndices(newIndices, farIndices, 23);
+}
+
+/**
+ * Builds any custom plan with balanced complete-ayah daily & session portions.
+ * Works uniformly across surahs, juz, pages, and single/multi-surah ayah scopes.
+ */
+export function buildCustomPlanDays(scope: PlanScopeConfig): DayPlan[] {
+  if (scope.mode === 'default') {
+    return buildDefaultBalancedPlanDays();
+  }
+  const { startIdx, endIdx } = resolveScopeGlobalRange(scope);
+  const summary = resolveScopeSummary(scope);
+  const newIndices = buildContiguousRange(startIdx, endIdx);
+  const daysCount = Math.max(1, Math.min(newIndices.length, summary.estimatedDays));
+
+  // Rotate far review by ~half the scope so far review never clashes with new memorization
+  const rotateOffset =
+    newIndices.length > 1 ? Math.floor(newIndices.length / 2) : 0;
+  const farIndices =
+    rotateOffset > 0
+      ? [...newIndices.slice(rotateOffset), ...newIndices.slice(0, rotateOffset)]
+      : newIndices;
+
+  return buildBalancedDaysFromIndices(newIndices, farIndices, daysCount);
 }
