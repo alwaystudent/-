@@ -7,7 +7,6 @@ import {
   buildDefaultBalancedPlanDays,
   resolveScopeSummary,
 } from '../data/quranIndex';
-import { isValidRiwayahId, type RiwayahId } from '../data/riwayat';
 import {
   AppState,
   DayPlan,
@@ -74,7 +73,6 @@ export const DEFAULT_SCOPE: PlanScopeConfig = {
 export const DEFAULT_SETTINGS: PlanSettings = {
   ownerName: '',
   customPlanTitle: '',
-  riwayah: 'hafs',
   scope: { ...DEFAULT_SCOPE },
   targets: { ...DEFAULT_TARGETS },
   sessionSplit: { ...DEFAULT_SESSION_SPLIT },
@@ -307,7 +305,6 @@ function mergeSettings(
     ownerName: typeof incoming?.ownerName === 'string' ? incoming.ownerName : '',
     customPlanTitle:
       typeof incoming?.customPlanTitle === 'string' ? incoming.customPlanTitle : '',
-    riwayah: isValidRiwayahId(incoming?.riwayah) ? incoming.riwayah : 'hafs',
     scope: mergeScope(incoming?.scope),
     targets,
     sessions,
@@ -329,7 +326,6 @@ function createSavedPlan(
     id?: string;
     ownerName?: string;
     customPlanTitle?: string;
-    riwayah?: RiwayahId;
     startDate?: string;
     scope?: PlanScopeConfig;
     storageMode?: StorageMode;
@@ -350,7 +346,6 @@ function createSavedPlan(
     settings: {
       ownerName: params?.ownerName ?? '',
       customPlanTitle: params?.customPlanTitle ?? '',
-      riwayah: isValidRiwayahId(params?.riwayah) ? params.riwayah : 'hafs',
       scope,
       targets,
       sessionSplit: mergeSessionSplit(params?.sessionSplit),
@@ -597,7 +592,6 @@ function computePlanSummaryQuick(plan: SavedPlan) {
     id: plan.id,
     title: plan.settings.customPlanTitle.trim() || scopeSummary.label,
     ownerName: plan.settings.ownerName.trim(),
-    riwayah: isValidRiwayahId(plan.settings.riwayah) ? plan.settings.riwayah : 'hafs',
     scopeLabel: scopeSummary.label,
     totalPages: scopeSummary.totalPages,
     totalDays,
@@ -768,7 +762,6 @@ export function usePlanState() {
     (payload: {
       customPlanTitle: string;
       ownerName: string;
-      riwayah?: RiwayahId;
       scope: PlanScopeConfig;
       startDate?: string;
       inheritSettings?: boolean;
@@ -786,9 +779,6 @@ export function usePlanState() {
           id: newId,
           customPlanTitle: payload.customPlanTitle.trim(),
           ownerName: payload.ownerName.trim(),
-          riwayah:
-            payload.riwayah ??
-            (payload.inheritSettings ? current.settings.riwayah : 'hafs'),
           startDate: payload.startDate ?? '',
           scope: payload.scope,
           storageMode: prev.storageMode,
@@ -854,7 +844,6 @@ export function usePlanState() {
       payload: {
         customPlanTitle: string;
         ownerName: string;
-        riwayah?: RiwayahId;
         startDate: string;
         scope: PlanScopeConfig;
         resetProgress?: boolean;
@@ -907,9 +896,6 @@ export function usePlanState() {
               ...p.settings,
               customPlanTitle: payload.customPlanTitle.trim(),
               ownerName: payload.ownerName.trim(),
-              riwayah: isValidRiwayahId(payload.riwayah)
-                ? payload.riwayah
-                : (p.settings.riwayah ?? 'hafs'),
               scope: mergeScope(payload.scope),
               sessions: nextSessions,
               sessionSplit: payload.sessionSplit
@@ -973,27 +959,6 @@ export function usePlanState() {
       }));
     },
     [updateActivePlan]
-  );
-
-  const updatePlanRiwayah = useCallback(
-    (riwayah: RiwayahId, planId?: string) => {
-      if (!isValidRiwayahId(riwayah)) return;
-      commitStore((prev) => {
-        const targetId = planId ?? prev.activePlanId;
-        let changed = false;
-        const plans = prev.plans.map((p) => {
-          if (p.id !== targetId) return p;
-          if ((p.settings.riwayah ?? 'hafs') === riwayah) return p;
-          changed = true;
-          return {
-            ...p,
-            settings: { ...p.settings, riwayah },
-          };
-        });
-        return changed ? { ...prev, plans } : prev;
-      });
-    },
-    [commitStore]
   );
 
   const applyPlanScope = useCallback(
@@ -1708,7 +1673,6 @@ export function usePlanState() {
     manualSaveNow,
     setStorageMode,
     updateOwnerInfo,
-    updatePlanRiwayah,
     applyPlanScope,
     updateTargets,
     resetTargetsToDefault,

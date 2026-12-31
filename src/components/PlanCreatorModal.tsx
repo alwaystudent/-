@@ -10,11 +10,6 @@ import {
   resolveScopeSummary,
 } from '../data/quranIndex';
 import {
-  RIWAYAT_LIST,
-  isValidRiwayahId,
-  type RiwayahId,
-} from '../data/riwayat';
-import {
   translateJuzLabel,
   translateQuranRefText,
   translateSurahName,
@@ -42,7 +37,6 @@ interface PlanCreatorModalProps {
   onCreatePlan: (payload: {
     customPlanTitle: string;
     ownerName: string;
-    riwayah: RiwayahId;
     scope: PlanScopeConfig;
     startDate: string;
     targets: RepetitionTargets;
@@ -124,10 +118,8 @@ export function PlanCreatorModal({
   onCreatePlan,
 }: PlanCreatorModalProps) {
   const { t, lang } = useI18n();
-  const isArabicUI = lang === 'ar' || lang === 'ur';
   const [title, setTitle] = useState('');
   const [ownerName, setOwnerName] = useState('');
-  const [riwayah, setRiwayah] = useState<RiwayahId>('hafs');
   const [startDate, setStartDate] = useState('');
   const [draft, setDraft] = useState<PlanScopeConfig>(() => ({ ...FULL_QURAN_SCOPE }));
   const [targets, setTargets] = useState<RepetitionTargets>(() => ({ ...DEFAULT_TARGETS }));
@@ -138,7 +130,6 @@ export function PlanCreatorModal({
     if (!isOpen) return;
     setTitle('');
     setOwnerName('');
-    setRiwayah('hafs');
     setStartDate('');
     setDraft({ ...FULL_QURAN_SCOPE });
     setTargets({ ...DEFAULT_TARGETS });
@@ -216,7 +207,6 @@ export function PlanCreatorModal({
     onCreatePlan({
       customPlanTitle: finalTitle,
       ownerName: ownerName.trim(),
-      riwayah,
       scope: draft,
       startDate,
       targets,
@@ -312,31 +302,6 @@ export function PlanCreatorModal({
                   </button>
                 </div>
               </div>
-            </div>
-
-            <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-2">
-              <label className="block space-y-1 sm:w-72">
-                <span className="text-xs font-semibold text-[#3f4238]">
-                  {t('riwayah.planFieldLabel')}
-                </span>
-                <select
-                  value={riwayah}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (isValidRiwayahId(val)) setRiwayah(val);
-                  }}
-                  className="w-full h-9 rounded-lg border border-[#b7ab8f] bg-[#f3ede0] px-2.5 text-xs font-bold text-[#2c3828] focus:border-[#5b6b54] focus:outline-none cursor-pointer"
-                >
-                  {RIWAYAT_LIST.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {isArabicUI ? r.nameAr : r.nameEn}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="text-[11px] text-[#636156] sm:pt-5 leading-relaxed">
-                {t('riwayah.planHint')}
-              </p>
             </div>
           </section>
 

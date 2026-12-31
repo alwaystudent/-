@@ -1,5 +1,4 @@
 import type { PlanScopeConfig, SessionSplitConfig } from '../data/quranIndex';
-import type { RiwayahId } from '../data/riwayat';
 
 export type SessionKey = string;
 export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6; // Matches Date.getDay(): 0=Sun ... 6=Sat
@@ -113,7 +112,6 @@ export interface SessionConfig {
 export interface PlanSettings {
   ownerName: string;
   customPlanTitle: string;
-  riwayah?: RiwayahId;
   scope: PlanScopeConfig;
   targets: RepetitionTargets;
   sessions: Record<SessionKey, SessionConfig>;
