@@ -7,6 +7,7 @@ import {
   Clock,
   Download,
   FileDown,
+  Hand,
   HardDrive,
   Languages,
   Layers,
@@ -45,6 +46,7 @@ import { exportOrSharePlanPdf } from '../utils/planPdf';
 import { getDaySessionDetail } from '../utils/sessionSchedule';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { InstallAppButton } from './InstallAppButton';
+import { getHomeFlowCopy } from './homeFlowLabels';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PlanSummaryItem, PlansManagerSection } from './PlansManagerSection';
 import { ScopeBuilderSection } from './ScopeBuilderSection';
@@ -115,6 +117,8 @@ interface ControlPanelViewProps {
   onResetAll: () => void;
   onOpenShare: () => void;
   onOpenSharePlan?: (planId: string) => void;
+  hintsDisabled?: boolean;
+  onSetHintsDisabled?: (disabled: boolean) => void;
 }
 
 const TARGET_FIELDS: {
@@ -182,8 +186,11 @@ export function ControlPanelView({
   onResetAll,
   onOpenShare,
   onOpenSharePlan,
+  hintsDisabled = false,
+  onSetHintsDisabled,
 }: ControlPanelViewProps) {
   const { t, lang } = useI18n();
+  const homeCopy = getHomeFlowCopy(lang);
   const isArabicUI = lang === 'ar' || lang === 'ur';
   const { isInstalled } = usePWAInstall();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -364,6 +371,32 @@ export function ControlPanelView({
         </div>
         <LanguageSwitcher variant="inline" />
       </section>
+
+      {/* Guided Step Hints Toggle */}
+      {onSetHintsDisabled && (
+        <section className="bg-[#fffdf8] app-frame-subtle rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 text-[#2c3828]">
+              <Hand className="w-4 h-4 text-[#9e6d1c] shrink-0" aria-hidden="true" />
+              <h2 className="text-sm font-bold">{homeCopy.hintsToggleTitle}</h2>
+            </div>
+            <p className="text-xs text-[#5a5a4e] leading-relaxed">{homeCopy.hintsToggleDesc}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onSetHintsDisabled(!hintsDisabled)}
+            aria-pressed={!hintsDisabled}
+            className={`h-10 px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+              hintsDisabled
+                ? 'bg-[#c28b2c] hover:bg-[#a6741e] text-white'
+                : 'bg-[#e3ece0] hover:bg-[#d5e3d0] text-[#284222] border border-[#b7c7ad]'
+            }`}
+          >
+            <Hand className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{hintsDisabled ? homeCopy.enableHintsBtn : homeCopy.disableHintsBtn}</span>
+          </button>
+        </section>
+      )}
 
       {/* Cross-Device Install Card */}
       {!isInstalled && (

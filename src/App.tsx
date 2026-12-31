@@ -172,6 +172,25 @@ export default function App() {
   const [editPlanIdOnSettings, setEditPlanIdOnSettings] = useState<string | null>(null);
   const [isExportingActivePdf, setIsExportingActivePdf] = useState(false);
   const [appToast, setAppToast] = useState<{ text: string } | null>(null);
+  const [hintsDisabled, setHintsDisabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('quran_app_guided_hints_disabled_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const handleSetHintsDisabled = useCallback((disabled: boolean) => {
+    setHintsDisabled(disabled);
+    try {
+      if (disabled) {
+        window.localStorage.setItem('quran_app_guided_hints_disabled_v1', '1');
+      } else {
+        window.localStorage.removeItem('quran_app_guided_hints_disabled_v1');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [navHistory, setNavHistory] = useState<
     { tab: ActiveTab; day: number; step: HomeStep; sessionKey: SessionKey | null }[]
   >([]);
@@ -791,6 +810,8 @@ export default function App() {
               onOpenMushaf={handleOpenMushaf}
               onOpenTest={() => handleNavClick('test')}
               highlightedSessionKey={highlightedSessionKey}
+              hintsDisabled={hintsDisabled}
+              onSetHintsDisabled={handleSetHintsDisabled}
             />
           </div>
         )}
@@ -908,6 +929,8 @@ export default function App() {
               onResetAll={resetAll}
               onOpenShare={() => openShareForPlan(activePlanId)}
               onOpenSharePlan={(planId) => openShareForPlan(planId)}
+              hintsDisabled={hintsDisabled}
+              onSetHintsDisabled={handleSetHintsDisabled}
             />
           </Suspense>
         )}

@@ -61,11 +61,22 @@ export async function createStudioAudioSession(
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 
   if (!AudioCtx) {
-    // Graceful fallback if Web Audio API is unavailable
+    // Release stream before signaling caller to fall back to raw MediaRecorder
+    rawStream.getTracks().forEach((track) => track.stop());
     throw new Error('AUDIO_CTX_UNAVAILABLE');
   }
 
-  const context = new AudioCtx({ sampleRate: 48000 });
+  let context: AudioContext;
+  try {
+    context = new AudioCtx({ sampleRate: 48000 });
+  } catch {
+    try {
+      context = new AudioCtx();
+    } catch {
+      rawStream.getTracks().forEach((track) => track.stop());
+      throw new Error('AUDIO_CTX_UNAVAILABLE');
+    }
+  }
   if (context.state === 'suspended') {
     try {
       await context.resume();

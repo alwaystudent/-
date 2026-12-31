@@ -6,6 +6,7 @@ import {
   PlanScopeConfig,
   ScopeMode,
   getSurahByNumber,
+  normalizeSelectedSurahs,
   resolveScopeSummary,
 } from '../data/quranIndex';
 import { DEFAULT_SCOPE } from '../hooks/usePlanState';
@@ -17,6 +18,7 @@ import {
   type TranslationKey,
 } from '../i18n';
 import { DistributionControls } from './DistributionControls';
+import { SelectedSurahsPicker } from './SelectedSurahsPicker';
 
 interface ScopeBuilderSectionProps {
   currentScope: PlanScopeConfig;
@@ -26,6 +28,7 @@ interface ScopeBuilderSectionProps {
 
 const MODE_TABS: { id: Exclude<ScopeMode, 'default'>; labelKey: TranslationKey }[] = [
   { id: 'surahs', labelKey: 'scope.modeSurahs' },
+  { id: 'selectedSurahs', labelKey: 'scope.modeSelectedSurahs' },
   { id: 'juz', labelKey: 'scope.modeJuz' },
   { id: 'pages', labelKey: 'scope.modePages' },
   { id: 'ayahs', labelKey: 'scope.modeAyahs' },
@@ -50,10 +53,20 @@ export function ScopeBuilderSection({
   const activeSummary = useMemo(() => resolveScopeSummary(currentScope), [currentScope]);
 
   const handleModeChange = (mode: Exclude<ScopeMode, 'default'>) => {
-    setDraft((prev) => ({ ...prev, mode }));
+    setDraft((prev) => ({
+      ...prev,
+      mode,
+      ...(mode === 'selectedSurahs' && normalizeSelectedSurahs(prev.selectedSurahs).length === 0
+        ? { selectedSurahs: [prev.fromSurah || 1] }
+        : {}),
+    }));
   };
 
+  const isInvalidSelectedSurahs =
+    draft.mode === 'selectedSurahs' && normalizeSelectedSurahs(draft.selectedSurahs).length === 0;
+
   const handleApply = () => {
+    if (isInvalidSelectedSurahs) return;
     onApplyScope(draft, resetOnApply);
     onNotify(
       t('scope.appliedNotice', {
@@ -170,6 +183,13 @@ export function ScopeBuilderSection({
             </select>
           </label>
         </div>
+      )}
+
+      {draft.mode === 'selectedSurahs' && (
+        <SelectedSurahsPicker
+          selected={draft.selectedSurahs ?? []}
+          onChange={(next) => setDraft((prev) => ({ ...prev, selectedSurahs: next }))}
+        />
       )}
 
       {draft.mode === 'juz' && (
@@ -385,7 +405,8 @@ export function ScopeBuilderSection({
         <button
           type="button"
           onClick={handleApply}
-          className="h-10 px-5 rounded-lg bg-[#5b6b54] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#4a5844] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          disabled={isInvalidSelectedSurahs}
+          className="h-10 px-5 rounded-lg bg-[#5b6b54] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#4a5844] disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Check className="w-4 h-4" />
           <span>{t('scope.applyBtn')}</span>

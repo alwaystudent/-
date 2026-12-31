@@ -126,10 +126,12 @@ export const extraFr: ExtraTranslationDict = {
 
   // Scope Builder Section
   'scope.modeSurahs': 'Par sourates',
+  'scope.modeSelectedSurahs': 'Sourates choisies',
   'scope.modeJuz': 'Par juz’',
   'scope.modePages': 'Par pages',
   'scope.modeAyahs': 'Par versets',
   'scope.tabSurahs': 'Sourates',
+  'scope.tabSelectedSurahs': 'Choisies',
   'scope.tabJuz': 'Juz’',
   'scope.tabPages': 'Pages',
   'scope.tabAyahs': 'Versets',

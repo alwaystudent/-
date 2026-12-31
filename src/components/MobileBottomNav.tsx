@@ -6,7 +6,6 @@ import {
   MessageSquare,
   Settings,
   Star,
-  TableProperties,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { ActiveTab } from '../types/plan';
@@ -33,7 +32,6 @@ export function MobileBottomNav({
   }[] = [
     { id: 'today', label: t('nav.today'), icon: CalendarCheck },
     { id: 'mushaf', label: t('nav.mushaf'), icon: Headphones },
-    { id: 'schedule', label: t('nav.schedule'), icon: TableProperties },
     { id: 'stats', label: t('nav.stats'), icon: BarChart3 },
   ];
 
@@ -69,7 +67,7 @@ export function MobileBottomNav({
       aria-label={t('nav.mobileAria')}
       className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fffdf8] border-t-2 border-[#d2cdbd] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="grid grid-cols-6 h-16 w-full">
+      <div className="grid grid-cols-5 h-16 w-full">
         {leadingItems.map(renderTabButton)}
 
         <button

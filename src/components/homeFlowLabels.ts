@@ -38,6 +38,28 @@ export interface HomeFlowCopy {
   sharePdfShort: string;
   progressLine: string;
   dayShortLabel: string;
+  listenStartHint: string;
+  hintYesterday: string;
+  hintTafsir: string;
+  hintRecord: string;
+  hintRepeat: string;
+  hintFar: string;
+  hintNearLink: string;
+  hintComplete: string;
+  disableHintsBtn: string;
+  enableHintsBtn: string;
+  hintsToggleTitle: string;
+  hintsToggleDesc: string;
+  hintsEnabledLabel: string;
+  hintsDisabledLabel: string;
+  dismissHintAria: string;
+  searchSurahsPh: string;
+  selectedSurahsCount: string;
+  clearSelectionBtn: string;
+  pickAtLeastOneSurah: string;
+  earlySessionTitle: string;
+  earlySessionMsg: string;
+  earlySessionDismiss: string;
 }
 
 const COPY: Record<LanguageCode, HomeFlowCopy> = {
@@ -77,6 +99,28 @@ const COPY: Record<LanguageCode, HomeFlowCopy> = {
     sharePdfShort: 'مشاركة PDF',
     progressLine: 'أنجزت {done} من {total} يوم · {percent}%',
     dayShortLabel: 'اليوم {day} · ص {range}',
+    listenStartHint: 'ابدأ بالاستماع',
+    hintYesterday: 'راجع حفظ الأمس هنا',
+    hintTafsir: 'اقرأ التفسير الآن',
+    hintRecord: 'سجّل تلاوتك هنا',
+    hintRepeat: 'اضغط هنا للتكرار',
+    hintFar: 'أتمّ المراجعة البعيدة',
+    hintNearLink: 'أتمّ الربط القريب',
+    hintComplete: 'اضغط لإتمام الجلسة',
+    disableHintsBtn: 'تعطيل التلميحات',
+    enableHintsBtn: 'تفعيل التلميحات',
+    hintsToggleTitle: 'تلميحات الخطوات',
+    hintsToggleDesc: 'إظهار إرشاد مضيء ويد تشير إلى الزر التالي في كل مرحلة.',
+    hintsEnabledLabel: 'مفعّلة',
+    hintsDisabledLabel: 'معطّلة',
+    dismissHintAria: 'إخفاء التنبيه',
+    searchSurahsPh: 'ابحث باسم السورة أو رقمها…',
+    selectedSurahsCount: 'تم اختيار {n} سورة',
+    clearSelectionBtn: 'مسح الكل',
+    pickAtLeastOneSurah: 'اختر سورة واحدة على الأقل لبناء الخطة.',
+    earlySessionTitle: 'موعد هذا المجلس لم يحن بعد',
+    earlySessionMsg: 'الموعد المحدد الساعة {time}، ويمكنك البدء وإتمامه الآن إن رغبت.',
+    earlySessionDismiss: 'حسناً',
   },
   en: {
     stepPlans: 'Plans',
@@ -114,6 +158,28 @@ const COPY: Record<LanguageCode, HomeFlowCopy> = {
     sharePdfShort: 'Share PDF',
     progressLine: 'Completed {done} of {total} days · {percent}%',
     dayShortLabel: 'Day {day} · p. {range}',
+    listenStartHint: 'Start by listening',
+    hintYesterday: 'Review yesterday here',
+    hintTafsir: 'Read the tafsir next',
+    hintRecord: 'Record your recitation',
+    hintRepeat: 'Tap here to repeat',
+    hintFar: 'Complete far revision',
+    hintNearLink: 'Complete near link',
+    hintComplete: 'Tap to finish session',
+    disableHintsBtn: 'Disable hints',
+    enableHintsBtn: 'Enable hints',
+    hintsToggleTitle: 'Step hints',
+    hintsToggleDesc: 'Show a glowing cue and hand icon guiding the next button in each step.',
+    hintsEnabledLabel: 'Enabled',
+    hintsDisabledLabel: 'Disabled',
+    dismissHintAria: 'Dismiss hint',
+    searchSurahsPh: 'Search by surah name or number…',
+    selectedSurahsCount: '{n} surah(s) selected',
+    clearSelectionBtn: 'Clear all',
+    pickAtLeastOneSurah: 'Select at least one surah to build the plan.',
+    earlySessionTitle: 'This session time has not arrived yet',
+    earlySessionMsg: 'Scheduled for {time}. You can still proceed and complete it now.',
+    earlySessionDismiss: 'Got it',
   },
   fr: {
     stepPlans: 'Plans',
@@ -151,6 +217,28 @@ const COPY: Record<LanguageCode, HomeFlowCopy> = {
     sharePdfShort: 'Partager PDF',
     progressLine: '{done} sur {total} jours terminés · {percent}%',
     dayShortLabel: 'Jour {day} · p. {range}',
+    listenStartHint: 'Commencez par écouter',
+    hintYesterday: 'Révisez hier ici',
+    hintTafsir: 'Lisez le tafsir',
+    hintRecord: 'Enregistrez votre lecture',
+    hintRepeat: 'Touchez pour répéter',
+    hintFar: 'Terminez la révision',
+    hintNearLink: 'Terminez la liaison',
+    hintComplete: 'Terminer la séance',
+    disableHintsBtn: 'Désactiver les indices',
+    enableHintsBtn: 'Activer les indices',
+    hintsToggleTitle: 'Indices des étapes',
+    hintsToggleDesc: 'Afficher un repère lumineux et une main indiquant le bouton suivant.',
+    hintsEnabledLabel: 'Activés',
+    hintsDisabledLabel: 'Désactivés',
+    dismissHintAria: 'Masquer l’indice',
+    searchSurahsPh: 'Rechercher par nom ou numéro…',
+    selectedSurahsCount: '{n} sourate(s) choisie(s)',
+    clearSelectionBtn: 'Tout effacer',
+    pickAtLeastOneSurah: 'Sélectionnez au moins une sourate pour créer le plan.',
+    earlySessionTitle: 'L’heure de cette séance n’est pas encore arrivée',
+    earlySessionMsg: 'Prévue à {time}. Vous pouvez tout de même la compléter maintenant.',
+    earlySessionDismiss: 'Compris',
   },
   ur: {
     stepPlans: 'پلانز',
@@ -188,6 +276,28 @@ const COPY: Record<LanguageCode, HomeFlowCopy> = {
     sharePdfShort: 'PDF شیئر کریں',
     progressLine: '{total} میں سے {done} دن مکمل · {percent}%',
     dayShortLabel: 'دن {day} · ص {range}',
+    listenStartHint: 'سننے سے شروع کریں',
+    hintYesterday: 'کل کا سبق دہرائیں',
+    hintTafsir: 'اب تفسیر پڑھیں',
+    hintRecord: 'اپنی تلاوت ریکارڈ کریں',
+    hintRepeat: 'دہرانے کے لیے دبائیں',
+    hintFar: 'بعید دہرائی مکمل کریں',
+    hintNearLink: 'قریبی ربط مکمل کریں',
+    hintComplete: 'وقت مکمل کریں',
+    disableHintsBtn: 'تلمیحات بند کریں',
+    enableHintsBtn: 'تلمیحات فعال کریں',
+    hintsToggleTitle: 'مراحل کی تلمیحات',
+    hintsToggleDesc: 'ہر مرحلے میں اگلے بٹن کی طرف روشن اشارہ اور ہاتھ دکھائیں۔',
+    hintsEnabledLabel: 'فعال',
+    hintsDisabledLabel: 'غیر فعال',
+    dismissHintAria: 'اشارہ بند کریں',
+    searchSurahsPh: 'سورہ کا نام یا نمبر تلاش کریں…',
+    selectedSurahsCount: '{n} سورتیں منتخب',
+    clearSelectionBtn: 'سب صاف کریں',
+    pickAtLeastOneSurah: 'پلان بنانے کے لیے کم از کم ایک سورہ منتخب کریں۔',
+    earlySessionTitle: 'اس مجلس کا وقت ابھی نہیں ہوا',
+    earlySessionMsg: 'مقررہ وقت {time} ہے، آپ چاہیں تو ابھی اسے مکمل کر سکتے ہیں۔',
+    earlySessionDismiss: 'ٹھیک ہے',
   },
   ml: {
     stepPlans: 'പ്ലാനുകൾ',
@@ -225,6 +335,28 @@ const COPY: Record<LanguageCode, HomeFlowCopy> = {
     sharePdfShort: 'PDF പങ്കിടുക',
     progressLine: '{total} ദിവസങ്ങളിൽ {done} പൂർത്തിയായി · {percent}%',
     dayShortLabel: 'ദിവസം {day} · പേജ് {range}',
+    listenStartHint: 'കേട്ടുകൊണ്ട് തുടങ്ങുക',
+    hintYesterday: 'ഇന്നലത്തെ ഭാഗം ആവർത്തിക്കുക',
+    hintTafsir: 'തഫ്സീർ വായിക്കുക',
+    hintRecord: 'പാരായണം റെക്കോർഡ് ചെയ്യുക',
+    hintRepeat: 'ആവർത്തിക്കാൻ അമർത്തുക',
+    hintFar: 'ദൂര ആവർത്തനം പൂർത്തിയാക്കുക',
+    hintNearLink: 'സമീപ ബന്ധം പൂർത്തിയാക്കുക',
+    hintComplete: 'സെഷൻ പൂർത്തിയാക്കുക',
+    disableHintsBtn: 'സൂചനകൾ നിർത്തുക',
+    enableHintsBtn: 'സൂചനകൾ സജീവമാക്കുക',
+    hintsToggleTitle: 'ഘട്ടങ്ങളുടെ സൂചനകൾ',
+    hintsToggleDesc: 'ഓരോ ഘട്ടത്തിലും അടുത്ത ബട്ടൺ കാണിക്കുന്ന വെളിച്ചവും കൈ അടയാളവും കാണിക്കുക.',
+    hintsEnabledLabel: 'സജീവം',
+    hintsDisabledLabel: 'നിർത്തിയത്',
+    dismissHintAria: 'സൂചന മറയ്ക്കുക',
+    searchSurahsPh: 'സൂറത്തിന്റെ പേരോ നമ്പറോ തിരയുക…',
+    selectedSurahsCount: '{n} സൂറത്തുകൾ തിരഞ്ഞെടുത്തു',
+    clearSelectionBtn: 'എല്ലാം മായ്ക്കുക',
+    pickAtLeastOneSurah: 'പ്ലാൻ ഉണ്ടാക്കാൻ കുറഞ്ഞത് ഒരു സൂറത്തെങ്കിലും തിരഞ്ഞെടുക്കുക.',
+    earlySessionTitle: 'ഈ സെഷന്റെ സമയം ഇതുവരെ ആയിട്ടില്ല',
+    earlySessionMsg: 'നിശ്ചയിച്ച സമയം {time} ആണ്. വേണമെങ്കിൽ ഇപ്പോൾ തന്നെ ഇത് പൂർത്തിയാക്കാം.',
+    earlySessionDismiss: 'ശരി',
   },
 };
 

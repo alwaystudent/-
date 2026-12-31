@@ -7,6 +7,7 @@ import {
   ScopeMode,
   SessionSplitConfig,
   getSurahByNumber,
+  normalizeSelectedSurahs,
   resolveScopeSummary,
 } from '../data/quranIndex';
 import {
@@ -26,6 +27,7 @@ import {
 import type { SavedPlan, SessionConfig, SessionKey } from '../types/plan';
 import { getTodayISO } from '../utils/dateUtils';
 import { DistributionControls } from './DistributionControls';
+import { SelectedSurahsPicker } from './SelectedSurahsPicker';
 import {
   ALL_DAYS,
   DEFAULT_SESSION_SCHEDULE,
@@ -92,6 +94,7 @@ interface PlansManagerSectionProps {
 const SCOPE_TABS: { id: Exclude<ScopeMode, 'default'>; labelKey: TranslationKey }[] = [
   { id: 'juz', labelKey: 'scope.modeJuz' },
   { id: 'surahs', labelKey: 'scope.modeSurahs' },
+  { id: 'selectedSurahs', labelKey: 'scope.modeSelectedSurahs' },
   { id: 'pages', labelKey: 'scope.modePages' },
   { id: 'ayahs', labelKey: 'scope.modeAyahs' },
 ];
@@ -342,8 +345,12 @@ export function PlansManagerSection({
     });
   };
 
+  const isInvalidSelectedSurahs =
+    draft.mode === 'selectedSurahs' && normalizeSelectedSurahs(draft.selectedSurahs).length === 0;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isInvalidSelectedSurahs) return;
     const finalTitle = newTitle.trim() || preview.label;
 
     if (formMode === 'edit' && editingPlanId) {
@@ -530,7 +537,16 @@ export function PlansManagerSection({
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setDraft((prev) => ({ ...prev, mode: tab.id }))}
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        mode: tab.id,
+                        ...(tab.id === 'selectedSurahs' &&
+                        normalizeSelectedSurahs(prev.selectedSurahs).length === 0
+                          ? { selectedSurahs: [prev.fromSurah || 1] }
+                          : {}),
+                      }))
+                    }
                     className={`px-3.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#fffdf8] text-[#5b6b54] shadow-sm'
@@ -542,6 +558,14 @@ export function PlansManagerSection({
                 );
               })}
             </div>
+
+            {/* Scattered / Selected Surahs */}
+            {draft.mode === 'selectedSurahs' && (
+              <SelectedSurahsPicker
+                selected={draft.selectedSurahs ?? []}
+                onChange={(next) => setDraft((prev) => ({ ...prev, selectedSurahs: next }))}
+              />
+            )}
 
             {/* Juz */}
             {draft.mode === 'juz' && (
@@ -853,7 +877,8 @@ export function PlansManagerSection({
               </button>
               <button
                 type="submit"
-                className="h-10 px-5 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#4a5844] cursor-pointer"
+                disabled={isInvalidSelectedSurahs}
+                className="h-10 px-5 rounded-lg bg-[#5b6b54] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#4a5844] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>{formMode === 'edit' ? t('plans.saveEdits') : t('plans.createAndAdd')}</span>

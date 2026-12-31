@@ -126,10 +126,12 @@ export const extraUr: ExtraTranslationDict = {
 
   // Scope Builder Section
   'scope.modeSurahs': 'سورتوں کے لحاظ سے',
+  'scope.modeSelectedSurahs': 'متفرق سورتیں',
   'scope.modeJuz': 'پاروں کے لحاظ سے',
   'scope.modePages': 'صفحات کے لحاظ سے',
   'scope.modeAyahs': 'آیات کے لحاظ سے',
   'scope.tabSurahs': 'سورتیں',
+  'scope.tabSelectedSurahs': 'متفرق',
   'scope.tabJuz': 'پارے',
   'scope.tabPages': 'صفحات',
   'scope.tabAyahs': 'آیات',

@@ -175,7 +175,7 @@ export const ALL_JUZ: JuzMeta[] = [
   { number: 30, name: 'الجزء الثلاثون (عمّ)', startPage: 582, endPage: 604 },
 ];
 
-export type ScopeMode = 'default' | 'surahs' | 'juz' | 'pages' | 'ayahs';
+export type ScopeMode = 'default' | 'surahs' | 'selectedSurahs' | 'juz' | 'pages' | 'ayahs';
 export type DistributionMode = 'pagesPerDay' | 'totalDays';
 
 export type SessionSplitMode = 'balanced' | 'pages' | 'lines' | 'ayahs' | 'topics';
@@ -200,6 +200,7 @@ export interface PlanScopeConfig {
   mode: ScopeMode;
   fromSurah: number; // 1..114
   toSurah: number; // 1..114
+  selectedSurahs?: number[]; // Arbitrary non-contiguous surah numbers (1..114)
   fromAyah: number; // 1..ayahs
   toAyah: number; // 1..ayahs
   fromJuz: number; // 1..30
@@ -209,6 +210,14 @@ export interface PlanScopeConfig {
   pagesPerDay: number; // 1..30
   distributionMode: DistributionMode;
   targetDays: number; // 1..365
+}
+
+export function normalizeSelectedSurahs(raw?: number[]): number[] {
+  if (!Array.isArray(raw)) return [];
+  const valid = raw
+    .map((n) => Math.round(Number(n)))
+    .filter((n) => Number.isFinite(n) && n >= 1 && n <= 114);
+  return Array.from(new Set(valid)).sort((a, b) => a - b);
 }
 
 export function getSurahEndPage(surahNumber: number): number {
@@ -588,6 +597,10 @@ function splitDayIndicesIntoSessions(
   if (mode === 'topics') {
     const dayStartGlobal = dayIndices[0];
     const dayEndGlobal = dayIndices[n - 1];
+    const isContiguous = dayEndGlobal - dayStartGlobal + 1 === n;
+    if (!isContiguous) {
+      return splitBalancedIndices(dayIndices, k);
+    }
     const rawTopics = getTopicRangesInSpan(dayStartGlobal, dayEndGlobal);
     // Map global topic ranges to local indices inside dayIndices (contiguous slice)
     const topicGroups: Array<[number, number]> = rawTopics
@@ -672,6 +685,17 @@ export function resolveScopeGlobalRange(scope: PlanScopeConfig): {
   startIdx: number;
   endIdx: number;
 } {
+  if (scope.mode === 'selectedSurahs') {
+    const list = normalizeSelectedSurahs(scope.selectedSurahs);
+    const chosen = list.length > 0 ? list : [Math.max(1, Math.min(114, scope.fromSurah || 1))];
+    const first = chosen[0];
+    const last = chosen[chosen.length - 1];
+    return {
+      startIdx: toGlobalAyahIndex(first, 1),
+      endIdx: toGlobalAyahIndex(last, getSurahByNumber(last).ayahs),
+    };
+  }
+
   if (scope.mode === 'surahs') {
     const lo = Math.max(1, Math.min(114, Math.min(scope.fromSurah, scope.toSurah)));
     const hi = Math.max(lo, Math.min(114, Math.max(scope.fromSurah, scope.toSurah)));
@@ -752,6 +776,23 @@ function computeEstimatedDays(
   return clampDays(Math.ceil(totalPages / perDay));
 }
 
+export function buildScopeGlobalIndices(scope: PlanScopeConfig): number[] {
+  if (scope.mode === 'selectedSurahs') {
+    const list = normalizeSelectedSurahs(scope.selectedSurahs);
+    const chosen = list.length > 0 ? list : [Math.max(1, Math.min(114, scope.fromSurah || 1))];
+    const out: number[] = [];
+    for (const sNum of chosen) {
+      const s = getSurahByNumber(sNum);
+      const lo = toGlobalAyahIndex(s.number, 1);
+      const hi = toGlobalAyahIndex(s.number, s.ayahs);
+      for (let g = lo; g <= hi; g++) out.push(g);
+    }
+    return out;
+  }
+  const { startIdx, endIdx } = resolveScopeGlobalRange(scope);
+  return buildContiguousRange(startIdx, endIdx);
+}
+
 export function resolveScopeSummary(scope: PlanScopeConfig): {
   label: string;
   startPage: number;
@@ -762,6 +803,55 @@ export function resolveScopeSummary(scope: PlanScopeConfig): {
   totalTopics: number;
   estimatedDays: number;
 } {
+  if (scope.mode === 'selectedSurahs') {
+    const list = normalizeSelectedSurahs(scope.selectedSurahs);
+    const chosen = list.length > 0 ? list : [Math.max(1, Math.min(114, scope.fromSurah || 1))];
+    const pageSet = new Set<number>();
+    let totalAyahs = 0;
+    let totalTopics = 0;
+    let minPage = 604;
+    let maxPage = 1;
+    const names: string[] = [];
+
+    for (const sNum of chosen) {
+      const s = getSurahByNumber(sNum);
+      names.push(s.name);
+      totalAyahs += s.ayahs;
+      const lo = toGlobalAyahIndex(s.number, 1);
+      const hi = toGlobalAyahIndex(s.number, s.ayahs);
+      totalTopics += getTopicRangesInSpan(lo, hi).length;
+      const sStartPage = s.startPage;
+      const sEndPage = getSurahEndPage(s.number);
+      if (sStartPage < minPage) minPage = sStartPage;
+      if (sEndPage > maxPage) maxPage = sEndPage;
+      for (let p = sStartPage; p <= sEndPage; p++) {
+        pageSet.add(p);
+      }
+    }
+
+    const totalPages = Math.max(1, pageSet.size);
+    const totalLines = totalPages * LINES_PER_MUSHAF_PAGE;
+    const safeTopics = Math.max(1, totalTopics);
+    const estimatedDays = computeEstimatedDays(scope, totalPages, totalAyahs, safeTopics);
+    const label =
+      chosen.length === 1
+        ? `سورة ${names[0]}`
+        : chosen.length <= 4
+          ? `سور متفرقة: ${names.join('، ')}`
+          : `سور متفرقة (${chosen.length} سور)`;
+
+    return {
+      label,
+      startPage: minPage,
+      endPage: maxPage,
+      totalPages,
+      totalAyahs: Math.max(1, totalAyahs),
+      totalLines,
+      totalTopics: safeTopics,
+      estimatedDays,
+    };
+  }
+
   const { startIdx, endIdx } = resolveScopeGlobalRange(scope);
   const totalAyahs = Math.max(1, endIdx - startIdx + 1);
   const totalTopics = Math.max(1, getTopicRangesInSpan(startIdx, endIdx).length);
@@ -1008,9 +1098,8 @@ export function buildCustomPlanDays(
   if (scope.mode === 'default') {
     return buildDefaultBalancedPlanDays(options);
   }
-  const { startIdx, endIdx } = resolveScopeGlobalRange(scope);
+  const newIndices = buildScopeGlobalIndices(scope);
   const summary = resolveScopeSummary(scope);
-  const newIndices = buildContiguousRange(startIdx, endIdx);
   const daysCount = Math.max(1, Math.min(newIndices.length, summary.estimatedDays));
 
   // Rotate far review by ~half the scope so far review never clashes with new memorization

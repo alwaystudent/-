@@ -7,6 +7,7 @@ import {
   ScopeMode,
   SessionSplitConfig,
   getSurahByNumber,
+  normalizeSelectedSurahs,
   resolveScopeSummary,
 } from '../data/quranIndex';
 import {
@@ -25,6 +26,7 @@ import { DEFAULT_SETTINGS, DEFAULT_TARGETS } from '../hooks/usePlanState';
 import { RepetitionTargets, SessionConfig, SessionKey } from '../types/plan';
 import { getTodayISO } from '../utils/dateUtils';
 import { DistributionControls } from './DistributionControls';
+import { SelectedSurahsPicker } from './SelectedSurahsPicker';
 import {
   ALL_DAYS,
   DEFAULT_SESSION_SCHEDULE,
@@ -54,6 +56,7 @@ interface PlanCreatorModalProps {
 const SCOPE_TABS: { id: Exclude<ScopeMode, 'default'>; labelKey: TranslationKey }[] = [
   { id: 'juz', labelKey: 'scope.tabJuz' },
   { id: 'surahs', labelKey: 'scope.tabSurahs' },
+  { id: 'selectedSurahs', labelKey: 'scope.tabSelectedSurahs' },
   { id: 'pages', labelKey: 'scope.tabPages' },
   { id: 'ayahs', labelKey: 'scope.tabAyahs' },
 ];
@@ -210,8 +213,12 @@ export function PlanCreatorModal({
     });
   };
 
+  const isInvalidSelectedSurahs =
+    draft.mode === 'selectedSurahs' && normalizeSelectedSurahs(draft.selectedSurahs).length === 0;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isInvalidSelectedSurahs) return;
     const finalTitle = title.trim() || preview.label;
     onCreatePlan({
       customPlanTitle: finalTitle,
@@ -358,7 +365,16 @@ export function PlanCreatorModal({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setDraft((prev) => ({ ...prev, mode: tab.id }))}
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      mode: tab.id,
+                      ...(tab.id === 'selectedSurahs' &&
+                      normalizeSelectedSurahs(prev.selectedSurahs).length === 0
+                        ? { selectedSurahs: [prev.fromSurah || 1] }
+                        : {}),
+                    }))
+                  }
                   className={`h-7 px-3 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                     draft.mode === tab.id
                       ? 'bg-[#fffdf8] text-[#5b6b54] shadow-xs font-bold'
@@ -369,6 +385,13 @@ export function PlanCreatorModal({
                 </button>
               ))}
             </div>
+
+            {draft.mode === 'selectedSurahs' && (
+              <SelectedSurahsPicker
+                selected={draft.selectedSurahs ?? []}
+                onChange={(next) => setDraft((prev) => ({ ...prev, selectedSurahs: next }))}
+              />
+            )}
 
             {draft.mode === 'juz' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -683,7 +706,8 @@ export function PlanCreatorModal({
           </button>
           <button
             type="submit"
-            className="h-9 px-4 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            disabled={isInvalidSelectedSurahs}
+            className="h-9 px-4 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
             <span>{t('plans.createAndAdd')}</span>

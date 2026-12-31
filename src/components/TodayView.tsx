@@ -8,8 +8,10 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Compass,
   FileText,
+  Hand,
   Headphones,
   Layers,
   Lock,
@@ -20,6 +22,7 @@ import {
   RotateCcw,
   Share2,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { RIWAYAT_LIST, isValidRiwayahId, type RiwayahId } from '../data/riwayat';
 import {
@@ -77,6 +80,8 @@ interface TodayViewProps {
   onOpenMushaf: (page: number, options?: { source?: 'kfgqpc' | 'text'; showTafsir?: boolean }) => void;
   onOpenTest: () => void;
   highlightedSessionKey?: SessionKey | null;
+  hintsDisabled?: boolean;
+  onSetHintsDisabled?: (disabled: boolean) => void;
 }
 
 export function TodayView({
@@ -102,6 +107,8 @@ export function TodayView({
   onOpenMushaf,
   onOpenTest,
   highlightedSessionKey = null,
+  hintsDisabled: hintsDisabledProp,
+  onSetHintsDisabled,
 }: TodayViewProps) {
 
   const { t, lang, isRTL } = useI18n();
@@ -133,6 +140,36 @@ export function TodayView({
     blockerLabel: string;
   } | null>(null);
   const [autoAdvanceMsg, setAutoAdvanceMsg] = useState<string | null>(null);
+  const [earlySessionNotice, setEarlySessionNotice] = useState<{
+    sessionKey: SessionKey;
+    timeStr: string;
+  } | null>(null);
+  const [localHintsDisabled, setLocalHintsDisabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('quran_app_guided_hints_disabled_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const hintsDisabled = hintsDisabledProp ?? localHintsDisabled;
+  const setHintsDisabledState = (disabled: boolean) => {
+    if (onSetHintsDisabled) {
+      onSetHintsDisabled(disabled);
+    } else {
+      setLocalHintsDisabled(disabled);
+      try {
+        if (disabled) {
+          window.localStorage.setItem('quran_app_guided_hints_disabled_v1', '1');
+        } else {
+          window.localStorage.removeItem('quran_app_guided_hints_disabled_v1');
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+  const disableHints = () => setHintsDisabledState(true);
+  const enableHints = () => setHintsDisabledState(false);
   const prevCompletionRef = useRef<{ key: string; done: boolean } | null>(null);
   const autoAdvanceTimerRef = useRef<number | null>(null);
 
@@ -464,8 +501,25 @@ export function TodayView({
         autoAdvanceTimerRef.current = null;
         setAutoAdvanceMsg(null);
         if (nextSessionKey) {
+          const nextTime = normalizeSessionTime(
+            settings.sessions[nextSessionKey]?.time,
+            nextSessionKey
+          );
+          const [hh, mm] = nextTime.split(':').map((n) => Number(n) || 0);
+          const scheduledMinutes = hh * 60 + mm;
+          const now = new Date();
+          const nowMinutes = now.getHours() * 60 + now.getMinutes();
+          if (nowMinutes < scheduledMinutes) {
+            setEarlySessionNotice({
+              sessionKey: nextSessionKey,
+              timeStr: formatTime12hLocalized(lang, nextTime),
+            });
+          } else {
+            setEarlySessionNotice(null);
+          }
           onNavigateStep?.('session', nextSessionKey);
         } else {
+          setEarlySessionNotice(null);
           onNavigateStep?.('notes');
         }
       }, 700);
@@ -482,6 +536,12 @@ export function TodayView({
     copy.goToNotesBtn,
     onNavigateStep,
   ]);
+
+  useEffect(() => {
+    if (step !== 'session' || isFocusedSessionDone) {
+      setEarlySessionNotice(null);
+    }
+  }, [step, isFocusedSessionDone]);
 
   const renderDayNavigator = (compact = false) => (
     <section
@@ -919,13 +979,25 @@ export function TodayView({
             <span className="font-bold text-[#1f241c] tabular-nums">
               {formatHomeText(copy.dayShortLabel, { day: dayPlan.day, range: dayPlan.pageRange })}
             </span>
-            <button
-              type="button"
-              onClick={() => onNavigateStep?.('sessions')}
-              className="text-xs sm:text-sm font-bold text-[#4f5e48] hover:underline cursor-pointer"
-            >
-              {copy.viewAllSessionsBtn}
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              {hintsDisabled && (
+                <button
+                  type="button"
+                  onClick={enableHints}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#fcf3df] hover:bg-[#f6e6c0] border border-[#dfc282] px-2.5 py-1 text-xs font-bold text-[#8a5d14] transition-colors cursor-pointer"
+                >
+                  <Hand className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{copy.enableHintsBtn}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigateStep?.('sessions')}
+                className="text-xs sm:text-sm font-bold text-[#4f5e48] hover:underline cursor-pointer"
+              >
+                {copy.viewAllSessionsBtn}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -933,6 +1005,36 @@ export function TodayView({
       {/* Active Single Session Card (Screen 4 only) */}
       {step === 'session' && (
       <section className="max-w-2xl mx-auto w-full space-y-5">
+        {earlySessionNotice &&
+          earlySessionNotice.sessionKey === resolvedSessionKey &&
+          !isFocusedSessionDone && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-xl bg-[#fcf3df] border border-[#dfc282] px-4 py-3 flex items-start justify-between gap-3 text-[#5b3f10] shadow-xs"
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Clock className="w-5 h-5 text-[#9e6d1c] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-sm font-bold text-[#6e4a10] leading-snug">
+                    {copy.earlySessionTitle}
+                  </p>
+                  <p className="text-xs sm:text-sm text-[#5b3f10] leading-relaxed tabular-nums">
+                    {formatHomeText(copy.earlySessionMsg, {
+                      time: earlySessionNotice.timeStr,
+                    })}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEarlySessionNotice(null)}
+                className="shrink-0 rounded-lg bg-[#f3dfae] hover:bg-[#ead091] px-3 py-1.5 text-xs font-bold text-[#5b3f10] transition-colors cursor-pointer"
+              >
+                {copy.earlySessionDismiss}
+              </button>
+            </div>
+          )}
         {visibleSessionKeys.map((sessionKey, idx) => {
           const meta = settings.sessions[sessionKey];
           if (!meta) return null;
@@ -966,6 +1068,142 @@ export function TodayView({
                 : idx % 4 === 3
                   ? 'app-frame-gold'
                   : 'app-frame';
+
+          const activeCueStep:
+            | 'yesterday'
+            | 'listen'
+            | 'tafsir'
+            | 'record'
+            | 'repeat'
+            | 'far'
+            | 'nearLink'
+            | 'complete'
+            | null = (() => {
+            if (step !== 'session' || hintsDisabled || isLocked || done) return null;
+            if (
+              sessionKey === 'fajr' &&
+              dayPlan.day > 1 &&
+              yesterdayMax > 0 &&
+              (steps.yesterday ?? 0) < yesterdayMax
+            ) {
+              return 'yesterday';
+            }
+            if (targets.listen > 0 && steps.listen < targets.listen) return 'listen';
+            if (targets.tafsir > 0 && steps.tafsir < targets.tafsir) return 'tafsir';
+            if (targets.record > 0 && steps.record < targets.record) return 'record';
+            if (steps.repeat < repeatTarget) return 'repeat';
+            if (sessionKey === 'dhuhr' && targets.far > 0 && (steps.far ?? 0) < targets.far) {
+              return 'far';
+            }
+            if (
+              sessionKey === 'isha' &&
+              targets.nearLink > 0 &&
+              (steps.nearLink ?? 0) < targets.nearLink
+            ) {
+              return 'nearLink';
+            }
+            return 'complete';
+          })();
+
+          const cueBtnClass =
+            'bg-gradient-to-l from-[#c28b2c] to-[#9e6d1c] hover:from-[#b27d22] hover:to-[#8d5f15] text-white border-2 border-[#f3d48c] animate-listen-hint cursor-pointer z-10';
+
+          const renderCueBubble = (
+            label: string,
+            align: 'start' | 'center' | 'end' = 'center'
+          ) => {
+            const posClass =
+              align === 'start'
+                ? 'start-0'
+                : align === 'end'
+                  ? 'end-0'
+                  : 'left-1/2 -translate-x-1/2';
+            const arrowClass =
+              align === 'start'
+                ? 'start-6'
+                : align === 'end'
+                  ? 'end-6'
+                  : 'left-1/2 -translate-x-1/2';
+
+            return (
+              <div
+                role="note"
+                className={`absolute bottom-full mb-3 z-30 flex flex-col items-start gap-1 rounded-xl bg-[#9e6d1c] text-white px-3 py-2 text-xs font-bold shadow-xl border border-[#f3d48c] whitespace-nowrap ${posClass}`}
+              >
+                <div className="flex items-center gap-1.5 w-full">
+                  <Hand className="w-3.5 h-3.5 shrink-0 text-[#ffebb8]" aria-hidden="true" />
+                  <span>{label}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      disableHints();
+                    }}
+                    aria-label={copy.dismissHintAria}
+                    className="ms-1 w-5 h-5 rounded-full bg-white/20 hover:bg-white/30 inline-flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    disableHints();
+                  }}
+                  className="text-[11px] font-semibold text-[#ffebb8] hover:text-white underline underline-offset-2 cursor-pointer"
+                >
+                  {copy.disableHintsBtn}
+                </button>
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-full -mt-1.5 w-3 h-3 rotate-45 bg-[#9e6d1c] border-e border-b border-[#f3d48c] ${arrowClass}`}
+                />
+              </div>
+            );
+          };
+
+          const renderInlineCueBubble = (label: string) => (
+            <div
+              role="note"
+              className="inline-flex flex-col items-start gap-0.5 rounded-xl bg-[#9e6d1c] text-white px-3 py-1.5 text-xs font-bold shadow-sm border border-[#f3d48c] shrink-0 max-w-full"
+            >
+              <div className="flex items-center gap-1.5">
+                <Hand className="w-3.5 h-3.5 shrink-0 text-[#ffebb8]" aria-hidden="true" />
+                <span className="leading-snug">{label}</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    disableHints();
+                  }}
+                  aria-label={copy.dismissHintAria}
+                  className="ms-1 w-5 h-5 rounded-full bg-white/20 hover:bg-white/30 inline-flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  disableHints();
+                }}
+                className="text-[11px] font-semibold text-[#ffebb8] hover:text-white underline underline-offset-2 cursor-pointer"
+              >
+                {copy.disableHintsBtn}
+              </button>
+            </div>
+          );
+
+          const renderHandBadge = () => (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-4 left-1/2 -translate-x-1/2 z-30 inline-flex items-center justify-center w-8 h-8 rounded-full bg-white text-[#9e6d1c] border-2 border-[#c28b2c] shadow-lg animate-hand-tap"
+            >
+              <Hand className="w-4 h-4" strokeWidth={2.25} />
+            </span>
+          );
 
           return (
             <article
@@ -1022,41 +1260,47 @@ export function TodayView({
                       <span className="tabular-nums">{timeStr}</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    data-done-toggle={done ? 'true' : undefined}
-                    aria-disabled={done || isLocked}
-                    onClick={() => {
-                      if (isLocked && blockerKey) {
-                        openLockedPromptForSession(sessionKey, blockerKey);
-                        return;
-                      }
-                      if (done) {
-                        setCompletedPromptSession({ sessionKey, title: sessionTitle });
-                        return;
-                      }
-                      onToggleSession(dayPlan.day, sessionKey);
-                    }}
-                    className={`min-h-[46px] px-4 rounded-xl text-base font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                      isLocked
-                        ? 'bg-[#d8d3c5] text-[#4c483d] border border-[#bbb5a4] cursor-not-allowed'
-                        : done
-                          ? 'bg-[#63725b]/80 text-[#f8f7f2] border border-[#52604b]/70 cursor-not-allowed'
-                          : 'bg-[#ebe7dc] text-[#1f241c] hover:bg-[#dcd7c7] border border-[#bfb9a6] cursor-pointer'
-                    }`}
-                  >
-                    {isLocked ? (
-                      <>
-                        <Lock className="w-4 h-4 shrink-0" />
-                        <span>{t('today.lockedBadge')}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check className="w-4 h-4" />
-                        <span>{done ? t('today.doneBtn') : t('today.completeBtn')}</span>
-                      </>
-                    )}
-                  </button>
+                  <div className="relative shrink-0">
+                    {activeCueStep === 'complete' && renderCueBubble(copy.hintComplete, 'end')}
+                    <button
+                      type="button"
+                      data-done-toggle={done ? 'true' : undefined}
+                      aria-disabled={done || isLocked}
+                      onClick={() => {
+                        if (isLocked && blockerKey) {
+                          openLockedPromptForSession(sessionKey, blockerKey);
+                          return;
+                        }
+                        if (done) {
+                          setCompletedPromptSession({ sessionKey, title: sessionTitle });
+                          return;
+                        }
+                        onToggleSession(dayPlan.day, sessionKey);
+                      }}
+                      className={`min-h-[46px] px-4 rounded-xl text-base font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap relative ${
+                        isLocked
+                          ? 'bg-[#d8d3c5] text-[#4c483d] border border-[#bbb5a4] cursor-not-allowed'
+                          : done
+                            ? 'bg-[#63725b]/80 text-[#f8f7f2] border border-[#52604b]/70 cursor-not-allowed'
+                            : activeCueStep === 'complete'
+                              ? cueBtnClass
+                              : 'bg-[#ebe7dc] text-[#1f241c] hover:bg-[#dcd7c7] border border-[#bfb9a6] cursor-pointer'
+                      }`}
+                    >
+                      {isLocked ? (
+                        <>
+                          <Lock className="w-4 h-4 shrink-0" />
+                          <span>{t('today.lockedBadge')}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>{done ? t('today.doneBtn') : t('today.completeBtn')}</span>
+                        </>
+                      )}
+                    </button>
+                    {activeCueStep === 'complete' && renderHandBadge()}
+                  </div>
                 </div>
 
                 {isLocked && blockerKey && (
@@ -1083,6 +1327,7 @@ export function TodayView({
                   {/* Fajr Yesterday Review */}
                   {sessionKey === 'fajr' && yesterdayMax > 0 && (
                     <div className="space-y-2.5 pb-4 border-b border-[#e2ddd0]">
+                      {activeCueStep === 'yesterday' && renderInlineCueBubble(copy.hintYesterday)}
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-sm font-bold text-[#6b5536] tabular-nums">
                           {t('today.yesterdayLabel', { max: yesterdayMax })}
@@ -1098,52 +1343,66 @@ export function TodayView({
                       </p>
                       {dayPlan.day > 1 &&
                         (yesterdayMax <= 7 ? (
-                          <div className="flex items-center gap-1.5 pt-1">
-                            {Array.from({ length: yesterdayMax }, (_, i) => i + 1).map((n) => {
-                              const active = (steps.yesterday ?? 0) >= n;
-                              return (
-                                <button
-                                  key={n}
-                                  type="button"
-                                  onClick={() =>
-                                    onUpdateStepCount(
-                                      dayPlan.day,
-                                      sessionKey,
-                                      'yesterday',
-                                      (steps.yesterday ?? 0) === n ? n - 1 : n,
-                                      yesterdayMax
-                                    )
-                                  }
-                                  aria-label={t('today.yesterdayBtnAria', { n })}
-                                  className={`flex-1 min-h-[42px] rounded-lg text-sm font-bold tabular-nums transition-colors cursor-pointer ${
-                                    active
-                                      ? 'bg-[#7a6544] text-white'
-                                      : 'bg-[#f1ede3] text-[#3d3426] hover:bg-[#e5dcc9]'
-                                  }`}
-                                >
-                                  {n}
-                                </button>
-                              );
-                            })}
+                          <div className="relative pt-1">
+                            <div className="flex items-center gap-1.5">
+                              {Array.from({ length: yesterdayMax }, (_, i) => i + 1).map((n) => {
+                                const active = (steps.yesterday ?? 0) >= n;
+                                const isCueTarget =
+                                  activeCueStep === 'yesterday' && n === (steps.yesterday ?? 0) + 1;
+                                return (
+                                  <button
+                                    key={n}
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateStepCount(
+                                        dayPlan.day,
+                                        sessionKey,
+                                        'yesterday',
+                                        (steps.yesterday ?? 0) === n ? n - 1 : n,
+                                        yesterdayMax
+                                      )
+                                    }
+                                    aria-label={t('today.yesterdayBtnAria', { n })}
+                                    className={`flex-1 min-h-[44px] rounded-lg text-sm font-bold tabular-nums transition-colors relative ${
+                                      isCueTarget
+                                        ? cueBtnClass
+                                        : active
+                                          ? 'bg-[#7a6544] text-white cursor-pointer'
+                                          : 'bg-[#f1ede3] text-[#3d3426] hover:bg-[#e5dcc9] cursor-pointer'
+                                    }`}
+                                  >
+                                    {n}
+                                    {isCueTarget && renderHandBadge()}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
                         ) : (
                           <div className="flex items-center gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onUpdateStepCount(
-                                  dayPlan.day,
-                                  sessionKey,
-                                  'yesterday',
-                                  (steps.yesterday ?? 0) + 1,
-                                  yesterdayMax
-                                )
-                              }
-                              disabled={(steps.yesterday ?? 0) >= yesterdayMax}
-                              className="flex-1 min-h-[42px] rounded-xl bg-[#7a6544] text-white text-sm font-bold disabled:opacity-45 cursor-pointer"
-                            >
-                              {t('today.yesterdayPlus1')}
-                            </button>
+                            <div className="relative flex-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateStepCount(
+                                    dayPlan.day,
+                                    sessionKey,
+                                    'yesterday',
+                                    (steps.yesterday ?? 0) + 1,
+                                    yesterdayMax
+                                  )
+                                }
+                                disabled={(steps.yesterday ?? 0) >= yesterdayMax}
+                                className={`w-full min-h-[44px] rounded-xl text-sm font-bold disabled:opacity-45 relative ${
+                                  activeCueStep === 'yesterday'
+                                    ? cueBtnClass
+                                    : 'bg-[#7a6544] text-white cursor-pointer'
+                                }`}
+                              >
+                                {t('today.yesterdayPlus1')}
+                              </button>
+                              {activeCueStep === 'yesterday' && renderHandBadge()}
+                            </div>
                             <button
                               type="button"
                               aria-disabled={done}
@@ -1192,80 +1451,137 @@ export function TodayView({
                     {/* Preparation Actions (Direct Listen / Tafsir / RAM Record) */}
                     {(targets.listen > 0 || targets.tafsir > 0 || targets.record > 0) && (
                       <div className="grid grid-cols-3 gap-2 pt-1">
-                        {targets.listen > 0 && (
-                          <button
-                            type="button"
-                            aria-disabled={done}
-                            onClick={() => openToolModal('listen', sessionKey)}
-                            className={`min-h-[48px] px-2 rounded-xl text-sm sm:text-base font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                              done
-                                ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
-                                : steps.listen >= targets.listen
-                                  ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9] cursor-pointer'
-                                  : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0] cursor-pointer'
-                            }`}
-                          >
-                            {steps.listen >= targets.listen ? (
-                              <Check className="w-4 h-4 shrink-0" />
-                            ) : (
-                              <Headphones className="w-4 h-4 shrink-0 text-[#4f5e48]" />
-                            )}
-                            <span className="truncate">{t('today.listen')}</span>
-                            <span className="tabular-nums text-xs sm:text-sm font-semibold opacity-85">
-                              {steps.listen}/{targets.listen}
-                            </span>
-                          </button>
-                        )}
+                        {targets.listen > 0 && (() => {
+                          const isCue = activeCueStep === 'listen';
+                          return (
+                            <div className="relative">
+                              {isCue && renderCueBubble(copy.listenStartHint, 'start')}
+                              <button
+                                type="button"
+                                aria-disabled={done}
+                                onClick={() => openToolModal('listen', sessionKey)}
+                                className={`w-full min-h-[58px] px-1.5 py-1.5 rounded-xl font-bold flex flex-col items-center justify-center gap-0.5 transition-colors relative ${
+                                  done
+                                    ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
+                                    : isCue
+                                      ? cueBtnClass
+                                      : steps.listen >= targets.listen
+                                        ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9] cursor-pointer'
+                                        : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0] cursor-pointer'
+                                }`}
+                              >
+                                {steps.listen >= targets.listen ? (
+                                  <Check className="w-4 h-4 shrink-0" />
+                                ) : (
+                                  <Headphones
+                                    className={`w-4 h-4 shrink-0 ${
+                                      isCue ? 'text-white' : 'text-[#4f5e48]'
+                                    }`}
+                                  />
+                                )}
+                                <span className="text-xs leading-tight whitespace-nowrap">
+                                  {t('today.listen')}
+                                </span>
+                                <span
+                                  className={`tabular-nums text-[11px] font-semibold leading-none ${
+                                    isCue ? 'text-[#fff3d1]' : 'opacity-80'
+                                  }`}
+                                >
+                                  {steps.listen}/{targets.listen}
+                                </span>
+                              </button>
+                              {isCue && renderHandBadge()}
+                            </div>
+                          );
+                        })()}
 
-                        {targets.tafsir > 0 && (
-                          <button
-                            type="button"
-                            aria-disabled={done}
-                            onClick={() => openToolModal('tafsir', sessionKey)}
-                            className={`min-h-[48px] px-2 rounded-xl text-sm sm:text-base font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                              done
-                                ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
-                                : steps.tafsir >= targets.tafsir
-                                  ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9] cursor-pointer'
-                                  : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0] cursor-pointer'
-                            }`}
-                          >
-                            {steps.tafsir >= targets.tafsir ? (
-                              <Check className="w-4 h-4 shrink-0" />
-                            ) : (
-                              <BookOpen className="w-4 h-4 shrink-0 text-[#6b5536]" />
-                            )}
-                            <span className="truncate">{t('today.tafsir')}</span>
-                            <span className="tabular-nums text-xs sm:text-sm font-semibold opacity-85">
-                              {steps.tafsir}/{targets.tafsir}
-                            </span>
-                          </button>
-                        )}
+                        {targets.tafsir > 0 && (() => {
+                          const isCue = activeCueStep === 'tafsir';
+                          return (
+                            <div className="relative">
+                              {isCue && renderCueBubble(copy.hintTafsir, 'center')}
+                              <button
+                                type="button"
+                                aria-disabled={done}
+                                onClick={() => openToolModal('tafsir', sessionKey)}
+                                className={`w-full min-h-[58px] px-1.5 py-1.5 rounded-xl font-bold flex flex-col items-center justify-center gap-0.5 transition-colors relative ${
+                                  done
+                                    ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
+                                    : isCue
+                                      ? cueBtnClass
+                                      : steps.tafsir >= targets.tafsir
+                                        ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9] cursor-pointer'
+                                        : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0] cursor-pointer'
+                                }`}
+                              >
+                                {steps.tafsir >= targets.tafsir ? (
+                                  <Check className="w-4 h-4 shrink-0" />
+                                ) : (
+                                  <BookOpen
+                                    className={`w-4 h-4 shrink-0 ${
+                                      isCue ? 'text-white' : 'text-[#6b5536]'
+                                    }`}
+                                  />
+                                )}
+                                <span className="text-xs leading-tight whitespace-nowrap">
+                                  {t('today.tafsir')}
+                                </span>
+                                <span
+                                  className={`tabular-nums text-[11px] font-semibold leading-none ${
+                                    isCue ? 'text-[#fff3d1]' : 'opacity-80'
+                                  }`}
+                                >
+                                  {steps.tafsir}/{targets.tafsir}
+                                </span>
+                              </button>
+                              {isCue && renderHandBadge()}
+                            </div>
+                          );
+                        })()}
 
-                        {targets.record > 0 && (
-                          <button
-                            type="button"
-                            aria-disabled={done}
-                            onClick={() => openToolModal('record', sessionKey)}
-                            className={`min-h-[48px] px-2 rounded-xl text-sm sm:text-base font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                              done
-                                ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
-                                : steps.record >= targets.record
-                                  ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9] cursor-pointer'
-                                  : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0] cursor-pointer'
-                            }`}
-                          >
-                            {steps.record >= targets.record ? (
-                              <Check className="w-4 h-4 shrink-0" />
-                            ) : (
-                              <Mic className="w-4 h-4 shrink-0 text-[#8f2424]" />
-                            )}
-                            <span className="truncate">{t('today.record')}</span>
-                            <span className="tabular-nums text-xs sm:text-sm font-semibold opacity-85">
-                              {steps.record}/{targets.record}
-                            </span>
-                          </button>
-                        )}
+                        {targets.record > 0 && (() => {
+                          const isCue = activeCueStep === 'record';
+                          return (
+                            <div className="relative">
+                              {isCue && renderCueBubble(copy.hintRecord, 'end')}
+                              <button
+                                type="button"
+                                aria-disabled={done}
+                                onClick={() => openToolModal('record', sessionKey)}
+                                className={`w-full min-h-[58px] px-1.5 py-1.5 rounded-xl font-bold flex flex-col items-center justify-center gap-0.5 transition-colors relative ${
+                                  done
+                                    ? 'bg-[#d9d7ce] text-[#5c6056] border border-[#bdbab0] opacity-75 cursor-not-allowed'
+                                    : isCue
+                                      ? cueBtnClass
+                                      : steps.record >= targets.record
+                                        ? 'bg-[#e3ece0] text-[#2f4528] border border-[#bfd0b9] cursor-pointer'
+                                        : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] border border-[#c8c2b0] cursor-pointer'
+                                }`}
+                              >
+                                {steps.record >= targets.record ? (
+                                  <Check className="w-4 h-4 shrink-0" />
+                                ) : (
+                                  <Mic
+                                    className={`w-4 h-4 shrink-0 ${
+                                      isCue ? 'text-white' : 'text-[#8f2424]'
+                                    }`}
+                                  />
+                                )}
+                                <span className="text-xs leading-tight whitespace-nowrap">
+                                  {t('today.record')}
+                                </span>
+                                <span
+                                  className={`tabular-nums text-[11px] font-semibold leading-none ${
+                                    isCue ? 'text-[#fff3d1]' : 'opacity-80'
+                                  }`}
+                                >
+                                  {steps.record}/{targets.record}
+                                </span>
+                              </button>
+                              {isCue && renderHandBadge()}
+                            </div>
+                          );
+                        })()}
                       </div>
                     )}
 
@@ -1280,23 +1596,32 @@ export function TodayView({
                         />
                       </div>
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateStepCount(
-                              dayPlan.day,
-                              sessionKey,
-                              'repeat',
-                              steps.repeat + 1,
-                              repeatTarget
-                            )
-                          }
-                          disabled={steps.repeat >= repeatTarget}
-                          className="flex-1 min-h-[50px] rounded-xl bg-[#4f5e48] text-white text-base font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#3f4d39] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                        >
-                          <Plus className="w-5 h-5" />
-                          <span>{t('today.repeatPlus1')}</span>
-                        </button>
+                        <div className="relative flex-1">
+                          {activeCueStep === 'repeat' &&
+                            renderCueBubble(copy.hintRepeat, 'center')}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateStepCount(
+                                dayPlan.day,
+                                sessionKey,
+                                'repeat',
+                                steps.repeat + 1,
+                                repeatTarget
+                              )
+                            }
+                            disabled={steps.repeat >= repeatTarget}
+                            className={`w-full min-h-[50px] rounded-xl text-base font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed transition-colors relative ${
+                              activeCueStep === 'repeat'
+                                ? cueBtnClass
+                                : 'bg-[#4f5e48] text-white hover:bg-[#3f4d39] cursor-pointer'
+                            }`}
+                          >
+                            <Plus className="w-5 h-5" />
+                            <span>{t('today.repeatPlus1')}</span>
+                          </button>
+                          {activeCueStep === 'repeat' && renderHandBadge()}
+                        </div>
                         <button
                           type="button"
                           onClick={() =>
@@ -1346,6 +1671,7 @@ export function TodayView({
                   {/* Dhuhr Far Revision */}
                   {sessionKey === 'dhuhr' && targets.far > 0 && (
                     <div className="space-y-2.5">
+                      {activeCueStep === 'far' && renderInlineCueBubble(copy.hintFar)}
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-sm font-bold text-[#2c4a57] tabular-nums">
                           {t('today.farLabel', { max: targets.far })}
@@ -1359,36 +1685,42 @@ export function TodayView({
                       <p className="text-base font-semibold text-[#1f241c] leading-relaxed">
                         {detail.farText}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateStepCount(
-                            dayPlan.day,
-                            sessionKey,
-                            'far',
-                            (steps.far ?? 0) >= targets.far ? 0 : (steps.far ?? 0) + 1,
-                            targets.far
-                          )
-                        }
-                        className={`w-full min-h-[44px] rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
-                          (steps.far ?? 0) >= targets.far
-                            ? 'bg-[#dde6ea] text-[#1f353e]'
-                            : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0]'
-                        }`}
-                      >
-                        {(steps.far ?? 0) >= targets.far && <Check className="w-4 h-4" />}
-                        <span>
-                          {(steps.far ?? 0) >= targets.far
-                            ? t('today.farDone')
-                            : t('today.farReview', { count: steps.far ?? 0, max: targets.far })}
-                        </span>
-                      </button>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateStepCount(
+                              dayPlan.day,
+                              sessionKey,
+                              'far',
+                              (steps.far ?? 0) >= targets.far ? 0 : (steps.far ?? 0) + 1,
+                              targets.far
+                            )
+                          }
+                          className={`w-full min-h-[46px] rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors tabular-nums relative ${
+                            activeCueStep === 'far'
+                              ? cueBtnClass
+                              : (steps.far ?? 0) >= targets.far
+                                ? 'bg-[#dde6ea] text-[#1f353e] cursor-pointer'
+                                : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] cursor-pointer'
+                          }`}
+                        >
+                          {(steps.far ?? 0) >= targets.far && <Check className="w-4 h-4" />}
+                          <span>
+                            {(steps.far ?? 0) >= targets.far
+                              ? t('today.farDone')
+                              : t('today.farReview', { count: steps.far ?? 0, max: targets.far })}
+                          </span>
+                        </button>
+                        {activeCueStep === 'far' && renderHandBadge()}
+                      </div>
                     </div>
                   )}
 
                   {/* Isha Cumulative Near Link */}
                   {sessionKey === 'isha' && targets.nearLink > 0 && (
                     <div className="space-y-2.5">
+                      {activeCueStep === 'nearLink' && renderInlineCueBubble(copy.hintNearLink)}
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-sm font-bold text-[#6e342a] tabular-nums">
                           {t('today.nearLinkLabel', { max: targets.nearLink })}
@@ -1400,37 +1732,42 @@ export function TodayView({
                       <p className="text-base font-semibold text-[#1f241c] leading-relaxed">
                         {detail.nearLinkText}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateStepCount(
-                            dayPlan.day,
-                            sessionKey,
-                            'nearLink',
-                            (steps.nearLink ?? 0) >= targets.nearLink
-                              ? 0
-                              : (steps.nearLink ?? 0) + 1,
-                            targets.nearLink
-                          )
-                        }
-                        className={`w-full min-h-[44px] rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
-                          (steps.nearLink ?? 0) >= targets.nearLink
-                            ? 'bg-[#f0e2de] text-[#54251d]'
-                            : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0]'
-                        }`}
-                      >
-                        {(steps.nearLink ?? 0) >= targets.nearLink && (
-                          <Check className="w-4 h-4" />
-                        )}
-                        <span>
-                          {(steps.nearLink ?? 0) >= targets.nearLink
-                            ? t('today.nearLinkDone')
-                            : t('today.nearLinkProgress', {
-                                count: steps.nearLink ?? 0,
-                                max: targets.nearLink,
-                              })}
-                        </span>
-                      </button>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateStepCount(
+                              dayPlan.day,
+                              sessionKey,
+                              'nearLink',
+                              (steps.nearLink ?? 0) >= targets.nearLink
+                                ? 0
+                                : (steps.nearLink ?? 0) + 1,
+                              targets.nearLink
+                            )
+                          }
+                          className={`w-full min-h-[46px] rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors tabular-nums relative ${
+                            activeCueStep === 'nearLink'
+                              ? cueBtnClass
+                              : (steps.nearLink ?? 0) >= targets.nearLink
+                                ? 'bg-[#f0e2de] text-[#54251d] cursor-pointer'
+                                : 'bg-[#edeae0] text-[#1f241c] hover:bg-[#e1dcd0] cursor-pointer'
+                          }`}
+                        >
+                          {(steps.nearLink ?? 0) >= targets.nearLink && (
+                            <Check className="w-4 h-4" />
+                          )}
+                          <span>
+                            {(steps.nearLink ?? 0) >= targets.nearLink
+                              ? t('today.nearLinkDone')
+                              : t('today.nearLinkProgress', {
+                                  count: steps.nearLink ?? 0,
+                                  max: targets.nearLink,
+                                })}
+                          </span>
+                        </button>
+                        {activeCueStep === 'nearLink' && renderHandBadge()}
+                      </div>
                     </div>
                   )}
                 </div>

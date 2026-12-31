@@ -190,9 +190,19 @@ function sanitizePositiveInt(val: unknown, fallback: number, min: number, max: n
 }
 
 function mergeScope(incScope: Partial<PlanScopeConfig> | undefined): PlanScopeConfig {
+  const rawSelected = Array.isArray(incScope?.selectedSurahs)
+    ? Array.from(
+        new Set(
+          incScope.selectedSurahs
+            .map((n) => Math.round(Number(n)))
+            .filter((n) => Number.isFinite(n) && n >= 1 && n <= 114)
+        )
+      ).sort((a, b) => a - b)
+    : undefined;
   return {
     mode:
       incScope?.mode === 'surahs' ||
+      incScope?.mode === 'selectedSurahs' ||
       incScope?.mode === 'juz' ||
       incScope?.mode === 'pages' ||
       incScope?.mode === 'ayahs' ||
@@ -201,6 +211,7 @@ function mergeScope(incScope: Partial<PlanScopeConfig> | undefined): PlanScopeCo
         : DEFAULT_SCOPE.mode,
     fromSurah: sanitizePositiveInt(incScope?.fromSurah, DEFAULT_SCOPE.fromSurah, 1, 114),
     toSurah: sanitizePositiveInt(incScope?.toSurah, DEFAULT_SCOPE.toSurah, 1, 114),
+    ...(rawSelected && rawSelected.length > 0 ? { selectedSurahs: rawSelected } : {}),
     fromAyah: sanitizePositiveInt(incScope?.fromAyah, DEFAULT_SCOPE.fromAyah, 1, 286),
     toAyah: sanitizePositiveInt(incScope?.toAyah, DEFAULT_SCOPE.toAyah, 1, 286),
     fromJuz: sanitizePositiveInt(incScope?.fromJuz, DEFAULT_SCOPE.fromJuz, 1, 30),

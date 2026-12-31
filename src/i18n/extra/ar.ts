@@ -124,10 +124,12 @@ export const extraAr = {
 
   // Scope Builder Section
   'scope.modeSurahs': 'حسب السور',
+  'scope.modeSelectedSurahs': 'سور متفرقة',
   'scope.modeJuz': 'حسب الأجزاء',
   'scope.modePages': 'حسب الصفحات',
   'scope.modeAyahs': 'حسب الآيات',
   'scope.tabSurahs': 'السور',
+  'scope.tabSelectedSurahs': 'سور متفرقة',
   'scope.tabJuz': 'الأجزاء',
   'scope.tabPages': 'الصفحات',
   'scope.tabAyahs': 'الآيات',

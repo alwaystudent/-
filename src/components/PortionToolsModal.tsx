@@ -120,6 +120,8 @@ export function PortionToolsModal({
   const tafsirAudioRef = useRef<HTMLAudioElement | null>(null);
   const pendingSeekSecRef = useRef<number | null>(null);
   const autoAdvancedBoundRef = useRef(false);
+  const autoPlayedTafsirRef = useRef(false);
+  const tafsirCompletedOnceRef = useRef(false);
   const [tafsirAudioSource, setTafsirAudioSource] = useState<AudioTafsirSource>('tabari');
   const [tafsirPortionOnly, setTafsirPortionOnly] = useState<boolean>(true);
   const [tafsirTracks, setTafsirTracks] = useState<AudioTafsirTrack[]>([]);
@@ -134,6 +136,8 @@ export function PortionToolsModal({
 
   // --- Record (RAM-only) state ---
   const studioSessionRef = useRef<StudioAudioSession | null>(null);
+  const rawFallbackStreamRef = useRef<MediaStream | null>(null);
+  const recordRequestIdRef = useRef(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const ramChunksRef = useRef<Blob[]>([]);
   const ramBlobUrlRef = useRef<string | null>(null);
@@ -182,6 +186,10 @@ export function PortionToolsModal({
     if (studioSessionRef.current) {
       studioSessionRef.current.dispose();
       studioSessionRef.current = null;
+    }
+    if (rawFallbackStreamRef.current) {
+      rawFallbackStreamRef.current.getTracks().forEach((track) => track.stop());
+      rawFallbackStreamRef.current = null;
     }
     setMicLevel(0);
   }, []);
@@ -303,6 +311,7 @@ export function PortionToolsModal({
 
   // --- Start RAM recording automatically ---
   const startRamRecording = useCallback(async () => {
+    const reqId = ++recordRequestIdRef.current;
     refreshWakeLockNow();
     purgeRamRecording(false);
     stopRecordingImmediately(true);
@@ -310,15 +319,41 @@ export function PortionToolsModal({
     setRecordSeconds(0);
     setRecordStage('requesting');
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== 'function' ||
+      typeof MediaRecorder === 'undefined'
+    ) {
       setRecordError(t('tools.micUnsupported'));
       setRecordStage('error');
       return;
     }
 
     try {
-      const session = await createStudioAudioSession(DEFAULT_STUDIO_AUDIO_SETTINGS);
-      studioSessionRef.current = session;
+      let targetStream: MediaStream;
+      try {
+        const session = await createStudioAudioSession(DEFAULT_STUDIO_AUDIO_SETTINGS);
+        if (reqId !== recordRequestIdRef.current) {
+          session.dispose();
+          return;
+        }
+        studioSessionRef.current = session;
+        targetStream = session.processedStream;
+      } catch (audioErr) {
+        if (reqId !== recordRequestIdRef.current) return;
+        if (audioErr instanceof Error && audioErr.message === 'AUDIO_CTX_UNAVAILABLE') {
+          const fallbackStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (reqId !== recordRequestIdRef.current) {
+            fallbackStream.getTracks().forEach((track) => track.stop());
+            return;
+          }
+          rawFallbackStreamRef.current = fallbackStream;
+          targetStream = fallbackStream;
+        } else {
+          throw audioErr;
+        }
+      }
 
       const mimeCandidates = [
         'audio/webm;codecs=opus',
@@ -327,16 +362,24 @@ export function PortionToolsModal({
         'audio/ogg;codecs=opus',
       ];
       const supportedMime =
-        typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function'
+        typeof MediaRecorder.isTypeSupported === 'function'
           ? mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m))
           : undefined;
 
-      const recorder = new MediaRecorder(
-        session.processedStream,
-        supportedMime
-          ? { mimeType: supportedMime, audioBitsPerSecond: 128000 }
-          : { audioBitsPerSecond: 128000 }
-      );
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(
+          targetStream,
+          supportedMime
+            ? { mimeType: supportedMime, audioBitsPerSecond: 128000 }
+            : { audioBitsPerSecond: 128000 }
+        );
+      } catch {
+        recorder = supportedMime
+          ? new MediaRecorder(targetStream, { mimeType: supportedMime })
+          : new MediaRecorder(targetStream);
+      }
+
       mediaRecorderRef.current = recorder;
       ramChunksRef.current = [];
       discardOnStopRef.current = false;
@@ -348,6 +391,7 @@ export function PortionToolsModal({
       };
 
       recorder.onstop = () => {
+        if (mediaRecorderRef.current !== recorder) return;
         stopMicHardware();
         if (discardOnStopRef.current || ramChunksRef.current.length === 0) {
           ramChunksRef.current = [];
@@ -372,21 +416,24 @@ export function PortionToolsModal({
         setRecordSeconds(Math.floor((Date.now() - startedAt) / 1000));
       }, 250);
 
-      // Live audio level meter
-      const tickLevel = () => {
-        if (!studioSessionRef.current) return;
-        setMicLevel(studioSessionRef.current.readLevel());
+      // Live audio level meter (when Web Audio pipeline is active)
+      if (studioSessionRef.current) {
+        const tickLevel = () => {
+          if (!studioSessionRef.current) return;
+          setMicLevel(studioSessionRef.current.readLevel());
+          levelRafRef.current = requestAnimationFrame(tickLevel);
+        };
         levelRafRef.current = requestAnimationFrame(tickLevel);
-      };
-      levelRafRef.current = requestAnimationFrame(tickLevel);
+      }
     } catch (err) {
+      if (reqId !== recordRequestIdRef.current) return;
       stopMicHardware();
       const name = err instanceof DOMException ? err.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         setRecordError(t('tools.micDenied'));
       } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
         setRecordError(t('tools.micNotFound'));
-      } else if (name === 'NotReadableError') {
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
         setRecordError(t('tools.micBusy'));
       } else {
         setRecordError(t('tools.micErr'));
@@ -398,11 +445,14 @@ export function PortionToolsModal({
   // --- Lifecycle on modal open/close ---
   useEffect(() => {
     if (!isOpen) {
+      recordRequestIdRef.current += 1;
       stopListenAudio();
       stopTafsirAudio();
       stopRecordingImmediately(true);
       purgeRamRecording(false);
       autoPlayedListenRef.current = false;
+      autoPlayedTafsirRef.current = false;
+      tafsirCompletedOnceRef.current = false;
       return;
     }
 
@@ -416,6 +466,8 @@ export function PortionToolsModal({
     setShowTextInRecord(false);
     setRecordStepCredited(false);
     autoPlayedListenRef.current = false;
+    autoPlayedTafsirRef.current = false;
+    tafsirCompletedOnceRef.current = false;
 
     const load = async () => {
       try {
@@ -443,6 +495,7 @@ export function PortionToolsModal({
 
     return () => {
       cancelled = true;
+      recordRequestIdRef.current += 1;
       stopListenAudio();
       stopTafsirAudio();
       stopRecordingImmediately(true);
@@ -461,6 +514,7 @@ export function PortionToolsModal({
     }
 
     let cancelled = false;
+    autoPlayedTafsirRef.current = false;
     stopTafsirAudio();
     setLoadingTafsirAudio(true);
     setTafsirAudioError(null);
@@ -497,6 +551,41 @@ export function PortionToolsModal({
       playListenIdx(ayahs, 0);
     }
   }, [isOpen, mode, ayahs, playListenIdx]);
+
+  // Auto-start real audio tafsir playback as soon as matching tracks are resolved
+  useEffect(() => {
+    if (
+      !isOpen ||
+      mode !== 'tafsir' ||
+      loadingTafsirAudio ||
+      tafsirTracks.length === 0 ||
+      autoPlayedTafsirRef.current
+    ) {
+      return;
+    }
+    const audio = tafsirAudioRef.current;
+    const firstTrack = tafsirTracks[0];
+    if (!audio || !firstTrack) return;
+    autoPlayedTafsirRef.current = true;
+    setTafsirAudioError(null);
+    setTafsirBoundsNotice(null);
+    pendingSeekSecRef.current = null;
+    autoAdvancedBoundRef.current = false;
+    if (audio.src !== firstTrack.url) {
+      audio.src = firstTrack.url;
+    } else {
+      audio.currentTime = 0;
+    }
+    audio.playbackRate = tafsirAudioSpeed;
+    refreshWakeLockNow();
+    const p = audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => setTafsirAudioPlaying(true)).catch(() => {
+        setTafsirAudioPlaying(false);
+        setTafsirAudioError(t('tools.tafsirPressPlay'));
+      });
+    }
+  }, [isOpen, mode, loadingTafsirAudio, tafsirTracks, tafsirAudioSpeed, t]);
 
   // Apply speed changes live
   useEffect(() => {
@@ -801,6 +890,10 @@ export function PortionToolsModal({
             } else {
               setTafsirAudioPlaying(false);
               setTafsirBoundsNotice(t('tools.tafsirEnded'));
+              if (!tafsirCompletedOnceRef.current) {
+                tafsirCompletedOnceRef.current = true;
+                onCompleteStep('tafsir');
+              }
             }
           }}
           onTimeUpdate={(e) => {
@@ -823,6 +916,10 @@ export function PortionToolsModal({
                 e.currentTarget.pause();
                 setTafsirAudioPlaying(false);
                 setTafsirBoundsNotice(t('tools.tafsirBoundsEnded'));
+                if (!tafsirCompletedOnceRef.current) {
+                  tafsirCompletedOnceRef.current = true;
+                  onCompleteStep('tafsir');
+                }
               }
             }
           }}
