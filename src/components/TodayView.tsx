@@ -82,6 +82,12 @@ interface TodayViewProps {
   highlightedSessionKey?: SessionKey | null;
   hintsDisabled?: boolean;
   onSetHintsDisabled?: (disabled: boolean) => void;
+  resumeToolRequest?: {
+    sessionKey: SessionKey;
+    mode: PortionToolMode;
+    token: number;
+  } | null;
+  onToolModeChange?: (mode: PortionToolMode | null, sessionKey: SessionKey | null) => void;
 }
 
 export function TodayView({
@@ -109,6 +115,8 @@ export function TodayView({
   highlightedSessionKey = null,
   hintsDisabled: hintsDisabledProp,
   onSetHintsDisabled,
+  resumeToolRequest = null,
+  onToolModeChange,
 }: TodayViewProps) {
 
   const { t, lang, isRTL } = useI18n();
@@ -213,6 +221,40 @@ export function TodayView({
       blockerLabel: t('today.goToSession', { title: blockerTitle }),
     });
   };
+
+  const lastResumeTokenRef = useRef<number>(0);
+  const hadToolOpenRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (toolModal) {
+      hadToolOpenRef.current = true;
+      onToolModeChange?.(toolModal.mode, toolModal.sessionKey);
+      return;
+    }
+    if (hadToolOpenRef.current) {
+      hadToolOpenRef.current = false;
+      onToolModeChange?.(null, null);
+    }
+  }, [toolModal, onToolModeChange]);
+
+  useEffect(() => {
+    if (!resumeToolRequest) return;
+    if (resumeToolRequest.token === lastResumeTokenRef.current) return;
+    lastResumeTokenRef.current = resumeToolRequest.token;
+    const meta = settings.sessions[resumeToolRequest.sessionKey];
+    if (!meta || !meta.enabled) return;
+    if (progress?.completed[resumeToolRequest.sessionKey]) return;
+    const blockerKey = getBlockingSessionKey(resumeToolRequest.sessionKey);
+    if (blockerKey) return;
+    const title = translateSessionTitle(lang, resumeToolRequest.sessionKey, meta.title);
+    setToolModal({
+      mode: resumeToolRequest.mode,
+      sessionKey: resumeToolRequest.sessionKey,
+      sessionTitle: title,
+      portionLabel: getDaySessionDetail(dayPlan, resumeToolRequest.sessionKey).newText,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeToolRequest?.token]);
 
   const openToolModal = (mode: PortionToolMode, sessionKey: SessionKey) => {
     const meta = settings.sessions[sessionKey];
@@ -1108,31 +1150,26 @@ export function TodayView({
           const cueBtnClass =
             'bg-gradient-to-l from-[#c28b2c] to-[#9e6d1c] hover:from-[#b27d22] hover:to-[#8d5f15] text-white border-2 border-[#f3d48c] animate-listen-hint cursor-pointer z-10';
 
-          const renderCueBubble = (
+          const renderInlineCueBubble = (
             label: string,
-            align: 'start' | 'center' | 'end' = 'center'
+            showDownPointer = false,
+            pointerAlign: 'start' | 'center' | 'end' = 'start'
           ) => {
-            const posClass =
-              align === 'start'
-                ? 'start-0'
-                : align === 'end'
-                  ? 'end-0'
-                  : 'left-1/2 -translate-x-1/2';
-            const arrowClass =
-              align === 'start'
+            const pointerPos =
+              pointerAlign === 'start'
                 ? 'start-6'
-                : align === 'end'
+                : pointerAlign === 'end'
                   ? 'end-6'
                   : 'left-1/2 -translate-x-1/2';
 
             return (
               <div
                 role="note"
-                className={`absolute bottom-full mb-3 z-30 flex flex-col items-start gap-1 rounded-xl bg-[#9e6d1c] text-white px-3 py-2 text-xs font-bold shadow-xl border border-[#f3d48c] whitespace-nowrap ${posClass}`}
+                className="relative inline-flex flex-col items-start gap-0.5 rounded-xl bg-[#c28b2c]/15 backdrop-blur-[1px] text-[#5c3c09] px-3 py-1.5 text-xs font-bold shadow-xs border border-[#b88224]/60 shrink-0 max-w-full"
               >
-                <div className="flex items-center gap-1.5 w-full">
-                  <Hand className="w-3.5 h-3.5 shrink-0 text-[#ffebb8]" aria-hidden="true" />
-                  <span>{label}</span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <Hand className="w-3.5 h-3.5 shrink-0 text-[#8a5d14]" aria-hidden="true" />
+                  <span className="leading-snug">{label}</span>
                   <button
                     type="button"
                     onClick={(e) => {
@@ -1140,7 +1177,7 @@ export function TodayView({
                       disableHints();
                     }}
                     aria-label={copy.dismissHintAria}
-                    className="ms-1 w-5 h-5 rounded-full bg-white/20 hover:bg-white/30 inline-flex items-center justify-center cursor-pointer shrink-0"
+                    className="ms-1 w-5 h-5 rounded-full bg-[#9e6d1c]/15 hover:bg-[#9e6d1c]/25 text-[#5c3c09] inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1151,57 +1188,26 @@ export function TodayView({
                     e.stopPropagation();
                     disableHints();
                   }}
-                  className="text-[11px] font-semibold text-[#ffebb8] hover:text-white underline underline-offset-2 cursor-pointer"
+                  className="text-[11px] font-semibold text-[#754d0c] hover:text-[#452c04] underline underline-offset-2 cursor-pointer"
                 >
                   {copy.disableHintsBtn}
                 </button>
-                <span
-                  aria-hidden="true"
-                  className={`absolute top-full -mt-1.5 w-3 h-3 rotate-45 bg-[#9e6d1c] border-e border-b border-[#f3d48c] ${arrowClass}`}
-                />
+                {showDownPointer && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-full -mt-1.5 w-2.5 h-2.5 rotate-45 bg-[#e6d3ad]/45 border-e border-b border-[#b88224]/60 ${pointerPos}`}
+                  />
+                )}
               </div>
             );
           };
 
-          const renderInlineCueBubble = (label: string) => (
-            <div
-              role="note"
-              className="inline-flex flex-col items-start gap-0.5 rounded-xl bg-[#9e6d1c] text-white px-3 py-1.5 text-xs font-bold shadow-sm border border-[#f3d48c] shrink-0 max-w-full"
-            >
-              <div className="flex items-center gap-1.5">
-                <Hand className="w-3.5 h-3.5 shrink-0 text-[#ffebb8]" aria-hidden="true" />
-                <span className="leading-snug">{label}</span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    disableHints();
-                  }}
-                  aria-label={copy.dismissHintAria}
-                  className="ms-1 w-5 h-5 rounded-full bg-white/20 hover:bg-white/30 inline-flex items-center justify-center cursor-pointer shrink-0"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  disableHints();
-                }}
-                className="text-[11px] font-semibold text-[#ffebb8] hover:text-white underline underline-offset-2 cursor-pointer"
-              >
-                {copy.disableHintsBtn}
-              </button>
-            </div>
-          );
-
           const renderHandBadge = () => (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-4 left-1/2 -translate-x-1/2 z-30 inline-flex items-center justify-center w-8 h-8 rounded-full bg-white text-[#9e6d1c] border-2 border-[#c28b2c] shadow-lg animate-hand-tap"
+              className="pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center justify-center w-7 h-7 rounded-full bg-white/80 backdrop-blur-[1px] text-[#8a5d14] border-2 border-[#c28b2c]/70 shadow-sm animate-hand-tap"
             >
-              <Hand className="w-4 h-4" strokeWidth={2.25} />
+              <Hand className="w-3.5 h-3.5" strokeWidth={2.25} />
             </span>
           );
 
@@ -1222,6 +1228,11 @@ export function TodayView({
               }`}
             >
               <div className="space-y-4">
+                {activeCueStep === 'complete' && (
+                  <div className="flex justify-end pb-1">
+                    {renderInlineCueBubble(copy.hintComplete, true, 'end')}
+                  </div>
+                )}
                 {/* Session Header */}
                 <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#e2ddd0]">
                   <div className="space-y-1 min-w-0">
@@ -1261,7 +1272,6 @@ export function TodayView({
                     </div>
                   </div>
                   <div className="relative shrink-0">
-                    {activeCueStep === 'complete' && renderCueBubble(copy.hintComplete, 'end')}
                     <button
                       type="button"
                       data-done-toggle={done ? 'true' : undefined}
@@ -1450,12 +1460,33 @@ export function TodayView({
 
                     {/* Preparation Actions (Direct Listen / Tafsir / RAM Record) */}
                     {(targets.listen > 0 || targets.tafsir > 0 || targets.record > 0) && (
-                      <div className="grid grid-cols-3 gap-2 pt-1">
+                      <div className="space-y-2.5 pt-1">
+                        {activeCueStep === 'listen' && (
+                          <div className="flex justify-start">
+                            {renderInlineCueBubble(copy.listenStartHint, true, 'start')}
+                          </div>
+                        )}
+                        {activeCueStep === 'tafsir' && (
+                          <div className="flex justify-center">
+                            {renderInlineCueBubble(copy.hintTafsir, true, 'center')}
+                          </div>
+                        )}
+                        {activeCueStep === 'record' && (
+                          <div className="flex justify-end">
+                            {renderInlineCueBubble(copy.hintRecord, true, 'end')}
+                          </div>
+                        )}
+                        <div className={`grid grid-cols-3 gap-2 ${
+                          activeCueStep === 'listen' ||
+                          activeCueStep === 'tafsir' ||
+                          activeCueStep === 'record'
+                            ? 'pb-2'
+                            : ''
+                        }`}>
                         {targets.listen > 0 && (() => {
                           const isCue = activeCueStep === 'listen';
                           return (
                             <div className="relative">
-                              {isCue && renderCueBubble(copy.listenStartHint, 'start')}
                               <button
                                 type="button"
                                 aria-disabled={done}
@@ -1499,7 +1530,6 @@ export function TodayView({
                           const isCue = activeCueStep === 'tafsir';
                           return (
                             <div className="relative">
-                              {isCue && renderCueBubble(copy.hintTafsir, 'center')}
                               <button
                                 type="button"
                                 aria-disabled={done}
@@ -1543,7 +1573,6 @@ export function TodayView({
                           const isCue = activeCueStep === 'record';
                           return (
                             <div className="relative">
-                              {isCue && renderCueBubble(copy.hintRecord, 'end')}
                               <button
                                 type="button"
                                 aria-disabled={done}
@@ -1582,6 +1611,7 @@ export function TodayView({
                             </div>
                           );
                         })()}
+                        </div>
                       </div>
                     )}
 
@@ -1595,10 +1625,13 @@ export function TodayView({
                           style={{ transform: `scaleX(${Math.max(0.005, repeatPct / 100)})` }}
                         />
                       </div>
-                      <div className="flex items-center gap-2">
+                      {activeCueStep === 'repeat' && (
+                        <div className="flex justify-start pb-1">
+                          {renderInlineCueBubble(copy.hintRepeat, true, 'start')}
+                        </div>
+                      )}
+                      <div className={`flex items-center gap-2 ${activeCueStep === 'repeat' ? 'pb-2' : ''}`}>
                         <div className="relative flex-1">
-                          {activeCueStep === 'repeat' &&
-                            renderCueBubble(copy.hintRepeat, 'center')}
                           <button
                             type="button"
                             onClick={() =>

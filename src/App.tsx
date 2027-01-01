@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Menu, Undo2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Menu, PlayCircle, Undo2, X } from 'lucide-react';
 import { FontSizeControl } from './components/FontSizeControl';
 import { InstallAppButton } from './components/InstallAppButton';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
@@ -13,9 +13,10 @@ import { HomeStepBar } from './components/HomeStepBar';
 import { getHomeFlowCopy, type HomeStep } from './components/homeFlowLabels';
 import { LegalModal, getLegalLabels, type LegalTab } from './components/LegalModal';
 import { PlansHomeView } from './components/PlansHomeView';
+import type { PortionToolMode } from './components/PortionToolsModal';
 import { TodayView } from './components/TodayView';
 import { APP_INFO } from './config/appInfo';
-import { translatePlanOrScopeTitle, translateUndoLabel, useI18n } from './i18n';
+import { translatePlanOrScopeTitle, translateSessionTitle, translateUndoLabel, useI18n } from './i18n';
 import { usePlanState } from './hooks/usePlanState';
 import { useSessionReminders } from './hooks/useSessionReminders';
 import { useWakeLock } from './hooks/useWakeLock';
@@ -24,6 +25,15 @@ import {
   isNotificationApiSupported,
   requestNotificationPermissionSafe,
 } from './utils/notifications';
+import {
+  RESUME_COPY,
+  clearLastActiveStage,
+  loadLastActiveStage,
+  loadResumeCheckpoint,
+  saveLastActiveStage,
+  saveResumeCheckpoint,
+  type ResumeCheckpoint,
+} from './utils/resumeCheckpoint';
 import { MUTASHABIHAT_DATA, PLAN_DAYS } from './data/planData';
 import { buildCustomPlanDays, resolveScopeSummary } from './data/quranIndex';
 import { getRiwayahDef, type RiwayahId } from './data/riwayat';
@@ -160,10 +170,70 @@ export default function App() {
   useWakeLock(true, 'app');
 
   const homeCopy = getHomeFlowCopy(lang);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('today');
-  const [homeStep, setHomeStep] = useState<HomeStep>('plans');
-  const [focusedSessionKey, setFocusedSessionKey] = useState<SessionKey | null>(null);
-  const [selectedDay, setSelectedDay] = useState<number>(() => stats.firstIncompleteDay);
+  const resumeCopy = RESUME_COPY[lang];
+  const initialCheckpointRef = useRef<ResumeCheckpoint | null | undefined>(undefined);
+  if (initialCheckpointRef.current === undefined) {
+    const saved = loadResumeCheckpoint();
+    initialCheckpointRef.current =
+      saved && saved.planId === activePlanId ? saved : null;
+  }
+  const initialCp = initialCheckpointRef.current;
+
+  const isValidSavedDay = (day: number) =>
+    effectivePlanDays.some((d) => d.day === day);
+  const isValidSavedSession = (key: SessionKey | null) =>
+    Boolean(key && activeSessionKeys.includes(key));
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
+    initialCp ? initialCp.tab : 'today'
+  );
+  const [homeStep, setHomeStep] = useState<HomeStep>(() =>
+    initialCp ? initialCp.homeStep : 'plans'
+  );
+  const [focusedSessionKey, setFocusedSessionKey] = useState<SessionKey | null>(() =>
+    initialCp && isValidSavedSession(initialCp.sessionKey) ? initialCp.sessionKey : null
+  );
+  const [selectedDay, setSelectedDay] = useState<number>(() =>
+    initialCp && isValidSavedDay(initialCp.day) ? initialCp.day : stats.firstIncompleteDay
+  );
+  const [lastActiveStage, setLastActiveStage] = useState<ResumeCheckpoint | null>(() => {
+    const savedStage = loadLastActiveStage();
+    if (savedStage && savedStage.planId === activePlanId && savedStage.homeStep !== 'plans') {
+      return savedStage;
+    }
+    if (initialCp && initialCp.homeStep !== 'plans') {
+      return initialCp;
+    }
+    return null;
+  });
+  const [resumeToolRequest, setResumeToolRequest] = useState<{
+    sessionKey: SessionKey;
+    mode: PortionToolMode;
+    token: number;
+  } | null>(() => {
+    // Auto-resume audio/tafsir modal on cold reopen (never auto-start microphone silently)
+    if (
+      initialCp &&
+      initialCp.tab === 'today' &&
+      initialCp.homeStep === 'session' &&
+      initialCp.sessionKey &&
+      isValidSavedSession(initialCp.sessionKey) &&
+      (initialCp.toolMode === 'listen' || initialCp.toolMode === 'tafsir')
+    ) {
+      return {
+        sessionKey: initialCp.sessionKey,
+        mode: initialCp.toolMode,
+        token: 1,
+      };
+    }
+    return null;
+  });
+  const activeToolRef = useRef<{ mode: PortionToolMode | null; sessionKey: SessionKey | null }>({
+    mode: null,
+    sessionKey: null,
+  });
+  const resumeTokenRef = useRef<number>(1);
+  const prevActivePlanIdRef = useRef<string>(activePlanId);
   const [sharePlanId, setSharePlanId] = useState<string | null>(null);
   const [createPlanModalOpen, setCreatePlanModalOpen] = useState(false);
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
@@ -232,6 +302,79 @@ export default function App() {
   useEffect(() => {
     focusedSessionKeyRef.current = focusedSessionKey;
   }, [focusedSessionKey]);
+
+  const activePlanIdRef = useRef<string>(activePlanId);
+  useEffect(() => {
+    activePlanIdRef.current = activePlanId;
+  }, [activePlanId]);
+
+  const persistCurrentCheckpoint = useCallback(() => {
+    const currTab = activeTabRef.current;
+    const currStep = homeStepRef.current;
+    const currDay = selectedDayRef.current;
+    const currSession = focusedSessionKeyRef.current;
+    const currPlanId = activePlanIdRef.current;
+    const currTool =
+      currTab === 'today' && currStep === 'session' ? activeToolRef.current.mode : null;
+    const cp: ResumeCheckpoint = {
+      planId: currPlanId,
+      tab: currTab,
+      homeStep: currStep,
+      day: currDay,
+      sessionKey: currSession,
+      toolMode: currTool,
+      savedAt: Date.now(),
+    };
+    saveResumeCheckpoint(cp);
+    if (currTab === 'today' && currStep !== 'plans') {
+      saveLastActiveStage(cp);
+      setLastActiveStage(cp);
+    }
+  }, []);
+
+  const handleToolModeChange = useCallback(
+    (mode: PortionToolMode | null, sessionKey: SessionKey | null) => {
+      activeToolRef.current = { mode, sessionKey };
+      if (activeTabRef.current === 'today' && homeStepRef.current === 'session') {
+        const cp: ResumeCheckpoint = {
+          planId: activePlanIdRef.current,
+          tab: 'today',
+          homeStep: 'session',
+          day: selectedDayRef.current,
+          sessionKey: sessionKey ?? focusedSessionKeyRef.current,
+          toolMode: mode,
+          savedAt: Date.now(),
+        };
+        saveResumeCheckpoint(cp);
+        saveLastActiveStage(cp);
+        setLastActiveStage(cp);
+      }
+    },
+    []
+  );
+
+  // Auto-save checkpoint whenever navigation/stage state changes
+  useEffect(() => {
+    persistCurrentCheckpoint();
+  }, [activePlanId, activeTab, homeStep, selectedDay, focusedSessionKey, persistCurrentCheckpoint]);
+
+  // Flush checkpoint immediately when app is backgrounded, switched, or closed
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        persistCurrentCheckpoint();
+      }
+    };
+    const onPageHide = () => {
+      persistCurrentCheckpoint();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [persistCurrentCheckpoint]);
 
   const showToast = useCallback((msg: string, opts?: { duration?: number }) => {
     if (toastTimerRef.current !== null) {
@@ -379,6 +522,39 @@ export default function App() {
     []
   );
 
+  const handleResumeSavedStage = useCallback(() => {
+    if (!lastActiveStage) return;
+    const targetDay = effectivePlanDays.some((d) => d.day === lastActiveStage.day)
+      ? lastActiveStage.day
+      : stats.firstIncompleteDay;
+    const targetSession =
+      lastActiveStage.sessionKey && activeSessionKeys.includes(lastActiveStage.sessionKey)
+        ? lastActiveStage.sessionKey
+        : null;
+    navigateTo('today', {
+      day: targetDay,
+      step: lastActiveStage.homeStep,
+      sessionKey: targetSession,
+    });
+    if (
+      lastActiveStage.homeStep === 'session' &&
+      targetSession &&
+      lastActiveStage.toolMode
+    ) {
+      resumeTokenRef.current += 1;
+      setResumeToolRequest({
+        sessionKey: targetSession,
+        mode: lastActiveStage.toolMode,
+        token: resumeTokenRef.current,
+      });
+    }
+  }, [lastActiveStage, effectivePlanDays, stats.firstIncompleteDay, activeSessionKeys, navigateTo]);
+
+  const handleDismissResumeBar = useCallback(() => {
+    clearLastActiveStage();
+    setLastActiveStage(null);
+  }, []);
+
   const handleGoBack = useCallback(() => {
     setMobileMenuOpen(false);
     if (navHistory.length > 0) {
@@ -418,9 +594,18 @@ export default function App() {
   }, [navHistory, activeTab, homeStep]);
 
   // Keep selectedDay synced cleanly when switching between plans of different lengths
+  // (skip initial mount so a restored checkpoint day is preserved!)
   useEffect(() => {
+    if (prevActivePlanIdRef.current === activePlanId) return;
+    prevActivePlanIdRef.current = activePlanId;
     setSelectedDay(stats.firstIncompleteDay);
-  }, [activePlanId]);
+    const savedStage = loadLastActiveStage();
+    setLastActiveStage(
+      savedStage && savedStage.planId === activePlanId && savedStage.homeStep !== 'plans'
+        ? savedStage
+        : null
+    );
+  }, [activePlanId, stats.firstIncompleteDay]);
 
   const currentDayPlan =
     effectivePlanDays.find((d) => d.day === selectedDay) ?? effectivePlanDays[0];
@@ -553,7 +738,32 @@ export default function App() {
   };
 
   const handleNavClick = (id: ActiveTab) => {
-    navigateTo(id, id === 'today' ? { step: 'plans', sessionKey: null } : undefined);
+    if (id === 'today') {
+      // If returning from another tab (e.g., accidental bottom-nav tap), jump straight back to active stage
+      if (
+        activeTab !== 'today' &&
+        lastActiveStage &&
+        lastActiveStage.planId === activePlanId &&
+        lastActiveStage.homeStep !== 'plans'
+      ) {
+        const targetDay = effectivePlanDays.some((d) => d.day === lastActiveStage.day)
+          ? lastActiveStage.day
+          : selectedDay;
+        const targetSession =
+          lastActiveStage.sessionKey && activeSessionKeys.includes(lastActiveStage.sessionKey)
+            ? lastActiveStage.sessionKey
+            : null;
+        navigateTo('today', {
+          day: targetDay,
+          step: lastActiveStage.homeStep,
+          sessionKey: targetSession,
+        });
+        return;
+      }
+      navigateTo('today', { step: 'plans', sessionKey: null });
+      return;
+    }
+    navigateTo(id);
   };
 
   const stepMetaLabel: Record<HomeStep, string> = {
@@ -722,6 +932,58 @@ export default function App() {
               : 'flex-1 w-full min-w-0 px-3 sm:px-5 lg:px-8 xl:px-10 2xl:px-12 pt-4 pb-24 lg:pt-6 lg:pb-10 space-y-6'
           }
         >
+        {lastActiveStage &&
+          lastActiveStage.planId === activePlanId &&
+          lastActiveStage.homeStep !== 'plans' &&
+          (activeTab !== 'today' || homeStep === 'plans') && (
+            <div
+              role="region"
+              aria-label={resumeCopy.pausedAtLabel}
+              className="w-full rounded-xl bg-[#f4ebd6]/90 border border-[#cbb07b] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xs"
+            >
+              <div className="flex items-center gap-2 min-w-0 text-xs sm:text-sm text-[#493616]">
+                <PlayCircle className="w-4 h-4 text-[#8c631c] shrink-0" aria-hidden="true" />
+                <span className="truncate font-semibold">
+                  {resumeCopy.pausedAtLabel}:{' '}
+                  <strong className="font-bold text-[#2f220d]">
+                    {[
+                      resumeCopy.dayWord(lastActiveStage.day),
+                      lastActiveStage.sessionKey
+                        ? translateSessionTitle(
+                            lang,
+                            lastActiveStage.sessionKey,
+                            state.settings.sessions[lastActiveStage.sessionKey]?.title
+                          )
+                        : resumeCopy.stepNames[lastActiveStage.homeStep],
+                      lastActiveStage.toolMode
+                        ? `(${resumeCopy.toolNames[lastActiveStage.toolMode]})`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleResumeSavedStage}
+                  className="h-8 px-3 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <PlayCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{resumeCopy.resumeBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDismissResumeBar}
+                  aria-label={resumeCopy.dismissAria}
+                  className="w-7 h-7 rounded-lg bg-[#e6d7b6] hover:bg-[#dbc79c] text-[#5e4418] inline-flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
         {isMushafTab && (
           <Suspense fallback={<ViewFallback />}>
             <MushafView
@@ -819,6 +1081,8 @@ export default function App() {
               highlightedSessionKey={highlightedSessionKey}
               hintsDisabled={hintsDisabled}
               onSetHintsDisabled={handleSetHintsDisabled}
+              resumeToolRequest={resumeToolRequest}
+              onToolModeChange={handleToolModeChange}
             />
           </div>
         )}
