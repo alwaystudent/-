@@ -1966,6 +1966,14 @@ export function TodayView({
             progress?.steps[toolModal.sessionKey]?.[toolModal.mode] ?? 0
           }
           targetCount={targets[toolModal.mode]}
+          stepCounts={{
+            listen: progress?.steps[toolModal.sessionKey]?.listen ?? 0,
+            tafsir: progress?.steps[toolModal.sessionKey]?.tafsir ?? 0,
+            record: progress?.steps[toolModal.sessionKey]?.record ?? 0,
+          }}
+          onChangeMode={(nextMode) =>
+            setToolModal((prev) => (prev ? { ...prev, mode: nextMode } : null))
+          }
           onClose={() => setToolModal(null)}
           onCompleteStep={(completedMode) => {
             if (progress?.completed[toolModal.sessionKey]) return;

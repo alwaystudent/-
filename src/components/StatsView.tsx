@@ -23,6 +23,7 @@ import {
   translateSessionTitle,
   useI18n,
 } from '../i18n';
+import { MilestonesPanel } from './MilestonesPanel';
 import { PlanSummaryItem } from './PlansManagerSection';
 
 interface StatsViewProps {
@@ -483,6 +484,16 @@ export function StatsView({
           })}
         </div>
       </section>
+
+      {/* Badges & Milestones for Stages, Streaks, Juzs & Surahs */}
+      <MilestonesPanel
+        planDays={planDays}
+        activeSessionKeys={activeSessionKeys}
+        daysProgress={daysProgress}
+        completedDays={stats.completedDays}
+        bestStreak={analytics.bestStreak}
+        planPercent={stats.planPercent}
+      />
 
       {/* Multi-Plan Comparison (shown when user has >1 plan) */}
       {plansSummaries.length > 1 && (

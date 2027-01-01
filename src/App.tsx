@@ -7,10 +7,7 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PlanSwitcherBar } from './components/PlanSwitcherBar';
 import { PlanVerseHeader } from './components/PlanVerseHeader';
-import {
-  ReminderBellControl,
-  SessionReminderBanner,
-} from './components/SessionReminderBanner';
+import { ReminderBellControl } from './components/SessionReminderBanner';
 import { Sidebar } from './components/Sidebar';
 import { HomeStepBar } from './components/HomeStepBar';
 import { getHomeFlowCopy, type HomeStep } from './components/homeFlowLabels';
@@ -432,14 +429,10 @@ export default function App() {
     state.settings.customPlanTitle.trim() || stats.scopeLabel;
 
   const {
-    activeReminder,
     nextReminder,
     activeRemindersCount,
     missedSummary,
     dailyTarget,
-    dismissReminder,
-    snoozeReminder,
-    replayAlertSound,
   } = useSessionReminders({
     activePlanId,
     activePlanTitle,
@@ -486,7 +479,6 @@ export default function App() {
   };
 
   const handleStartFromReminder = (sessionKey: string, dayNumber?: number) => {
-    dismissReminder();
     navigateTo('today', {
       day: typeof dayNumber === 'number' && dayNumber >= 1 ? dayNumber : undefined,
       step: 'session',
@@ -1180,17 +1172,6 @@ export default function App() {
           }}
         />
       )}
-
-      <SessionReminderBanner
-        alert={activeReminder}
-        onStartSession={handleStartFromReminder}
-        onSnooze={(mins) => {
-          snoozeReminder(mins);
-          showToast(t('reminder.snoozedToast', { mins }));
-        }}
-        onReplaySound={replayAlertSound}
-        onDismiss={dismissReminder}
-      />
 
       {appToast && (
         <div

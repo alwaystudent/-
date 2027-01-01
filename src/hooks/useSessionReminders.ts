@@ -331,7 +331,6 @@ export function useSessionReminders({
 
   const fireAlert = useCallback(
     (alert: ActiveReminderAlert) => {
-      setActiveReminder(alert);
       if (settings.reminderSoundEnabled !== false) {
         playGentleReminderChime(alert.kind === 'missed' ? 'missed' : 'scheduled');
       }

@@ -38,6 +38,7 @@ import {
   translateSessionTitle,
   translateSurahName,
   useI18n,
+  type LanguageCode,
   type TranslationKey,
 } from '../i18n';
 
@@ -52,9 +53,72 @@ interface PortionToolsModalProps {
   endPage: number;
   currentCount: number;
   targetCount: number;
+  stepCounts?: Partial<Record<PortionToolMode, number>>;
+  onChangeMode?: (nextMode: PortionToolMode) => void;
   onClose: () => void;
   onCompleteStep: (mode: PortionToolMode) => void;
 }
+
+const FLOW_ORDER: PortionToolMode[] = ['listen', 'tafsir', 'record'];
+
+const FLOW_LABELS: Record<
+  LanguageCode,
+  {
+    listen: string;
+    tafsir: string;
+    record: string;
+    nextToTafsir: string;
+    nextToRecord: string;
+    finishFlow: string;
+    flowAria: string;
+  }
+> = {
+  ar: {
+    listen: '١. الاستماع',
+    tafsir: '٢. التفسير',
+    record: '٣. التسجيل',
+    nextToTafsir: 'حفظ والانتقال للتفسير',
+    nextToRecord: 'حفظ والانتقال للتسجيل',
+    finishFlow: 'إنهاء والعودة',
+    flowAria: 'خطوات دراسة المقطع بالترتيب',
+  },
+  en: {
+    listen: '1. Listen',
+    tafsir: '2. Tafsir',
+    record: '3. Record',
+    nextToTafsir: 'Done · Next: Tafsir',
+    nextToRecord: 'Done · Next: Record',
+    finishFlow: 'Finish & Return',
+    flowAria: 'Sequential portion study flow',
+  },
+  fr: {
+    listen: '1. Écoute',
+    tafsir: '2. Tafsir',
+    record: '3. Récitation',
+    nextToTafsir: 'Valider · Tafsir',
+    nextToRecord: 'Valider · Enregistrer',
+    finishFlow: 'Terminer et revenir',
+    flowAria: 'Étapes séquentielles du passage',
+  },
+  ur: {
+    listen: '۱۔ سماعت',
+    tafsir: '۲۔ تفسیر',
+    record: '۳۔ ریکارڈنگ',
+    nextToTafsir: 'مکمل · اگلا: تفسیر',
+    nextToRecord: 'مکمل · اگلا: ریکارڈنگ',
+    finishFlow: 'مکمل کر کے واپس جائیں',
+    flowAria: 'حصے کے مطالعے کا ترتیب وار عمل',
+  },
+  ml: {
+    listen: '1. കേൾക്കുക',
+    tafsir: '2. തഫ്സീർ',
+    record: '3. റെക്കോർഡ്',
+    nextToTafsir: 'പൂർത്തി · തഫ്സീറിലേക്ക്',
+    nextToRecord: 'പൂർത്തി · റെക്കോർഡിലേക്ക്',
+    finishFlow: 'പൂർത്തിയാക്കി മടങ്ങുക',
+    flowAria: 'ക്രമത്തിലുള്ള പഠന ഘട്ടങ്ങൾ',
+  },
+};
 
 type ReciterKey = 'husary_muallim' | 'hudhaify';
 type RecordStage = 'requesting' | 'recording' | 'review' | 'deleted' | 'error';
@@ -92,10 +156,13 @@ export function PortionToolsModal({
   endPage,
   currentCount,
   targetCount,
+  stepCounts,
+  onChangeMode,
   onClose,
   onCompleteStep,
 }: PortionToolsModalProps) {
   const { t, lang, isRTL } = useI18n();
+  const flowCopy = FLOW_LABELS[lang];
   // Shared ayah loading state
   const [ayahs, setAyahs] = useState<PortionAyah[]>([]);
   const [loadingAyahs, setLoadingAyahs] = useState(false);
@@ -858,6 +925,50 @@ export function PortionToolsModal({
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Seamless 3-Step Sequential Flow Bar */}
+        {onChangeMode && (
+          <nav
+            aria-label={flowCopy.flowAria}
+            className="grid grid-cols-3 gap-1 px-3 py-2 bg-[#f3ede0] border-b border-[#dfd0b6]"
+          >
+            {FLOW_ORDER.map((stepMode) => {
+              const isActive = mode === stepMode;
+              const stepDone = (stepCounts?.[stepMode] ?? 0) > 0;
+              const StepIcon =
+                stepMode === 'listen' ? Headphones : stepMode === 'tafsir' ? BookOpen : Mic;
+              return (
+                <button
+                  key={stepMode}
+                  type="button"
+                  onClick={() => {
+                    if (stepMode === mode) return;
+                    stopListenAudio();
+                    stopTafsirAudio();
+                    stopRecordingImmediately(true);
+                    purgeRamRecording(false);
+                    onChangeMode(stepMode);
+                  }}
+                  aria-current={isActive ? 'step' : undefined}
+                  className={`h-8 px-2 rounded-lg text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-[#5b6b54] text-[#faf8f1] shadow-xs'
+                      : stepDone
+                        ? 'bg-[#e3ece0] text-[#3a5233] hover:bg-[#d6e4d2]'
+                        : 'bg-[#ebe4d5] text-[#5c594e] hover:bg-[#e1d7c4]'
+                  }`}
+                >
+                  {stepDone && !isActive ? (
+                    <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <StepIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="truncate">{flowCopy[stepMode]}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         {/* Hidden Audio Elements */}
         <audio
@@ -1710,24 +1821,38 @@ export function PortionToolsModal({
                   handleConfirmRecordDone();
                 } else {
                   onCompleteStep(mode);
-                  onClose();
+                  if (onChangeMode) {
+                    const nextMode: PortionToolMode =
+                      mode === 'listen' ? 'tafsir' : 'record';
+                    stopListenAudio();
+                    stopTafsirAudio();
+                    onChangeMode(nextMode);
+                  } else {
+                    onClose();
+                  }
                 }
               }}
-              className="h-9 px-4 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <Check className="w-3.5 h-3.5" />
+              <Check className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {mode === 'listen'
-                  ? t('tools.markListened')
-                  : mode === 'tafsir'
-                    ? t('tools.markTafsir')
-                    : t('tools.markRecorded')}
+                {onChangeMode
+                  ? mode === 'listen'
+                    ? flowCopy.nextToTafsir
+                    : mode === 'tafsir'
+                      ? flowCopy.nextToRecord
+                      : flowCopy.finishFlow
+                  : mode === 'listen'
+                    ? t('tools.markListened')
+                    : mode === 'tafsir'
+                      ? t('tools.markTafsir')
+                      : t('tools.markRecorded')}
               </span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-3.5 rounded-lg bg-[#fffdf8] border border-[#cbb291] text-[#43453b] hover:bg-[#e5e2d6] text-xs font-semibold cursor-pointer"
+              className="h-9 px-3.5 rounded-lg bg-[#fffdf8] border border-[#cbb291] text-[#43453b] hover:bg-[#e5e2d6] text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               {t('common.close')}
             </button>

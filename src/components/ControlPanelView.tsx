@@ -4,18 +4,21 @@ import {
   BookOpen,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Download,
   FileDown,
+  Globe,
   Hand,
   HardDrive,
-  Languages,
   Layers,
   Loader2,
   Pencil,
   RotateCcw,
   Save,
   Share2,
+  ShieldAlert,
   Trash2,
   Upload,
   Volume2,
@@ -29,7 +32,14 @@ import {
   isValidRiwayahId,
   type RiwayahId,
 } from '../data/riwayat';
-import { getLocaleForLang, translateSessionTitle, useI18n, type TranslationKey } from '../i18n';
+import {
+  SUPPORTED_LANGUAGES,
+  getLocaleForLang,
+  translateSessionTitle,
+  useI18n,
+  type LanguageCode,
+  type TranslationKey,
+} from '../i18n';
 import { getNotificationPermissionSafe, isNotificationApiSupported } from '../utils/notifications';
 import {
   AppState,
@@ -47,7 +57,6 @@ import { getDaySessionDetail } from '../utils/sessionSchedule';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { InstallAppButton } from './InstallAppButton';
 import { getHomeFlowCopy } from './homeFlowLabels';
-import { LanguageSwitcher } from './LanguageSwitcher';
 import { getLegalLabels, type LegalTab } from './LegalModal';
 import { PlanSummaryItem, PlansManagerSection } from './PlansManagerSection';
 import { ScopeBuilderSection } from './ScopeBuilderSection';
@@ -139,6 +148,99 @@ const TARGET_FIELDS: {
   { key: 'nearLink', labelKey: 'target.nearLink', hintKey: 'target.nearLinkHint', min: 0, max: 10 },
 ];
 
+const BACKUP_LAST_KEY = 'quran_app_last_backup_at';
+const BACKUP_DISMISS_KEY = 'quran_app_backup_remind_dismissed_at';
+const BACKUP_INTERVAL_MS = 14 * 24 * 60 * 60 * 1000;
+const BACKUP_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+
+const SIMPLIFIED_COPY: Record<
+  LanguageCode,
+  {
+    morePlanOptions: string;
+    hideMoreOptions: string;
+    hintsOnShort: string;
+    hintsOffShort: string;
+    backupRemindTitle: string;
+    backupRemindNever: string;
+    backupRemindOld: (days: number) => string;
+    backupNowBtn: string;
+    backupLaterBtn: string;
+    lastBackupLabel: (date: string) => string;
+  }
+> = {
+  ar: {
+    morePlanOptions: 'خيارات إضافية للخطة',
+    hideMoreOptions: 'إخفاء الخيارات الإضافية',
+    hintsOnShort: 'التلميحات مفعّلة',
+    hintsOffShort: 'تفعيل التلميحات',
+    backupRemindTitle: 'تذكير لطيف بالنسخ الاحتياطي',
+    backupRemindNever: 'بياناتك محفوظة على هذا الجهاز فقط. يُنصح بحفظ نسخة احتياطية.',
+    backupRemindOld: (d) => `مرّ ${d} يوماً منذ آخر نسخة احتياطية لخططك.`,
+    backupNowBtn: 'تصدير نسخة الآن',
+    backupLaterBtn: 'لاحقاً',
+    lastBackupLabel: (date) => `آخر نسخة: ${date}`,
+  },
+  en: {
+    morePlanOptions: 'More plan options',
+    hideMoreOptions: 'Hide extra options',
+    hintsOnShort: 'Hints On',
+    hintsOffShort: 'Enable Hints',
+    backupRemindTitle: 'Gentle backup reminder',
+    backupRemindNever: 'Your data is stored on this device only. Consider saving a backup.',
+    backupRemindOld: (d) => `It has been ${d} days since your last backup.`,
+    backupNowBtn: 'Export backup now',
+    backupLaterBtn: 'Later',
+    lastBackupLabel: (date) => `Last backup: ${date}`,
+  },
+  fr: {
+    morePlanOptions: 'Options supplémentaires du plan',
+    hideMoreOptions: 'Masquer les options',
+    hintsOnShort: 'Indices actifs',
+    hintsOffShort: 'Activer indices',
+    backupRemindTitle: 'Rappel de sauvegarde',
+    backupRemindNever: 'Vos données sont stockées uniquement sur cet appareil.',
+    backupRemindOld: (d) => `${d} jours se sont écoulés depuis votre dernière sauvegarde.`,
+    backupNowBtn: 'Exporter maintenant',
+    backupLaterBtn: 'Plus tard',
+    lastBackupLabel: (date) => `Dernière sauvegarde : ${date}`,
+  },
+  ur: {
+    morePlanOptions: 'منصوبے کے اضافی اختیارات',
+    hideMoreOptions: 'اضافی اختیارات چھپائیں',
+    hintsOnShort: 'اشارے فعال',
+    hintsOffShort: 'اشارے فعال کریں',
+    backupRemindTitle: 'بیک اپ کی یاد دہانی',
+    backupRemindNever: 'آپ کا ڈیٹا صرف اس ڈیوائس پر محفوظ ہے۔ بیک اپ محفوظ کرنا بہتر ہے۔',
+    backupRemindOld: (d) => `آخری بیک اپ کو ${d} دن گزر چکے ہیں۔`,
+    backupNowBtn: 'ابھی بیک اپ لیں',
+    backupLaterBtn: 'بعد میں',
+    lastBackupLabel: (date) => `آخری بیک اپ: ${date}`,
+  },
+  ml: {
+    morePlanOptions: 'കൂടുതൽ പ്ലാൻ ഓപ്ഷനുകൾ',
+    hideMoreOptions: 'അധിക ഓപ്ഷനുകൾ മറയ്ക്കുക',
+    hintsOnShort: 'സൂചനകൾ ഓൺ',
+    hintsOffShort: 'സൂചനകൾ ഓണാക്കുക',
+    backupRemindTitle: 'ബാക്കപ്പ് ഓർമ്മപ്പെടുത്തൽ',
+    backupRemindNever: 'നിങ്ങളുടെ വിവരങ്ങൾ ഈ ഉപകരണത്തിൽ മാത്രമാണ് സൂക്ഷിച്ചിരിക്കുന്നത്.',
+    backupRemindOld: (d) => `അവസാന ബാക്കപ്പിന് ശേഷം ${d} ദിവസമായി.`,
+    backupNowBtn: 'ഇപ്പോൾ ബാക്കപ്പ് ചെയ്യുക',
+    backupLaterBtn: 'പിന്നീട്',
+    lastBackupLabel: (date) => `അവസാന ബാക്കപ്പ്: ${date}`,
+  },
+};
+
+function readTimestampSafe(key: string): number | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 ? num : null;
+  } catch {
+    return null;
+  }
+}
+
 const SETTINGS_TABS: {
   id: SettingsTab;
   labelKey: TranslationKey;
@@ -192,7 +294,8 @@ export function ControlPanelView({
   onSetHintsDisabled,
   onOpenLegal,
 }: ControlPanelViewProps) {
-  const { t, lang } = useI18n();
+  const { t, lang, setLang } = useI18n();
+  const sCopy = SIMPLIFIED_COPY[lang];
   const legalLabels = getLegalLabels(lang);
   const homeCopy = getHomeFlowCopy(lang);
   const isArabicUI = lang === 'ar' || lang === 'ur';
@@ -204,10 +307,17 @@ export function ControlPanelView({
   );
   const [editingDay, setEditingDay] = useState<number>(1);
   const [showDayOverride, setShowDayOverride] = useState(false);
+  const [showMorePlanOptions, setShowMorePlanOptions] = useState(false);
   const [showSessionsEditor, setShowSessionsEditor] = useState(false);
   const [confirmMode, setConfirmMode] = useState<'none' | 'progress' | 'all'>('none');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<number | null>(() =>
+    readTimestampSafe(BACKUP_LAST_KEY)
+  );
+  const [backupDismissedAt, setBackupDismissedAt] = useState<number | null>(() =>
+    readTimestampSafe(BACKUP_DISMISS_KEY)
+  );
   const [managerFormMode, setManagerFormMode] = useState<'closed' | 'create' | 'edit'>(() =>
     initialEditPlanId ? 'edit' : defaultOpenCreator ? 'create' : 'closed'
   );
@@ -261,8 +371,44 @@ export function ControlPanelView({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    const now = Date.now();
+    try {
+      window.localStorage.setItem(BACKUP_LAST_KEY, String(now));
+    } catch {
+      // Ignore storage quota errors
+    }
+    setLastBackupAt(now);
     showNotice(t('ctrl.exportedNotice'));
   };
+
+  const handleDismissBackupReminder = () => {
+    const now = Date.now();
+    try {
+      window.localStorage.setItem(BACKUP_DISMISS_KEY, String(now));
+    } catch {
+      // Ignore storage quota errors
+    }
+    setBackupDismissedAt(now);
+  };
+
+  const hasSavedProgress = store.plans.some((plan) =>
+    Object.values(plan.days ?? {}).some((dp) =>
+      Object.values(dp.completed ?? {}).some(Boolean)
+    )
+  );
+  const nowMs = Date.now();
+  const backupAgeDays = lastBackupAt ? Math.floor((nowMs - lastBackupAt) / (24 * 60 * 60 * 1000)) : null;
+  const shouldRemindBackup =
+    hasSavedProgress &&
+    (!lastBackupAt || nowMs - lastBackupAt >= BACKUP_INTERVAL_MS) &&
+    (!backupDismissedAt || nowMs - backupDismissedAt >= BACKUP_DISMISS_MS);
+  const lastBackupFormatted = lastBackupAt
+    ? new Intl.DateTimeFormat(getLocaleForLang(lang), {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }).format(new Date(lastBackupAt))
+    : null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -367,54 +513,48 @@ export function ControlPanelView({
         </div>
       )}
 
-      {/* Language Selector Card */}
-      <section className="bg-[#fffdf8] app-frame-gold rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-[#2c3828]">
-          <Languages className="w-4 h-4 text-[#7a6544] shrink-0" />
-          <h2 className="text-sm font-bold">{t('lang.choose')}</h2>
-        </div>
-        <LanguageSwitcher variant="inline" />
-      </section>
-
-      {/* Guided Step Hints Toggle */}
-      {onSetHintsDisabled && (
-        <section className="bg-[#fffdf8] app-frame-subtle rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 text-[#2c3828]">
-              <Hand className="w-4 h-4 text-[#9e6d1c] shrink-0" aria-hidden="true" />
-              <h2 className="text-sm font-bold">{homeCopy.hintsToggleTitle}</h2>
-            </div>
-            <p className="text-xs text-[#5a5a4e] leading-relaxed">{homeCopy.hintsToggleDesc}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onSetHintsDisabled(!hintsDisabled)}
-            aria-pressed={!hintsDisabled}
-            className={`h-10 px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
-              hintsDisabled
-                ? 'bg-[#c28b2c] hover:bg-[#a6741e] text-white'
-                : 'bg-[#e3ece0] hover:bg-[#d5e3d0] text-[#284222] border border-[#b7c7ad]'
-            }`}
+      {/* Compact Utility Bar (Language, Hints, Install) */}
+      <section className="bg-[#fffdf8] app-frame-subtle rounded-xl p-2.5 sm:px-3.5 flex flex-wrap items-center gap-2 sm:gap-3">
+        <label className="inline-flex items-center gap-2 flex-1 min-w-[160px] max-w-xs">
+          <Globe className="w-4 h-4 text-[#7a6544] shrink-0" aria-hidden="true" />
+          <span className="sr-only">{t('lang.choose')}</span>
+          <select
+            value={lang}
+            onChange={(e) => setLang(e.target.value as LanguageCode)}
+            aria-label={t('lang.choose')}
+            className="w-full h-9 rounded-lg border border-[#d2cdbd] bg-[#f8f6f0] px-2.5 text-xs sm:text-sm font-bold text-[#2c3828] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none cursor-pointer"
           >
-            <Hand className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{hintsDisabled ? homeCopy.enableHintsBtn : homeCopy.disableHintsBtn}</span>
-          </button>
-        </section>
-      )}
+            {SUPPORTED_LANGUAGES.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.nativeName}
+              </option>
+            ))}
+          </select>
+        </label>
 
-      {/* Cross-Device Install Card */}
-      {!isInstalled && (
-        <section className="bg-[#fffdf8] app-frame-gold rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 text-[#2c3828]">
-              <Download className="w-4 h-4 text-[#7a6544] shrink-0" />
-              <h2 className="text-sm font-bold">{t('common.install')}</h2>
-            </div>
-            <p className="text-xs text-[#5a5a4e] leading-relaxed">{t('install.cardDesc')}</p>
-          </div>
-          <InstallAppButton variant="primary" showLabelAlways className="h-10 px-4 shrink-0" />
-        </section>
-      )}
+        <div className="flex items-center gap-2 ms-auto flex-wrap">
+          {onSetHintsDisabled && (
+            <button
+              type="button"
+              onClick={() => onSetHintsDisabled(!hintsDisabled)}
+              aria-pressed={!hintsDisabled}
+              title={homeCopy.hintsToggleTitle}
+              className={`h-9 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                hintsDisabled
+                  ? 'bg-[#c28b2c] hover:bg-[#a6741e] text-white'
+                  : 'bg-[#e6eee2] hover:bg-[#d8e5d2] text-[#2f4528] border border-[#b9cbb0]'
+              }`}
+            >
+              <Hand className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{hintsDisabled ? sCopy.hintsOffShort : sCopy.hintsOnShort}</span>
+            </button>
+          )}
+
+          {!isInstalled && (
+            <InstallAppButton variant="primary" showLabelAlways className="h-9 px-3 text-xs shrink-0" />
+          )}
+        </div>
+      </section>
 
       {/* Clean 4-Category Navigation Tabs */}
       <nav
@@ -446,113 +586,144 @@ export function ControlPanelView({
       {/* === TAB 1: CURRENT PLAN === */}
       {activeTab === 'current' && (
         <div className="space-y-4">
-          {/* Basic Info */}
-          <section className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-4">
-            <h2 className="text-base font-bold text-[#30332b] pb-2 border-b border-[#e8e5da]">
-              {t('ctrl.basicInfo')}
-            </h2>
+          {/* Basic Info (Plan Title prominent + collapsible extra options) */}
+          <section className="bg-[#fffdf8] app-frame rounded-xl p-4 sm:p-5 space-y-3">
+            <label className="block space-y-1">
+              <span className="text-sm font-bold text-[#30332b]">{t('ctrl.planTitle')}</span>
+              <input
+                type="text"
+                value={state.settings.customPlanTitle}
+                onChange={(e) =>
+                  onUpdateOwnerInfo(state.settings.ownerName, e.target.value)
+                }
+                placeholder={t('ctrl.planNamePh')}
+                className="w-full h-10 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-sm text-[#30332b] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
+              />
+            </label>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <label className="block space-y-1">
-                <span className="text-sm font-semibold text-[#44473d]">{t('ctrl.planTitle')}</span>
-                <input
-                  type="text"
-                  value={state.settings.customPlanTitle}
-                  onChange={(e) =>
-                    onUpdateOwnerInfo(state.settings.ownerName, e.target.value)
-                  }
-                  placeholder={t('ctrl.planNamePh')}
-                  className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs sm:text-sm text-[#30332b] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-[#44473d]">{t('ctrl.ownerName')}</span>
-                <input
-                  type="text"
-                  value={state.settings.ownerName}
-                  onChange={(e) =>
-                    onUpdateOwnerInfo(e.target.value, state.settings.customPlanTitle)
-                  }
-                  placeholder={t('ctrl.ownerPh')}
-                  className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs sm:text-sm text-[#30332b] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-                />
-              </label>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="cp-start-date"
-                    className="text-xs font-semibold text-[#44473d] inline-flex items-center gap-1"
-                  >
-                    <Calendar className="w-3.5 h-3.5 text-[#5b6b54]" />
-                    <span>{t('ctrl.startDate')}</span>
-                  </label>
-                  {state.startDate && (
-                    <button
-                      type="button"
-                      onClick={() => onSetStartDate('')}
-                      className="text-[11px] text-[#787568] hover:text-[#30332b] cursor-pointer"
-                    >
-                      {t('ctrl.clearDate')}
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    id="cp-start-date"
-                    type="date"
-                    value={state.startDate}
-                    onChange={(e) => onSetStartDate(e.target.value)}
-                    className="flex-1 min-w-0 h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onSetStartDate(getTodayISO())}
-                    className="h-9 px-2.5 rounded-lg bg-[#ebe7dd] text-[#5b6b54] text-[11px] font-semibold whitespace-nowrap hover:bg-[#e0dcd0] cursor-pointer"
-                  >
-                    {t('sessEd.today')}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {onUpdatePlanRiwayah && (
-              <div className="pt-2 border-t border-[#ece9de] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                <label className="block space-y-1 sm:w-80">
-                  <span className="text-xs font-semibold text-[#44473d] inline-flex items-center gap-1.5">
-                    <BookOpen className="w-3.5 h-3.5 text-[#5b6b54]" />
-                    <span>{t('riwayah.planFieldLabel')}</span>
-                  </span>
-                  <select
-                    value={
+            <button
+              type="button"
+              onClick={() => setShowMorePlanOptions((v) => !v)}
+              aria-expanded={showMorePlanOptions}
+              className="w-full flex items-center justify-between gap-2 pt-2 border-t border-[#ece9de] text-xs font-semibold text-[#4f5e48] hover:text-[#2f3b2b] cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <span>{showMorePlanOptions ? sCopy.hideMoreOptions : sCopy.morePlanOptions}</span>
+                {!showMorePlanOptions && (
+                  <span className="text-[11px] font-normal text-[#787568] truncate">
+                    {[
+                      state.settings.ownerName.trim() || null,
+                      state.startDate || null,
                       isValidRiwayahId(state.settings.riwayah)
-                        ? state.settings.riwayah
-                        : 'hafs'
-                    }
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (!isValidRiwayahId(val)) return;
-                      onUpdatePlanRiwayah(val);
-                      const def = getRiwayahDef(val);
-                      showNotice(
-                        t('riwayah.linkedToast', {
-                          name: isArabicUI ? def.nameAr : def.nameEn,
-                        })
-                      );
-                    }}
-                    className="w-full h-9 rounded-lg border border-[#b7ab8f] bg-[#f3ede0] px-2.5 text-xs sm:text-sm font-semibold text-[#2c3828] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none cursor-pointer"
-                  >
-                    {RIWAYAT_LIST.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {isArabicUI ? r.nameAr : r.nameEn}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="text-xs text-[#5c5b4f] sm:pt-5 leading-relaxed">
-                  {t('riwayah.planHint')}
-                </p>
+                        ? isArabicUI
+                          ? getRiwayahDef(state.settings.riwayah).nameAr
+                          : getRiwayahDef(state.settings.riwayah).nameEn
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                )}
+              </span>
+              {showMorePlanOptions ? (
+                <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+
+            {showMorePlanOptions && (
+              <div className="space-y-3.5 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-[#44473d]">{t('ctrl.ownerName')}</span>
+                    <input
+                      type="text"
+                      value={state.settings.ownerName}
+                      onChange={(e) =>
+                        onUpdateOwnerInfo(e.target.value, state.settings.customPlanTitle)
+                      }
+                      placeholder={t('ctrl.ownerPh')}
+                      className="w-full h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-3 text-xs sm:text-sm text-[#30332b] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
+                    />
+                  </label>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <label
+                        htmlFor="cp-start-date"
+                        className="text-xs font-semibold text-[#44473d] inline-flex items-center gap-1"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-[#5b6b54]" />
+                        <span>{t('ctrl.startDate')}</span>
+                      </label>
+                      {state.startDate && (
+                        <button
+                          type="button"
+                          onClick={() => onSetStartDate('')}
+                          className="text-[11px] text-[#787568] hover:text-[#30332b] cursor-pointer"
+                        >
+                          {t('ctrl.clearDate')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        id="cp-start-date"
+                        type="date"
+                        value={state.startDate}
+                        onChange={(e) => onSetStartDate(e.target.value)}
+                        className="flex-1 min-w-0 h-9 rounded-lg border border-[#c5c0ae] bg-[#f8f6f0] px-2.5 text-xs tabular-nums focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => onSetStartDate(getTodayISO())}
+                        className="h-9 px-2.5 rounded-lg bg-[#ebe7dd] text-[#5b6b54] text-[11px] font-semibold whitespace-nowrap hover:bg-[#e0dcd0] cursor-pointer"
+                      >
+                        {t('sessEd.today')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {onUpdatePlanRiwayah && (
+                  <div className="pt-2 border-t border-[#ece9de] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                    <label className="block space-y-1 sm:w-80">
+                      <span className="text-xs font-semibold text-[#44473d] inline-flex items-center gap-1.5">
+                        <BookOpen className="w-3.5 h-3.5 text-[#5b6b54]" />
+                        <span>{t('riwayah.planFieldLabel')}</span>
+                      </span>
+                      <select
+                        value={
+                          isValidRiwayahId(state.settings.riwayah)
+                            ? state.settings.riwayah
+                            : 'hafs'
+                        }
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (!isValidRiwayahId(val)) return;
+                          onUpdatePlanRiwayah(val);
+                          const def = getRiwayahDef(val);
+                          showNotice(
+                            t('riwayah.linkedToast', {
+                              name: isArabicUI ? def.nameAr : def.nameEn,
+                            })
+                          );
+                        }}
+                        className="w-full h-9 rounded-lg border border-[#b7ab8f] bg-[#f3ede0] px-2.5 text-xs sm:text-sm font-semibold text-[#2c3828] focus:bg-[#fffdf8] focus:border-[#5b6b54] focus:outline-none cursor-pointer"
+                      >
+                        {RIWAYAT_LIST.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {isArabicUI ? r.nameAr : r.nameEn}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="text-xs text-[#5c5b4f] sm:pt-5 leading-relaxed">
+                      {t('riwayah.planHint')}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -1031,11 +1202,52 @@ export function ControlPanelView({
             </div>
           </section>
 
+          {/* Gentle Backup Reminder */}
+          {shouldRemindBackup && (
+            <section className="bg-[#fbf5e8] border border-[#dec089] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <ShieldAlert className="w-4 h-4 text-[#9a6b20] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-xs font-bold text-[#5e4214]">{sCopy.backupRemindTitle}</p>
+                  <p className="text-xs text-[#6f5222] leading-relaxed">
+                    {backupAgeDays === null
+                      ? sCopy.backupRemindNever
+                      : sCopy.backupRemindOld(backupAgeDays)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  className="h-8 px-3 rounded-lg bg-[#5b6b54] hover:bg-[#4a5844] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{sCopy.backupNowBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDismissBackupReminder}
+                  className="h-8 px-2.5 rounded-lg bg-[#f1e5cd] hover:bg-[#e7d6b6] text-[#6a5024] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  {sCopy.backupLaterBtn}
+                </button>
+              </div>
+            </section>
+          )}
+
           {/* Backup & Restore */}
           <section className="bg-[#fffdf8] app-frame-subtle rounded-xl p-4 sm:p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#30332b] pb-2 border-b border-[#e8e5da]">
-              {t('ctrl.backupTitle')}
-            </h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[#e8e5da]">
+              <h2 className="text-sm font-bold text-[#30332b]">
+                {t('ctrl.backupTitle')}
+              </h2>
+              {lastBackupFormatted && (
+                <span className="text-[11px] text-[#666457] tabular-nums">
+                  {sCopy.lastBackupLabel(lastBackupFormatted)}
+                </span>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
