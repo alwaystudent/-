@@ -3,6 +3,7 @@ import {
   BookOpenCheck,
   CalendarCheck,
   Info,
+  Lock,
   MessageSquare,
   Mic,
   Settings,
@@ -147,7 +148,15 @@ export function Sidebar({
               }`}
             >
               <Icon className="w-5 h-5 shrink-0" />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate flex-1 text-start">{item.label}</span>
+              {item.id === 'mutashabihat' && (
+                <Lock
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isActive ? 'text-[#7a6544]' : 'text-[#dccaa5]'
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
             </button>
           );
         })}
